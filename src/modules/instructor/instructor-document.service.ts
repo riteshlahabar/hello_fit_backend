@@ -6,11 +6,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InstructorRepository } from './instructor.repository';
+import { InstructorDocumentRepository } from './instructor-document.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { assertUploadable } from './document-upload.rules';
+import {
+  classifyUpload,
+  documentCreateData,
+  kycStatusAfterUpload,
+} from './document-upload.plan';
 import { documentView } from './instructor-view';
 import { extensionFor, signedUrlFor } from './instructor-files';
-import { deriveKycStatus, type DocumentLike } from './onboarding';
+import { deriveKycStatus } from './onboarding';
 import { isProfilePhoto, storageKeyFor } from './profile-photo';
 import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PORT, type StoragePort } from '../storage/storage.port';
@@ -36,6 +42,7 @@ export class InstructorDocumentService {
 
   constructor(
     private readonly repo: InstructorRepository,
+    private readonly writes: InstructorDocumentRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
@@ -48,12 +55,18 @@ export class InstructorDocumentService {
   }
 
   /**
-   * Stores the file and replaces any previous document of the same type.
+   * Stores the file and either replaces the previous document of the same type
+   * or, for a multi-upload type, adds it beside them.
    *
-   * `assertUploadable` runs first and settles size, mime type and whether the
-   * existing document is locked, so a rejected upload leaves nothing behind in
-   * the bucket. The storage key carries the instructor id and a fresh UUID,
-   * never the client's filename — an attacker-controlled name is a
+   * **Certifications append** (client, 01-12-2026): a trainer collects several
+   * over a career, so `multiUploadDocuments` names the types that grow instead
+   * of replacing. Everything else still keeps exactly one document, which is
+   * what stops a second PAN scan appearing.
+   *
+   * `assertUploadable` runs first and settles size, mime type, the
+   * verified-lock and the per-type cap, so a rejected upload leaves nothing
+   * behind in the bucket. The storage key carries the instructor id and a
+   * fresh UUID, never the client's filename — an attacker-controlled name is a
    * path-traversal and overwrite risk.
    */
   async uploadOwnDocument(
@@ -65,8 +78,12 @@ export class InstructorDocumentService {
     const policy = this.settings.get('onboarding');
 
     const existing = await this.repo.listDocuments(profile.id);
-    const current = existing.find((d) => d.docType === dto.docType);
-    assertUploadable(policy, dto.docType, file, current);
+    const { sameType, append, superseded } = classifyUpload(
+      policy,
+      dto.docType,
+      existing,
+    );
+    assertUploadable(policy, dto.docType, file, superseded, sameType.length);
 
     const key = storageKeyFor(
       profile.id,
@@ -80,29 +97,27 @@ export class InstructorDocumentService {
     });
 
     const expiryDate = dto.expiryDate ? parseCalendarDate(dto.expiryDate) : null;
+    const data = documentCreateData(dto, stored.key, expiryDate);
+    const kycStatus = kycStatusAfterUpload(
+      policy,
+      dto.docType,
+      existing,
+      append,
+      expiryDate,
+    );
 
-    // The new upload is PENDING, so it counts as present for submission and as
-    // unverified for approval.
-    const nextDocuments: DocumentLike[] = [
-      ...existing.filter((d) => d.docType !== dto.docType),
-      { docType: dto.docType, verifyStatus: 'PENDING', expiryDate },
-    ];
-
-    const document = await this.repo.replaceDocument({
-      instructorId: profile.id,
-      docType: dto.docType,
-      kycStatus: deriveKycStatus(policy, nextDocuments),
-      data: {
-        docType: dto.docType,
-        fileUrl: stored.key,
-        verifyStatus: 'PENDING',
-        ...(dto.number !== undefined && { number: dto.number }),
-        ...(dto.issueDate !== undefined && {
-          issueDate: parseCalendarDate(dto.issueDate),
-        }),
-        ...(dto.expiryDate !== undefined && { expiryDate }),
-      },
-    });
+    const document = append
+      ? await this.writes.appendDocument({
+          instructorId: profile.id,
+          kycStatus,
+          data,
+        })
+      : await this.writes.replaceDocument({
+          instructorId: profile.id,
+          docType: dto.docType,
+          kycStatus,
+          data,
+        });
 
     // The photo is the one upload that also belongs on the profile: the search
     // card, favourites, reviews and bookings all read `photoUrl` and none of
@@ -152,7 +167,7 @@ export class InstructorDocumentService {
       (d) => d.id !== documentId,
     );
 
-    await this.repo.softDeleteDocument(
+    await this.writes.softDeleteDocument(
       documentId,
       deriveKycStatus(policy, remaining),
       profile.id,

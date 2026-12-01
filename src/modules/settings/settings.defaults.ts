@@ -135,6 +135,15 @@ export interface OnboardingPolicy {
   /** Rejected by the upload endpoint, before anything is written. */
   maxFileSizeMb: number;
   allowedMimeTypes: string[];
+  /**
+   * Document types a provider may hold **more than one of** (client,
+   * 01-12-2026: "for uploading multiple certification only for
+   * certification"). Every other type still replaces its predecessor, which is
+   * what keeps one PAN scan per provider.
+   */
+  multiUploadDocuments: string[];
+  /** Ceiling on a multi-upload type, so an upload loop cannot fill the bucket. */
+  maxDocumentsPerType: number;
   /** Lead time on the document-expiry reminder job. */
   expiryReminderDays: number;
   /** Signed download URLs for KYC files live this long (spec 10.1). */
@@ -304,6 +313,10 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
       'image/webp',
       'application/pdf',
     ],
+    // Certifications only (client, 01-12-2026). A trainer collects several
+    // over a career; there is only ever one PAN.
+    multiUploadDocuments: ['YOGA_CERTIFICATION'],
+    maxDocumentsPerType: 10,
     expiryReminderDays: 30,
     signedUrlTtlMinutes: 15,
   },

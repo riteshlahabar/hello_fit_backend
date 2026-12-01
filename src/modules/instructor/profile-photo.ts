@@ -19,8 +19,14 @@ import type { DocumentType } from '../../generated/prisma/enums';
  * the platform showed no photo however many the provider uploaded.
  */
 
-/** Image types a face can be. A PDF is a fine KYC scan and not a photo. */
-const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/**
+ * Image types a face can be. A PDF is a fine KYC scan and not a photo.
+ *
+ * Exported because page 12's sample-photo sheet lists the accepted types
+ * (client, 01-12-2026) and must not keep its own copy — it reads them off the
+ * `onboarding.photo` block of the profile response.
+ */
+export const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const isProfilePhoto = (docType: DocumentType): boolean =>
   String(docType) === 'PHOTO';

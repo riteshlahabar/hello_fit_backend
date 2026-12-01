@@ -17,7 +17,14 @@ import { uploadTo } from './multipart-upload.mjs';
 const s = smoke();
 const { mobile } = await s.loginCustomer();
 
-/** Every type `settings.defaults.onboarding.requiredDocuments` demands. */
+/**
+ * Every type `settings.defaults.onboarding.requiredDocuments` demands.
+ *
+ * `PHOTO` left the list on 26-11-2026 (client) with page 16's photo row —
+ * page 12 takes the photo, and demanding it again as a document blocked every
+ * approval. This constant was not updated at the time, so the suite carried
+ * one stale failure until 01-12-2026.
+ */
 const REQUIRED_DOCUMENTS = [
   'ID_PROOF',
   'ADDRESS_PROOF',
@@ -25,7 +32,6 @@ const REQUIRED_DOCUMENTS = [
   'BANK_DETAILS',
   'YOGA_CERTIFICATION',
   'POLICE_VERIFICATION',
-  'PHOTO',
 ];
 
 /** One wizard step: the app saves each screen with its own PATCH. */
@@ -76,7 +82,7 @@ s.check('name came from apply, so only bio and specialisations are missing',
 // neither has a screen in the 74-page pack, so demanding them was unpassable.
 s.check('languages is no longer demanded', fresh?.missingProfileFields.includes('languages'), false);
 s.check('homeBase is no longer demanded', fresh?.missingProfileFields.includes('homeBase'), false);
-s.check('all seven documents are outstanding', fresh?.missingDocuments, REQUIRED_DOCUMENTS);
+s.check('all six documents are outstanding', fresh?.missingDocuments, REQUIRED_DOCUMENTS);
 s.check('the code of conduct is outstanding', fresh?.codeOfConductAccepted, false);
 
 s.section('page 12 — create profile');
@@ -115,7 +121,7 @@ s.section('page 15 — specialisation');
 const page15 = await patch({ specialisations: ['Hatha Yoga', 'Prenatal Yoga'] });
 s.check('the profile half of the gate is clear', page15?.data?.onboarding?.missingProfileFields, []);
 
-s.section('page 16 — the seven required documents');
+s.section('page 16 — the six required documents');
 for (const docType of REQUIRED_DOCUMENTS) {
   const fields = { docType };
   // The only type with a real expiry; an expired one blocks approval, not

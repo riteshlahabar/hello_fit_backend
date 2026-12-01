@@ -11,6 +11,8 @@ import {
   formatDateOrNull,
   formatDateTimeOrNull,
 } from '../../common/dates/format';
+import { resolveAddresses, type AddressColumns } from './profile-address';
+import { PHOTO_MIME_TYPES } from './profile-photo';
 import type { OnboardingStage } from '../../generated/prisma/enums';
 import type { OnboardingPolicy } from '../settings/settings.defaults';
 import { fileKindFor } from './instructor-files';
@@ -29,7 +31,7 @@ import { fileKindFor } from './instructor-files';
  */
 
 /** The profile columns the onboarding view reads. */
-export interface ProfileForView {
+export interface ProfileForView extends AddressColumns {
   name: string;
   bio?: string | null;
   experienceYears: number;
@@ -69,6 +71,10 @@ export function decorateProfile<T extends ProfileForView>(
 
   return {
     ...profile,
+    // The permanent / current pair, resolved once here rather than in each
+    // surface (client, 01-12-2026). The raw columns are still spread above,
+    // so nothing that reads `city` today breaks.
+    ...resolveAddresses(profile),
     ...profileDates(profile),
     onboarding: {
       stage: profile.onboardingStage,
@@ -83,7 +89,27 @@ export function decorateProfile<T extends ProfileForView>(
       codeOfConductAccepted: Boolean(profile.codeOfConductAt),
       canSubmit: submission.ok,
       blockedBy: submission.reasons,
+      ...uploadRules(policy),
     },
+  };
+}
+
+/**
+ * What the upload screens are allowed to accept, straight off the policy.
+ *
+ * Page 12's sample-photo sheet prints the size cap and the accepted types
+ * (client, 01-12-2026) and page 16 needs to know which rows take more than
+ * one file. Both would otherwise hard-code numbers the server could refuse —
+ * `settings.defaults.ts` is the only place a limit is written down.
+ */
+function uploadRules(policy: OnboardingPolicy) {
+  return {
+    photo: {
+      maxFileSizeMb: policy.maxFileSizeMb,
+      allowedMimeTypes: PHOTO_MIME_TYPES,
+    },
+    multiUploadDocuments: policy.multiUploadDocuments,
+    maxDocumentsPerType: policy.maxDocumentsPerType,
   };
 }
 

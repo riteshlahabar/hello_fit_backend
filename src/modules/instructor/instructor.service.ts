@@ -9,6 +9,7 @@ import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile } from './instructor-view';
 import { canSubmitForReview, deriveKycStatus } from './onboarding';
 import { pickProfileContactFields } from './profile-contact-fields';
+import { assertPersonalRules } from './profile-personal.rules';
 import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { parseCalendarDate } from '../../common/dates/calendar';
@@ -101,6 +102,10 @@ export class InstructorService {
         message: 'homeBaseLat and homeBaseLng must be sent together',
       });
     }
+
+    // The current-address pair and the emergency number (client, 01-12-2026),
+    // judged on the state this write would leave behind.
+    assertPersonalRules(profile, dto);
 
     const updated = await this.repo.updateProfile(profile.id, {
       ...(dto.name !== undefined && { name: dto.name }),

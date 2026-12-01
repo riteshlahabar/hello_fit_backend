@@ -14,11 +14,29 @@ import type { DocumentType } from '../../generated/prisma/enums';
  * of `instructor.service.ts` so the write path reads as four lines of storage
  * work rather than thirty of guard clauses.
  */
+/**
+ * May a provider hold more than one document of this type? Certifications
+ * only (client, 01-12-2026) — the list is policy, never a constant here.
+ */
+export function isMultiUpload(
+  policy: OnboardingPolicy,
+  docType: DocumentType,
+): boolean {
+  return policy.multiUploadDocuments.includes(String(docType));
+}
+
 export function assertUploadable(
   policy: OnboardingPolicy,
   docType: DocumentType,
   file: UploadedFileLike | undefined,
+  /**
+   * The document this upload would replace, or `undefined` for a multi-upload
+   * type — an append replaces nothing, so the verified-lock below cannot
+   * apply to it.
+   */
   current: { verifyStatus: VerifyStatus } | undefined,
+  /** How many of this type are already on file, for the multi-upload cap. */
+  heldOfType = 0,
 ): asserts file is UploadedFileLike {
   if (!file) {
     throw new BadRequestException({
@@ -51,6 +69,18 @@ export function assertUploadable(
     throw new ConflictException({
       code: ErrorCode.DOCUMENT_LOCKED,
       message: 'This document is already verified. Ask support to replace it.',
+    });
+  }
+
+  // Multi-upload types grow instead of replacing, so they need a ceiling the
+  // single types get for free.
+  if (
+    isMultiUpload(policy, docType) &&
+    heldOfType >= policy.maxDocumentsPerType
+  ) {
+    throw new ConflictException({
+      code: ErrorCode.VALIDATION_FAILED,
+      message: `You can upload up to ${policy.maxDocumentsPerType} of these. Remove one first.`,
     });
   }
 }

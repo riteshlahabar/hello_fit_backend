@@ -7,6 +7,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { InstructorPersonalDto } from './instructor-personal.dto';
 
 /**
  * The contact, address and professional-background half of a provider's
@@ -16,8 +17,12 @@ import {
  * Split out of `UpdateInstructorProfileDto`, which it is the base of, to keep
  * both files short. Every field is optional: the wizard saves one step at a
  * time, and an absent key must leave the column alone.
+ *
+ * The address columns here are the **permanent** address (client, 01-12-2026).
+ * The current address and the emergency contact are in
+ * `InstructorPersonalDto`, which this extends.
  */
-export class InstructorContactDto {
+export class InstructorContactDto extends InstructorPersonalDto {
 
   /**
    * Written to `User.email`, not the profile — the column already exists there
@@ -30,7 +35,7 @@ export class InstructorContactDto {
   )
   email?: string;
 
-  /** Postal address (page 13). Read by people, not by the matcher. */
+  /** Permanent postal address (page 13). Read by people, not the matcher. */
   @IsOptional()
   @IsString()
   @MaxLength(400)

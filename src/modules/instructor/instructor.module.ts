@@ -7,6 +7,7 @@ import { AdminInstructorService } from './admin-instructor.service';
 import { DocumentExpiryService } from './document-expiry.service';
 import { InstructorBankController } from './instructor-bank.controller';
 import { InstructorBankService } from './instructor-bank.service';
+import { InstructorDocumentRepository } from './instructor-document.repository';
 import { InstructorDocumentService } from './instructor-document.service';
 import { InstructorOfferingService } from './instructor-offering.service';
 import { InstructorOnboardingController } from './instructor-onboarding.controller';
@@ -44,6 +45,7 @@ import { StorageModule } from '../storage/storage.module';
     InstructorProfileLookup,
     InstructorBankService,
     InstructorRepository,
+    InstructorDocumentRepository,
     DocumentExpiryService,
   ],
   exports: [InstructorService],

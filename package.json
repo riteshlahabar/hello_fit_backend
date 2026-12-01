@@ -75,6 +75,8 @@
     "smoke:commission": "node -r dotenv/config test/smoke-commission.mjs",
     "smoke:trainer-documents": "node -r dotenv/config test/smoke-trainer-documents.mjs",
     "smoke:trainer-registration": "node -r dotenv/config test/smoke-trainer-registration.mjs",
+    "smoke:trainer-personal": "node -r dotenv/config test/smoke-trainer-personal.mjs",
+    "smoke:trainer-certifications": "node -r dotenv/config test/smoke-trainer-certifications.mjs",
     "smoke:trainer-tabs": "node -r dotenv/config test/smoke-trainer-tabs.mjs",
     "smoke:trainer-home-requests": "node -r dotenv/config test/smoke-trainer-home-requests.mjs",
     "smoke:trainer-session-actions": "node -r dotenv/config test/smoke-trainer-session-actions.mjs",

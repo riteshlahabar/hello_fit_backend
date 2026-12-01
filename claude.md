@@ -25,4 +25,4 @@ Two local conflicts that only apply here:
   `@prisma/client` has no 8.x release at all. Use `prisma-cli` and `prisma-client-api`
   (both Prisma 7); ignore the 8.x and provisioning ones.
 
-Day-to-day history is in `../worklog/`. Read the latest entry before trusting `../state/`.
+Pending and completed points: `../state/pending-completed.md` — read it first. There is no work log and no resume file (01-12-2026).

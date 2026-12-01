@@ -220,6 +220,27 @@ model InstructorProfile {
   state            String?          @db.VarChar(120)
   pincode          String?          @db.VarChar(6)
   country          String?          @default("India") @db.VarChar(120)
+  /// Current (correspondence) address, asked beside the permanent one on page
+  /// 13 (client, 01-12-2026). The six columns above are the **permanent**
+  /// address — they keep their names so every surface already reading them
+  /// stays correct.
+  ///
+  /// `currentSameAsPermanent` is the checkbox. While it is true these five
+  /// columns stay NULL and the current address is *resolved* from the
+  /// permanent one on the way out (`profile-address.ts`): copying the values
+  /// would leave a stale duplicate the moment the permanent address is edited.
+  currentSameAsPermanent Boolean   @default(true) @map("current_same_as_permanent")
+  currentAddressLine     String?   @map("current_address_line") @db.Text
+  currentLandmark        String?   @map("current_landmark") @db.VarChar(160)
+  currentCity            String?   @map("current_city") @db.VarChar(120)
+  currentState           String?   @map("current_state") @db.VarChar(120)
+  currentPincode         String?   @map("current_pincode") @db.VarChar(6)
+  /// Who to call if something happens during a session in a stranger's home
+  /// (client, 01-12-2026). **Ops-only** — never in the public provider view,
+  /// the customer app or the website.
+  emergencyContactName     String? @map("emergency_contact_name") @db.VarChar(120)
+  emergencyContactRelation String? @map("emergency_contact_relation") @db.VarChar(40)
+  emergencyContactMobile   String? @map("emergency_contact_mobile") @db.VarChar(15)
   /// Professional background (page 14). `clientsTrainedBand` is a band, not a
   /// count, because the screen asks for one and a count nobody verifies would
   /// read as fact.

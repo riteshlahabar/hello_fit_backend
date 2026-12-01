@@ -26,7 +26,10 @@ export class InstructorRepository {
       where: { userId, deletedAt: null },
       // The trainer app's Edit Profile box has to show the address already on
       // file (client, 20-11-2026); `email` lives on User, not the profile.
-      include: { user: { select: { email: true } } },
+      // `mobile` rides along for one rule only — an emergency contact may not
+      // be the trainer's own number (`profile-personal.rules.ts`) — and is
+      // stripped with the rest of `user` before the response is assembled.
+      include: { user: { select: { email: true, mobile: true } } },
     });
   }
 
@@ -197,61 +200,11 @@ export class InstructorRepository {
     });
   }
 
-  /**
-   * Replaces any existing document of the same type and recomputes the
-   * profile's `kycStatus` in the same transaction, so the flag assignment
-   * filters on can never disagree with the documents behind it.
-   *
-   * The old row is soft-deleted, not overwritten: a rejected upload and its
-   * remark are evidence if the teacher disputes the decision later.
-   */
-  replaceDocument(input: {
-    instructorId: string;
-    docType: string;
-    data: Omit<Prisma.DocumentUncheckedCreateInput, 'ownerType' | 'ownerId'>;
-    /** Derived by the caller from the documents this write will produce. */
-    kycStatus: KycStatus;
-  }) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.document.updateMany({
-        where: {
-          ownerType: 'INSTRUCTOR',
-          ownerId: input.instructorId,
-          docType: input.docType as never,
-          deletedAt: null,
-        },
-        data: { deletedAt: new Date() },
-      });
-
-      const document = await tx.document.create({
-        data: {
-          ...input.data,
-          ownerType: 'INSTRUCTOR',
-          ownerId: input.instructorId,
-        },
-      });
-
-      await tx.instructorProfile.update({
-        where: { id: input.instructorId },
-        data: { kycStatus: input.kycStatus },
-      });
-
-      return document;
-    });
-  }
-
-  softDeleteDocument(documentId: string, kycStatus: KycStatus, instructorId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.document.update({
-        where: { id: documentId },
-        data: { deletedAt: new Date() },
-      });
-      await tx.instructorProfile.update({
-        where: { id: instructorId },
-        data: { kycStatus },
-      });
-    });
-  }
+  // The document **writes** — replace, append and soft-delete — moved to
+  // `instructor-document.repository.ts` on 01-12-2026, when certifications
+  // became multi-upload and this file was already past 300 lines. Only
+  // `InstructorDocumentService` called them. `verifyDocument` stays: the admin
+  // review service is its caller.
 
   /** Verification decision plus the recomputed profile flag, atomically. */
   verifyDocument(input: {
