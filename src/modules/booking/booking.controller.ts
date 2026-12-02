@@ -56,8 +56,32 @@ export class BookingController {
     return {
       data: slots,
       meta: { count: slots.length, date: query.date },
-      message: slots.length === 0 ? 'No slots available for this date' : null,
+      message: await this.emptyGridMessage(slots.length, query.instructorId),
     };
+  }
+
+  /**
+   * Why the grid is empty, when it is.
+   *
+   * Two very different causes read identically to a customer: this provider
+   * has never published availability, or they have and this day is full. Since
+   * 02-12-2026 the first is a real state — a provider with no saved range
+   * offers nothing (`default-window.ts`) — so it is worth one extra query to
+   * name it. Only on the empty-and-a-provider-was-chosen path.
+   */
+  private async emptyGridMessage(
+    count: number,
+    instructorId: string | undefined,
+  ): Promise<string | null> {
+    if (count > 0) return null;
+    if (!instructorId) return 'No slots available for this date';
+
+    const published =
+      await this.availability.hasPublishedAvailability(instructorId);
+
+    return published
+      ? 'No slots available for this date'
+      : 'This trainer has not published their availability yet';
   }
 
   /** Price breakup before payment. Creates nothing. */

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AssignmentModule } from '../assignment/assignment.module';
+import { InstructorModule } from '../instructor/instructor.module';
 import { TrainerBookingsService } from './bookings.service';
 import { TrainerClientsService } from './clients.service';
 import { TrainerDashboardService } from './dashboard.service';
@@ -18,7 +19,10 @@ import { TrainerAppController } from './trainer-app.controller';
  * controller resolves the same profile.
  */
 @Module({
-  imports: [AssignmentModule],
+  // `InstructorModule` for `ProfileCompletionService` — page 24's progress
+  // ring runs the same calculation as the profile checklist (02-12-2026), so
+  // the service is injected rather than the query copied.
+  imports: [AssignmentModule, InstructorModule],
   controllers: [TrainerAppController],
   providers: [
     InstructorContextService,

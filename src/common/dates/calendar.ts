@@ -12,7 +12,12 @@
  * So every calendar date is normalised to **UTC midnight**, which is what a
  * Postgres `date` column round-trips unchanged, and the wall-clock instant is
  * derived only when one is actually needed (refund windows, lateness).
+ *
+ * "Local" throughout this file means **Asia/Kolkata**, stated explicitly via
+ * `timezone.ts` since 02-12-2026 — never the zone the host happens to be in.
  */
+
+import { instantFromIst, istWallClock } from './timezone';
 
 /** Parses 'YYYY-MM-DD' (or a Date) to UTC midnight of that calendar day. */
 export function parseCalendarDate(value: string | Date): Date {
@@ -47,13 +52,18 @@ export function calendarDayOf(date: Date): Date {
 }
 
 /**
- * The calendar day it is *right now* in institute-local time. Local parts on
- * purpose: at 01:00 IST the local day is already tomorrow in UTC terms, and
- * the teacher's "today" must follow the local day.
+ * The calendar day it is *right now* in **Asia/Kolkata**.
+ *
+ * The IST day, not the UTC one: between 00:00 and 05:30 IST the UTC date is
+ * still yesterday, and a trainer opening the app at 01:00 must see today's
+ * sessions. It was the *server's* local day until 02-12-2026, which gave the
+ * right answer on an Indian laptop and the wrong one on a UTC VPS.
  */
 export function todayCalendar(now: Date = new Date()): Date {
+  const ist = istWallClock(now);
+
   return new Date(
-    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+    Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()),
   );
 }
 
@@ -82,24 +92,28 @@ export function formatCalendarDate(date: Date): string {
 }
 
 /**
- * The real instant a session starts: its calendar date at institute-local
+ * The real instant a session starts: its calendar date at **Asia/Kolkata**
  * wall-clock time. This is what refund windows, lateness and lead time are
- * measured against — a slot labelled 07:00 means 07:00 where the teacher is,
- * not 07:00 UTC.
+ * measured against — a slot labelled 07:00 means 07:00 in Pune, not 07:00
+ * UTC and not 07:00 wherever the server sits.
+ *
+ * It read the *server's* zone until 02-12-2026, which is the same answer on
+ * an Indian machine and 5h30 out on a UTC one — so every refund window and
+ * lateness check would have shifted the day the API was deployed.
  */
 export function sessionStartsAt(sessionDate: Date, fromMinute: number): Date {
   const day = calendarDayOf(sessionDate);
 
-  const localMidnight = new Date(
+  return instantFromIst(
     day.getUTCFullYear(),
     day.getUTCMonth(),
     day.getUTCDate(),
+    fromMinute,
   );
-
-  return new Date(localMidnight.getTime() + fromMinute * 60_000);
 }
 
-/** Minutes from local midnight for an instant — the inverse of the above. */
+/** Minutes from IST midnight for an instant — the inverse of the above. */
 export function minutesOfLocalDay(instant: Date = new Date()): number {
-  return instant.getHours() * 60 + instant.getMinutes();
+  const ist = istWallClock(instant);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
 }

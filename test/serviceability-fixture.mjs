@@ -114,9 +114,14 @@ export async function findCoveredPin(db) {
             service: { isActive: true, deletedAt: null },
           },
         },
-        // No `availabilityRules` requirement: a teacher who has set none is
-        // open across the institute window (`openBandsFor`), so demanding a
-        // rule row here skipped the one assertion this fixture exists for.
+        // **A published availability range is now required** (02-12-2026).
+        // This used to say the opposite — a teacher who had set none was open
+        // across the institute window, so demanding a rule row here skipped
+        // the one assertion the fixture exists for. `openWhenNoRules` is now
+        // false: no range means no start times, so a teacher without one
+        // gives an empty grid for a reason that has nothing to do with
+        // pincodes, which is exactly the confusion this query avoids.
+        availabilityRules: { some: { isActive: true, deletedAt: null } },
       },
       area: {
         isActive: true,

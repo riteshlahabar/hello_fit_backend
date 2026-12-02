@@ -6,6 +6,7 @@ import {
   OnboardingStage,
   UserStatus,
 } from '../../generated/prisma/enums';
+import { REGISTERED_INSTRUCTOR } from '../instructor/registration';
 
 /**
  * The onboarding stages that still need an administrator to act — 6.2's
@@ -42,20 +43,25 @@ export class DashboardRepository {
   }
 
   async instructorCounts() {
+    // Every tile counts **registered** trainers only (client, 02-12-2026): a
+    // number that includes people who verified an OTP and stopped is not a
+    // trainer count. -> `instructor/registration.ts`
+    const live = { deletedAt: null, ...REGISTERED_INSTRUCTOR };
+
     const [total, active, suspended, pendingApplications, kycPending] =
       await Promise.all([
-        this.prisma.instructorProfile.count({ where: { deletedAt: null } }),
+        this.prisma.instructorProfile.count({ where: live }),
         this.prisma.instructorProfile.count({
-          where: { deletedAt: null, status: InstructorStatus.ACTIVE },
+          where: { ...live, status: InstructorStatus.ACTIVE },
         }),
         this.prisma.instructorProfile.count({
-          where: { deletedAt: null, status: InstructorStatus.SUSPENDED },
+          where: { ...live, status: InstructorStatus.SUSPENDED },
         }),
         this.prisma.instructorProfile.count({
-          where: { deletedAt: null, onboardingStage: { in: PENDING_STAGES } },
+          where: { ...live, onboardingStage: { in: PENDING_STAGES } },
         }),
         this.prisma.instructorProfile.count({
-          where: { deletedAt: null, kycStatus: KycStatus.PENDING },
+          where: { ...live, kycStatus: KycStatus.PENDING },
         }),
       ]);
 

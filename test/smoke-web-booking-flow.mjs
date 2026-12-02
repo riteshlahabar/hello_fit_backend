@@ -7,12 +7,14 @@
  *      approved for *that* service. "Show the trainer according to service
  *      selection, means who trainer assign to service." A category filter was
  *      not enough: a category holds several services.
- *   2. **A provider with no availability rule still offers start times.**
- *      Nothing in the system writes `availability_rules` (PDF §4.6 puts it on
- *      the provider's own app, page 67, unbuilt), so every grid was empty by
- *      construction. `openBandsFor` treats no rule as open across the
- *      institute window; the customer picks a start and the end follows from
- *      the service duration.
+ *   2. **A provider's published availability is what the grid offers.**
+ *      Rewritten 02-12-2026: this used to assert the opposite — that a
+ *      provider with *no* rule still offered start times, because nothing in
+ *      the system wrote `availability_rules` and every grid was empty by
+ *      construction. Page 67 now writes them and `openWhenNoRules` is false,
+ *      so `provider-search-fixture` seeds a real range and the grid comes
+ *      from it. The customer still picks a start and the end follows from the
+ *      service duration.
  *   3. **The package is the price.** A quote carrying `packageId` must come
  *      back adjusted, not at `Service.basePrice` — "show the price which
  *      service select, it is not base price".
@@ -29,6 +31,13 @@ const stamp = String(Date.now()).slice(-6);
 /** Institute window and granularity — `settings.defaults.ts`, not invented. */
 const OPEN_MINUTE = 5 * 60;
 const CLOSE_MINUTE = 22 * 60;
+/**
+ * The fixture provider's own published range — `provider-search-fixture.mjs`.
+ * Deliberately narrower than the institute window on both ends, so a grid
+ * bounded by these and not by those is proof the hours are the trainer's.
+ */
+const RANGE_OPEN_MINUTE = 6 * 60;
+const RANGE_CLOSE_MINUTE = 20 * 60;
 const GRANULARITY = 30;
 const DURATION = 60;
 const BASE_PRICE = 900;
@@ -40,14 +49,24 @@ const addressIds = [];
 /** @type {string[]} */
 const bookingIds = [];
 
-s.section('fixtures: a provider with an unapproved offering and no availability rules');
+s.section('fixtures: a provider with an unapproved offering and a published range');
 
 await s.cleanup(async (db) => {
   made = await createProvider(db, stamp);
   extra = await extend(db, made, stamp);
 
+  // Was `rules, 0`: before 02-12-2026 a provider with no rule was treated as
+  // open across the institute window, and the point of the assertion was that
+  // the grid filled anyway. Now no range means no times, so the fixture seeds
+  // one range over all 7 weekdays and the grid must come from *it*.
   const rules = await db.availabilityRule.count({ where: { instructorId: made.providerId } });
-  s.check('the provider really has no weekly rule', rules, 0);
+  s.check('the provider has a published range', rules, 7);
+
+  const ranges = await db.availabilityRule.groupBy({
+    by: ['rangeId'],
+    where: { instructorId: made.providerId },
+  });
+  s.check('seeded as ONE range, not seven', ranges.length, 1);
 });
 
 s.section('a provider is invisible until the service is approved for them');
@@ -118,8 +137,17 @@ s.check('nothing starts before the institute opens',
   slots.every((o) => o.fromMinute >= OPEN_MINUTE), true);
 s.check('nothing ends after it closes',
   slots.every((o) => o.toMinute <= CLOSE_MINUTE), true);
-s.check('the first start is the opening minute', slots[0]?.fromMinute, OPEN_MINUTE);
-s.check('the last session ends at closing', slots[slots.length - 1]?.toMinute, CLOSE_MINUTE);
+// **The provider's own range bounds the grid, not the institute window.**
+// These two read `OPEN_MINUTE` / `CLOSE_MINUTE` until 02-12-2026, when the
+// window was all a provider with no rule ever got. The fixture's range is
+// 06:00-20:00 and the institute's is 05:00-22:00, so asserting the narrower
+// pair is what proves the grid is trainer-wise rather than policy-wide.
+s.check('the first start is the range opening', slots[0]?.fromMinute, RANGE_OPEN_MINUTE);
+s.check(
+  'the last session ends at the range closing',
+  slots[slots.length - 1]?.toMinute,
+  RANGE_CLOSE_MINUTE,
+);
 
 s.section('the package is the price, not Service.basePrice');
 

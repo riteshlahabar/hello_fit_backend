@@ -1,4 +1,8 @@
 import type { SchedulingPolicy } from '../settings/settings.defaults';
+import {
+  minutesOfLocalDay,
+  todayCalendar,
+} from '../../common/dates/calendar';
 
 /**
  * Slot computation (spec 3.1 step 4). Pure arithmetic on minutes-from-midnight
@@ -188,23 +192,20 @@ function startMinuteCutoff(
   policy: SchedulingPolicy,
 ): number {
   // Compared as calendar days: the searched date arrives as UTC midnight
-  // from a date column, while "now" is an instant in local time.
+  // from a date column, while "now" is an instant. Both are read in IST —
+  // the server's own zone was used until 02-12-2026, which on a UTC VPS
+  // would have gone on offering today's past slots until 05:30 every day.
   const dayStart = Date.UTC(
     date.getUTCFullYear(),
     date.getUTCMonth(),
     date.getUTCDate(),
   );
-  const nowDayStart = Date.UTC(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  );
+  const nowDayStart = todayCalendar(now).getTime();
 
   if (dayStart > nowDayStart) return Number.NEGATIVE_INFINITY;
   if (dayStart < nowDayStart) return Number.POSITIVE_INFINITY;
 
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  return nowMinutes + policy.minLeadTimeMinutes;
+  return minutesOfLocalDay(now) + policy.minLeadTimeMinutes;
 }
 
 /** True when two bands overlap once the travel buffer is applied. */

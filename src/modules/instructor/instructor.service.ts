@@ -6,8 +6,10 @@ import {
 } from '@nestjs/common';
 import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
+import { CompletionRepository } from './completion.repository';
 import { decorateProfile } from './instructor-view';
 import { canSubmitForReview, deriveKycStatus } from './onboarding';
+import { isRegistered } from './registration';
 import { pickProfileContactFields } from './profile-contact-fields';
 import { assertPersonalRules } from './profile-personal.rules';
 import { SettingsService } from '../settings/settings.service';
@@ -40,6 +42,7 @@ export class InstructorService {
 
   constructor(
     private readonly repo: InstructorRepository,
+    private readonly completion: CompletionRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
   ) {}
@@ -85,7 +88,16 @@ export class InstructorService {
     const { user, ...rest } = profile as typeof profile & {
       user?: { email: string | null };
     };
-    return { ...this.decorate(rest, documents), email: user?.email ?? null };
+
+    // Page 24's ring needs the two facts the profile row does not carry
+    // (02-12-2026). Asked only here and on the dashboard — the admin panel's
+    // own read leaves `extras` off and gets no completion block.
+    const extras = await this.completion.completionExtras(profile.id);
+
+    return {
+      ...this.decorate(rest, documents, extras),
+      email: user?.email ?? null,
+    };
   }
 
   async updateOwnProfile(userId: string, dto: UpdateInstructorProfileDto) {
@@ -176,19 +188,30 @@ export class InstructorService {
       });
     }
 
+    // Registration finishes here, not at the OTP (client, 02-12-2026): the
+    // gate above is what guarantees every required document is uploaded, so
+    // this is the first moment the person is a registered trainer. Stamped
+    // once — a re-submit after a reopened rejection keeps the original date.
     const updated = await this.repo.updateProfile(profile.id, {
       onboardingStage: 'DOCUMENTS_SUBMITTED',
       kycStatus: deriveKycStatus(policy, documents),
+      ...(isRegistered(profile) ? {} : { registeredAt: new Date() }),
     });
 
-    this.logger.log(`Application submitted instructor=${profile.id}`);
+    this.logger.log(`Registration completed instructor=${profile.id}`);
     return this.decorate(updated, documents);
   }
 
   private decorate(
     profile: Parameters<typeof decorateProfile>[1],
     documents: Parameters<typeof decorateProfile>[2],
+    extras?: Parameters<typeof decorateProfile>[3],
   ) {
-    return decorateProfile(this.settings.get('onboarding'), profile, documents);
+    return decorateProfile(
+      this.settings.get('onboarding'),
+      profile,
+      documents,
+      extras,
+    );
   }
 }

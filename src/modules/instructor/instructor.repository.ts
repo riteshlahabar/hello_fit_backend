@@ -6,6 +6,7 @@ import type {
   KycStatus,
   OnboardingStage,
 } from '../../generated/prisma/enums';
+import { REGISTERED_INSTRUCTOR } from './registration';
 
 /**
  * Prisma queries for instructor profiles and their documents. No rules here.
@@ -103,6 +104,9 @@ export class InstructorRepository {
   }) {
     const where: Prisma.InstructorProfileWhereInput = {
       deletedAt: null,
+      // An applicant who verified an OTP and stopped is not a trainer and has
+      // nothing to show (client, 02-12-2026) -> `registration.ts`.
+      ...REGISTERED_INSTRUCTOR,
       ...(filter.stage && { onboardingStage: filter.stage }),
       ...(filter.kycStatus && { kycStatus: filter.kycStatus }),
       ...(filter.status && { status: filter.status }),

@@ -11,11 +11,13 @@ import {
   formatDateOrNull,
   formatDateTimeOrNull,
 } from '../../common/dates/format';
+import { profileCompletion } from './profile-completion';
 import { resolveAddresses, type AddressColumns } from './profile-address';
 import { PHOTO_MIME_TYPES } from './profile-photo';
 import type { OnboardingStage } from '../../generated/prisma/enums';
 import type { OnboardingPolicy } from '../settings/settings.defaults';
 import { fileKindFor } from './instructor-files';
+import { registrationView, type RegistrationColumns } from './registration';
 
 /**
  * What an instructor profile and its documents look like on the wire.
@@ -31,7 +33,7 @@ import { fileKindFor } from './instructor-files';
  */
 
 /** The profile columns the onboarding view reads. */
-export interface ProfileForView extends AddressColumns {
+export interface ProfileForView extends AddressColumns, RegistrationColumns {
   name: string;
   bio?: string | null;
   experienceYears: number;
@@ -45,6 +47,12 @@ export interface ProfileForView extends AddressColumns {
   createdAt?: Date;
   updatedAt?: Date;
   onboardingStage: OnboardingStage;
+  /** Read only by `profileCompletion` — page 24's ring, 02-12-2026. */
+  photoUrl?: string | null;
+  qualification?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactRelation?: string | null;
+  emergencyContactMobile?: string | null;
 }
 
 /** A document row as it comes back from Prisma. */
@@ -66,8 +74,16 @@ export function decorateProfile<T extends ProfileForView>(
   policy: OnboardingPolicy,
   profile: T,
   documents: DocumentLike[],
+  /**
+   * The two facts no profile row carries. Supplied by the surfaces that have
+   * them to hand; **omitted means "do not report completion"**, not "zero" —
+   * a ring that read 75% on the admin panel because nobody asked about the
+   * bank account would be worse than no ring.
+   */
+  extras?: { hasBankAccount: boolean; hasAvailabilityRange: boolean },
 ) {
   const submission = canSubmitForReview(policy, profile, documents);
+  const missing = missingDocuments(policy, documents);
 
   return {
     ...profile,
@@ -78,9 +94,12 @@ export function decorateProfile<T extends ProfileForView>(
     ...profileDates(profile),
     onboarding: {
       stage: profile.onboardingStage,
+      // Whether registration itself finished, which is not the same question
+      // as how far approval has got (client, 02-12-2026) -> `registration.ts`.
+      ...registrationView(profile),
       progressPercent: stageProgressPercent(policy, profile.onboardingStage),
       requiredDocuments: policy.requiredDocuments,
-      missingDocuments: missingDocuments(policy, documents),
+      missingDocuments: missing,
       unverifiedDocuments: unverifiedDocuments(policy, documents),
       expiredDocuments: expiredDocuments(documents).map((d) =>
         String(d.docType),
@@ -90,6 +109,18 @@ export function decorateProfile<T extends ProfileForView>(
       canSubmit: submission.ok,
       blockedBy: submission.reasons,
       ...uploadRules(policy),
+      // Page 24's ring (client, 02-12-2026). Field-wise, unlike
+      // `progressPercent` above, which measures the approval pipeline.
+      ...(extras
+        ? {
+            profileCompletion: profileCompletion({
+              ...profile,
+              missingDocuments: missing,
+              hasBankAccount: extras.hasBankAccount,
+              hasAvailabilityRange: extras.hasAvailabilityRange,
+            }),
+          }
+        : {}),
     },
   };
 }

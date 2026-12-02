@@ -24,6 +24,7 @@ import {
   AccountProvisioningService,
   APP_USER_INCLUDE,
 } from './account-provisioning';
+import { isRegistered } from '../instructor/registration';
 
 /** What the app needs to decide which shell to load (spec 6.1). */
 export interface AppSession extends TokenPair {
@@ -37,6 +38,13 @@ export interface AppSession extends TokenPair {
     hasInstructorProfile: boolean;
     /** Null unless the person has applied to teach. */
     instructorOnboardingStage: string | null;
+    /**
+     * Whether the trainer finished registration — the wizard through document
+     * upload, not the OTP (client, 02-12-2026). False on a brand-new number
+     * and on anyone mid-wizard, so the app knows to resume the wizard rather
+     * than open the shell. -> `instructor/registration.ts`
+     */
+    instructorRegistered: boolean;
   };
 }
 
@@ -174,6 +182,7 @@ export class AuthService {
         hasInstructorProfile: Boolean(user.instructorProfile),
         instructorOnboardingStage:
           user.instructorProfile?.onboardingStage ?? null,
+        instructorRegistered: isRegistered(user.instructorProfile ?? {}),
       },
     };
   }

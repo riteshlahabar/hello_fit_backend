@@ -55,6 +55,8 @@ export async function createWorld(db, stamp, mobile) {
       specialisations: ['Strength'],
       status: 'ACTIVE',
       kycStatus: 'VERIFIED',
+      // Registration finished long ago for an approved trainer (02-12-2026).
+      registeredAt: new Date(),
       // APPROVED, because every route but `/dashboard` requires it.
       onboardingStage: 'APPROVED',
       instructorServices: {

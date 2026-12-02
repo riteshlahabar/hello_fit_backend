@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import type { Prisma } from '../../generated/prisma/client';
+import { istWallClock } from '../../common/dates/timezone';
 
 type Tx = Prisma.TransactionClient;
 
@@ -79,10 +80,17 @@ export class InvoiceService {
   }
 }
 
-/** April-to-March year, e.g. "2026-27". */
+/**
+ * April-to-March year, e.g. "2026-27".
+ *
+ * Read in IST, not the server's zone: the Indian financial year turns at
+ * midnight on 1 April **in India**, and an invoice raised at 02:00 IST on
+ * 01-04 would otherwise be numbered into the year that had just ended.
+ */
 function currentFinancialYear(now = new Date()): string {
-  const year = now.getFullYear();
-  const startYear = now.getMonth() >= 3 ? year : year - 1;
+  const ist = istWallClock(now);
+  const year = ist.getUTCFullYear();
+  const startYear = ist.getUTCMonth() >= 3 ? year : year - 1;
   return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
 }
 

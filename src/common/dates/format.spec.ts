@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDateOrNull,
   formatDateTime,
+  formatWeekday,
   parseDdMmYyyy,
 } from './format';
 
@@ -16,14 +17,31 @@ describe('formatting out', () => {
     expect(formatDate(new Date(Date.UTC(1994, 2, 8)))).toBe('08-03-1994');
   });
 
-  it('reads in UTC, so a calendar day never shifts back a day', () => {
+  it('reads a calendar day unshifted — UTC midnight is 05:30 the same IST day', () => {
     expect(formatDate(new Date(Date.UTC(2026, 10, 19)))).toBe('19-11-2026');
   });
 
-  it('adds the clock for a timestamp', () => {
+  it('adds the clock for a timestamp, in IST', () => {
+    // 09:05:02Z is 14:35:02 in Kolkata. It printed the UTC clock until
+    // 02-12-2026, so every stamp on every screen read 5h30 early.
     expect(formatDateTime(new Date(Date.UTC(2026, 10, 19, 9, 5, 2)))).toBe(
-      '19-11-2026 09:05:02',
+      '19-11-2026 14:35:02',
     );
+  });
+
+  it('rolls the date with the IST clock, not the UTC one', () => {
+    // 20:00Z on the 19th is already 01:30 on the 20th in Kolkata.
+    expect(formatDateTime(new Date(Date.UTC(2026, 10, 19, 20, 0, 0)))).toBe(
+      '20-11-2026 01:30:00',
+    );
+    expect(formatDate(new Date(Date.UTC(2026, 10, 19, 20, 0, 0)))).toBe(
+      '20-11-2026',
+    );
+  });
+
+  it('names the weekday the IST date falls on', () => {
+    // Saturday 21-11-2026 at 19:00Z is Sunday the 22nd in Kolkata.
+    expect(formatWeekday(new Date(Date.UTC(2026, 10, 21, 19, 0, 0)))).toBe('Sun');
   });
 
   it('is null-safe', () => {

@@ -12,6 +12,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { DEFAULT_SETTINGS } from '../modules/settings/settings.defaults';
 import { seedPricing } from './seed-pricing';
+import {
+  HOME_BANNER_DEFAULTS,
+  HOME_HERO_SLUG,
+} from '../modules/cms/home-banner.defaults';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -398,6 +402,23 @@ async function seedReviewCriteria() {
   console.log(`  review criteria: ${REVIEW_CRITERIA.length}`);
 }
 
+/**
+ * The home banner's row (PDF 6.11). Created with the copy the website already
+ * shows, so seeding changes nothing visible — the screen's purpose is to let
+ * the client change it, not to change it for them.
+ *
+ * `update: {}` for the same reason as the settings: never overwrite wording
+ * an administrator has since edited.
+ */
+async function seedHomeBanner() {
+  await prisma.siteBanner.upsert({
+    where: { slug: HOME_HERO_SLUG },
+    create: { slug: HOME_HERO_SLUG, ...HOME_BANNER_DEFAULTS },
+    update: {},
+  });
+  console.log('  site banner: home-hero');
+}
+
 async function main() {
   console.log('Seeding HelloFit...');
   await seedPermissions();
@@ -410,6 +431,7 @@ async function main() {
   await seedCommission();
   await seedReviewCriteria();
   await seedPricing(prisma);
+  await seedHomeBanner();
   console.log('Done.');
 }
 

@@ -72,6 +72,22 @@ export interface SchedulingPolicy {
    * (an `app_settings` row, no code change) the day coverage is real data.
    */
   requireServiceArea: boolean;
+  /**
+   * Whether a provider who has set **no** availability is treated as open
+   * across the institute window.
+   *
+   * **Off from 02-12-2026** (client): *"now we make by default hardcoded we
+   * require trainer wise"*. It was on from 21-11-2026 as a stopgap — nothing
+   * wrote `availability_rules`, so every grid on every surface was the same
+   * 05:00-22:00 window and no trainer's real hours were enforced anywhere.
+   * Page 67 now writes them, so an empty rule set means what it says: this
+   * trainer is not bookable yet.
+   *
+   * Kept as a switch rather than deleted because it is the only way back if a
+   * surface is found still reading the old behaviour — an `app_settings` row,
+   * no code change. Policy is never hard-coded (`state/domain-rules.md`).
+   */
+  openWhenNoRules: boolean;
 }
 
 export interface PaymentPolicy {
@@ -241,6 +257,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     autoCompleteGraceMin: 30,
     noShowWaitMin: 15,
     requireServiceArea: false,
+    openWhenNoRules: false,
   },
   payment: {
     slotHoldMinutes: 15,

@@ -4,8 +4,10 @@ import {
   calendarDaysBetween,
   calendarWeekday,
   formatCalendarDate,
+  minutesOfLocalDay,
   parseCalendarDate,
   sessionStartsAt,
+  todayCalendar,
 } from './calendar';
 
 describe('parseCalendarDate', () => {
@@ -101,24 +103,46 @@ describe('calendarDaysBetween', () => {
   });
 });
 
+describe('todayCalendar', () => {
+  it('follows the Kolkata day, not the UTC one', () => {
+    // 20:00Z on the 2nd is already 01:30 on the 3rd in India, and a trainer
+    // opening the app then must see the 3rd's sessions.
+    expect(
+      formatCalendarDate(todayCalendar(new Date('2026-11-02T20:00:00Z'))),
+    ).toBe('2026-11-03');
+
+    // And 18:29Z is still the 2nd there, by one minute.
+    expect(
+      formatCalendarDate(todayCalendar(new Date('2026-11-02T18:29:00Z'))),
+    ).toBe('2026-11-02');
+  });
+});
+
 describe('sessionStartsAt', () => {
-  it('places the start at local wall-clock time on the calendar day', () => {
+  // Asserted as real UTC instants, not with the local getters this used
+  // until 02-12-2026: those passed on an Indian laptop and would have
+  // passed on a UTC VPS too, while the code under them was 5h30 out.
+  // 07:30 IST is 02:00Z.
+  it('places the start at Asia/Kolkata wall-clock time on the calendar day', () => {
     const start = sessionStartsAt(parseCalendarDate('2026-11-03'), 7 * 60 + 30);
 
-    // Asserted in local terms, because 07:30 means 07:30 where the teacher is.
-    expect(start.getFullYear()).toBe(2026);
-    expect(start.getMonth()).toBe(10);
-    expect(start.getDate()).toBe(3);
-    expect(start.getHours()).toBe(7);
-    expect(start.getMinutes()).toBe(30);
+    expect(start.toISOString()).toBe('2026-11-03T02:00:00.000Z');
   });
 
-  it('handles midnight and the last minute of the day', () => {
+  it('handles midnight and the last minute of the IST day', () => {
     const day = parseCalendarDate('2026-11-03');
 
-    expect(sessionStartsAt(day, 0).getHours()).toBe(0);
-    expect(sessionStartsAt(day, 23 * 60 + 59).getHours()).toBe(23);
-    expect(sessionStartsAt(day, 23 * 60 + 59).getDate()).toBe(3);
+    // IST midnight is 18:30Z the evening before; 23:59 IST is 18:29Z.
+    expect(sessionStartsAt(day, 0).toISOString()).toBe(
+      '2026-11-02T18:30:00.000Z',
+    );
+    expect(sessionStartsAt(day, 23 * 60 + 59).toISOString()).toBe(
+      '2026-11-03T18:29:00.000Z',
+    );
+    // And it reads back as the 3rd, which is the thing that matters.
+    expect(minutesOfLocalDay(sessionStartsAt(day, 23 * 60 + 59))).toBe(
+      23 * 60 + 59,
+    );
   });
 
   it('gives a refund window measured from the real instant', () => {

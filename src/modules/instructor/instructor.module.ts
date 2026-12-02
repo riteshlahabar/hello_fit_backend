@@ -12,7 +12,9 @@ import { InstructorDocumentService } from './instructor-document.service';
 import { InstructorOfferingService } from './instructor-offering.service';
 import { InstructorOnboardingController } from './instructor-onboarding.controller';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
+import { CompletionRepository } from './completion.repository';
 import { InstructorRepository } from './instructor.repository';
+import { ProfileCompletionService } from './profile-completion.service';
 import { InstructorService } from './instructor.service';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -45,9 +47,11 @@ import { StorageModule } from '../storage/storage.module';
     InstructorProfileLookup,
     InstructorBankService,
     InstructorRepository,
+    CompletionRepository,
+    ProfileCompletionService,
     InstructorDocumentRepository,
     DocumentExpiryService,
   ],
-  exports: [InstructorService],
+  exports: [InstructorService, ProfileCompletionService],
 })
 export class InstructorModule {}

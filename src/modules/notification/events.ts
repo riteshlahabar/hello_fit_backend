@@ -263,6 +263,26 @@ export const NOTIFICATION_EVENTS = {
     instructor: PUSH,
   },
 
+  // ---------------------------------------------------- availability
+  // Both fire every Sunday 09:00 IST to **every approved trainer**, set or
+  // not (client, 02-12-2026) — a routine prompt, not a gap alert, so a
+  // trainer whose schedule is already saved still hears about the week
+  // ahead. `availability-reminder.service.ts`.
+  //
+  // `IN_APP` alongside `PUSH` on purpose: a trainer with notifications
+  // switched off at the OS level would otherwise never learn that an empty
+  // schedule is why nobody can book them.
+  'availability.weekly_reminder': {
+    description: 'Sunday prompt to set availability for the coming week',
+    variables: ['weekFrom', 'weekTo', 'daysCovered'],
+    instructor: PUSH_IN_APP,
+  },
+  'availability.monthly_reminder': {
+    description: 'Last Sunday of the month: set availability for next month',
+    variables: ['monthName', 'monthFrom', 'monthTo', 'daysCovered'],
+    instructor: PUSH_IN_APP,
+  },
+
   // ------------------------------------------------------------ growth
   'membership.expiring': {
     description: 'Membership expiring, renewed or renewal failed',

@@ -231,6 +231,23 @@ export class AvailabilityService {
   }
 
   /**
+   * Has this provider published any availability at all?
+   *
+   * Asked only when a slot grid came back empty for one chosen provider, so
+   * the customer can be told *"this trainer has not published availability"*
+   * rather than being shown a blank box they read as a broken screen. Since
+   * 02-12-2026 an empty rule set is a real state with a real cause, not the
+   * by-construction emptiness it used to be (`default-window.ts`).
+   */
+  async hasPublishedAvailability(instructorId: string): Promise<boolean> {
+    const count = await this.prisma.availabilityRule.count({
+      where: { instructorId, isActive: true, deletedAt: null },
+    });
+
+    return count > 0;
+  }
+
+  /**
    * Re-checks one teacher against one slot. Called inside the booking
    * transaction, because the slot list the customer saw may be seconds stale.
    */

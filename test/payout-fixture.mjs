@@ -65,6 +65,7 @@ export async function withPayoutFixture(run) {
         homeBaseLng: 73.8567,
         onboardingStage: 'APPROVED',
         kycStatus: 'VERIFIED',
+        registeredAt: new Date(),
         joinedAt: new Date(),
       },
       select: { id: true },

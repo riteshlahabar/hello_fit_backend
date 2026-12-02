@@ -12,24 +12,35 @@
  * with the client's go-ahead for that screen.
  */
 
+import { istWallClock } from './timezone';
+
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 /**
- * `19-11-2026`. Read in UTC, because a calendar day is stored at UTC midnight
- * and reading it in the server's zone would show the day before.
+ * `19-11-2026`, read in **Asia/Kolkata** (client, 02-12-2026).
+ *
+ * Not the server's zone — a UTC VPS printed the previous day for anything
+ * after 18:30 IST. Not plain UTC either, which is what this did until now:
+ * safe for a calendar day but wrong for a real timestamp, and this helper
+ * takes both.
+ *
+ * A calendar day is unaffected: it is stored at UTC midnight and IST is
+ * *ahead* of UTC, so the IST reading of that instant is 05:30 on the very
+ * same day. The conversion only ever moves an instant, never a day.
  */
 export function formatDate(value: Date): string {
+  const ist = istWallClock(value);
+
   return [
-    pad(value.getUTCDate()),
-    pad(value.getUTCMonth() + 1),
-    value.getUTCFullYear(),
+    pad(ist.getUTCDate()),
+    pad(ist.getUTCMonth() + 1),
+    ist.getUTCFullYear(),
   ].join('-');
 }
 
 /**
- * `Mon` … `Sun` — the weekday a calendar day falls on, read in UTC for the
- * same reason `formatDate` is: the day is stored at UTC midnight, so the
- * server's zone would name the day before.
+ * `Mon` … `Sun` — the weekday in Asia/Kolkata, so it always agrees with the
+ * date `formatDate` prints beside it.
  *
  * English short names, hard-coded rather than `toLocaleDateString`: the panel
  * prints what the API sends, and a locale on the server would quietly rename
@@ -38,15 +49,23 @@ export function formatDate(value: Date): string {
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 export function formatWeekday(value: Date): string {
-  return WEEKDAYS[value.getUTCDay()];
+  return WEEKDAYS[istWallClock(value).getUTCDay()];
 }
 
-/** `19-11-2026 14:30:05`. The same day, with the clock. */
+/**
+ * `19-11-2026 14:30:05` — the same day, with the clock, **in IST**.
+ *
+ * This is the one that was visibly wrong: it printed the UTC clock, so every
+ * timestamp on every admin screen read 5h30 behind the time the admin had
+ * actually done the thing.
+ */
 export function formatDateTime(value: Date): string {
+  const ist = istWallClock(value);
+
   const clock = [
-    pad(value.getUTCHours()),
-    pad(value.getUTCMinutes()),
-    pad(value.getUTCSeconds()),
+    pad(ist.getUTCHours()),
+    pad(ist.getUTCMinutes()),
+    pad(ist.getUTCSeconds()),
   ].join(':');
 
   return `${formatDate(value)} ${clock}`;

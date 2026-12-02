@@ -199,6 +199,8 @@ export function smoke() {
     setToken: (who, value) => {
       tokens[who] = value ?? '';
     },
+    /** The bearer the harness is holding — `multipart-upload` needs it raw. */
+    getToken: (who = 'admin') => tokens[who] ?? '',
     counts: () => ({ pass, fail }),
   };
 }

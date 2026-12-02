@@ -7,6 +7,8 @@ import { periodWindow } from './earnings.view';
 import { metricsFor, toScheduleEntry } from './dashboard.view';
 import { toRequestGroups } from './dashboard-requests.view';
 import { BOOKING_BUCKETS, money } from './trainer-view';
+import { ProfileCompletionService } from '../instructor/profile-completion.service';
+import type { ProfileCompletion } from '../instructor/profile-completion';
 
 /** The statuses that put a session on today's timeline. */
 const ON_TIMELINE = [...BOOKING_BUCKETS.confirmed, ...BOOKING_BUCKETS.completed];
@@ -39,18 +41,26 @@ const PENDING_SCAN = 60;
  */
 @Injectable()
 export class TrainerDashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly completion: ProfileCompletionService,
+  ) {}
 
   async load(context: InstructorContext) {
     const today = todayCalendar();
 
+    // The ring is drawn for an unapproved trainer too — it is the one thing on
+    // their Home that is actionable while they wait, and "Availability" is the
+    // step they cannot finish until approval, which is the honest picture.
+    const ring = await this.completion.forInstructor(context.id);
+
     if (!context.active) {
-      return this.shape(context, today, {
-        schedule: [],
-        requests: [],
-        clients: 0,
-        monthNet: 0,
-      });
+      return this.shape(
+        context,
+        today,
+        { schedule: [], requests: [], clients: 0, monthNet: 0 },
+        ring,
+      );
     }
 
     const { from } = periodWindow('month');
@@ -107,12 +117,17 @@ export class TrainerDashboardService {
       }),
     ]);
 
-    return this.shape(context, today, {
-      schedule: schedule.map(toScheduleEntry),
-      requests: toRequestGroups(requests),
-      clients,
-      monthNet: money(earnings._sum.netAmount),
-    });
+    return this.shape(
+      context,
+      today,
+      {
+        schedule: schedule.map(toScheduleEntry),
+        requests: toRequestGroups(requests),
+        clients,
+        monthNet: money(earnings._sum.netAmount),
+      },
+      ring,
+    );
   }
 
   /**
@@ -144,6 +159,8 @@ export class TrainerDashboardService {
       clients: number;
       monthNet: number;
     },
+    /** Page 24's ring (client, 02-12-2026). Null only if the profile vanished. */
+    completion: ProfileCompletion | null,
   ) {
     return {
       trainer: { name: context.name, stage: context.stage, active: context.active },
@@ -152,6 +169,7 @@ export class TrainerDashboardService {
       metrics: metricsFor(parts),
       schedule: parts.schedule,
       requests: parts.requests.slice(0, HOME_REQUEST_CARDS),
+      profileCompletion: completion,
     };
   }
 }

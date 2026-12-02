@@ -9,6 +9,7 @@ import {
   todayCalendar,
 } from '../../common/dates/calendar';
 import { formatDate } from '../../common/dates/format';
+import { IST_ZONE } from '../../common/dates/timezone';
 
 /**
  * Warns a teacher before a KYC document expires, and marks it `EXPIRED` once it
@@ -35,7 +36,7 @@ export class DocumentExpiryService {
     private readonly notifications: NotificationService,
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_7AM)
+  @Cron(CronExpression.EVERY_DAY_AT_7AM, { timeZone: IST_ZONE })
   async run(): Promise<void> {
     try {
       await this.warnExpiring();

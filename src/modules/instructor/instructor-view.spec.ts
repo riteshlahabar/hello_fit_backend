@@ -28,8 +28,9 @@ describe('profileDates', () => {
 
     expect(dates.dob).toBe('18-03-1994');
     expect(dates.joinedAt).toBe('01-11-2026');
-    expect(dates.codeOfConductAt).toBe('19-11-2026 09:30:05');
-    expect(dates.createdAt).toBe('18-11-2026 07:00:00');
+    // Instants read in IST: 09:30:05Z is 15:00:05 in Kolkata.
+    expect(dates.codeOfConductAt).toBe('19-11-2026 15:00:05');
+    expect(dates.createdAt).toBe('18-11-2026 12:30:00');
   });
 
   it('keeps a null column null rather than inventing a day', () => {
@@ -73,8 +74,9 @@ describe('documentView', () => {
 
     expect(view.issueDate).toBe('31-01-2020');
     expect(view.expiryDate).toBe('01-06-2030');
-    expect(view.verifiedAt).toBe('19-11-2026 14:30:05');
-    expect(view.createdAt).toBe('18-11-2026 07:00:00');
+    // Instants read in IST; the two calendar days above are unmoved.
+    expect(view.verifiedAt).toBe('19-11-2026 20:00:05');
+    expect(view.createdAt).toBe('18-11-2026 12:30:00');
   });
 
   it('leaves an unverified document with a null verifiedAt', () => {

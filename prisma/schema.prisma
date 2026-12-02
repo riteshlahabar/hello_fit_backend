@@ -145,11 +145,11 @@ model User {
   suspendedAt   DateTime?  @map("suspended_at")
   suspendReason String?    @map("suspend_reason") @db.Text
 
-  customerProfile   CustomerProfile?
-  instructorProfile InstructorProfile?
-  devices           Device[]
-  otpRequests       OtpRequest[]
-  refreshTokens     RefreshToken[]
+  customerProfile         CustomerProfile?
+  instructorProfile       InstructorProfile?
+  devices                 Device[]
+  otpRequests             OtpRequest[]
+  refreshTokens           RefreshToken[]
   notificationOutbox      NotificationOutbox[]
   inAppNotifications      InAppNotification[]
   notificationPreferences NotificationPreference[]
@@ -201,25 +201,25 @@ model CustomerProfile {
 }
 
 model InstructorProfile {
-  id               String           @id @default(uuid()) @db.Uuid
-  userId           String           @unique @map("user_id") @db.Uuid
-  name             String           @db.VarChar(120)
-  gender           Gender           @default(UNDISCLOSED)
-  dob              DateTime?        @db.Date
-  bio              String?          @db.Text
-  experienceYears  Int              @default(0) @map("experience_years")
-  languages        String[]
-  specialisations  String[]
-  photoUrl         String?          @map("photo_url") @db.Text
+  id                       String           @id @default(uuid()) @db.Uuid
+  userId                   String           @unique @map("user_id") @db.Uuid
+  name                     String           @db.VarChar(120)
+  gender                   Gender           @default(UNDISCLOSED)
+  dob                      DateTime?        @db.Date
+  bio                      String?          @db.Text
+  experienceYears          Int              @default(0) @map("experience_years")
+  languages                String[]
+  specialisations          String[]
+  photoUrl                 String?          @map("photo_url") @db.Text
   /// Postal address, from the trainer app's onboarding wizard (pages 13, 18 of
   /// the client's HTML pack, 19 Nov 2026). Separate from the home base below:
   /// this is what a human reads, that is what the matcher measures from.
-  addressLine      String?          @map("address_line") @db.Text
-  landmark         String?          @db.VarChar(160)
-  city             String?          @db.VarChar(120)
-  state            String?          @db.VarChar(120)
-  pincode          String?          @db.VarChar(6)
-  country          String?          @default("India") @db.VarChar(120)
+  addressLine              String?          @map("address_line") @db.Text
+  landmark                 String?          @db.VarChar(160)
+  city                     String?          @db.VarChar(120)
+  state                    String?          @db.VarChar(120)
+  pincode                  String?          @db.VarChar(6)
+  country                  String?          @default("India") @db.VarChar(120)
   /// Current (correspondence) address, asked beside the permanent one on page
   /// 13 (client, 01-12-2026). The six columns above are the **permanent**
   /// address — they keep their names so every surface already reading them
@@ -229,54 +229,59 @@ model InstructorProfile {
   /// columns stay NULL and the current address is *resolved* from the
   /// permanent one on the way out (`profile-address.ts`): copying the values
   /// would leave a stale duplicate the moment the permanent address is edited.
-  currentSameAsPermanent Boolean   @default(true) @map("current_same_as_permanent")
-  currentAddressLine     String?   @map("current_address_line") @db.Text
-  currentLandmark        String?   @map("current_landmark") @db.VarChar(160)
-  currentCity            String?   @map("current_city") @db.VarChar(120)
-  currentState           String?   @map("current_state") @db.VarChar(120)
-  currentPincode         String?   @map("current_pincode") @db.VarChar(6)
+  currentSameAsPermanent   Boolean          @default(true) @map("current_same_as_permanent")
+  currentAddressLine       String?          @map("current_address_line") @db.Text
+  currentLandmark          String?          @map("current_landmark") @db.VarChar(160)
+  currentCity              String?          @map("current_city") @db.VarChar(120)
+  currentState             String?          @map("current_state") @db.VarChar(120)
+  currentPincode           String?          @map("current_pincode") @db.VarChar(6)
   /// Who to call if something happens during a session in a stranger's home
   /// (client, 01-12-2026). **Ops-only** — never in the public provider view,
   /// the customer app or the website.
-  emergencyContactName     String? @map("emergency_contact_name") @db.VarChar(120)
-  emergencyContactRelation String? @map("emergency_contact_relation") @db.VarChar(40)
-  emergencyContactMobile   String? @map("emergency_contact_mobile") @db.VarChar(15)
+  emergencyContactName     String?          @map("emergency_contact_name") @db.VarChar(120)
+  emergencyContactRelation String?          @map("emergency_contact_relation") @db.VarChar(40)
+  emergencyContactMobile   String?          @map("emergency_contact_mobile") @db.VarChar(15)
   /// Professional background (page 14). `clientsTrainedBand` is a band, not a
   /// count, because the screen asks for one and a count nobody verifies would
   /// read as fact.
-  qualification      String?        @db.VarChar(160)
-  institute          String?        @db.VarChar(160)
-  clientsTrainedBand String?        @map("clients_trained_band") @db.VarChar(20)
+  qualification            String?          @db.VarChar(160)
+  institute                String?          @db.VarChar(160)
+  clientsTrainedBand       String?          @map("clients_trained_band") @db.VarChar(20)
   /// Free-text locality the provider serves (page 18, and PDF §4.2 which calls
   /// service areas "free text the provider types into their own profile").
   /// Deliberately **not** `InstructorServiceArea` — that joins the admin-owned
   /// `ServiceArea` master, which the provider cannot add rows to.
-  serviceLocality  String?          @map("service_locality") @db.VarChar(160)
+  serviceLocality          String?          @map("service_locality") @db.VarChar(160)
   /// Home base the travel radius and distance score are measured from.
-  homeBaseLat      Decimal?         @map("home_base_lat") @db.Decimal(10, 7)
-  homeBaseLng      Decimal?         @map("home_base_lng") @db.Decimal(10, 7)
-  travelRadiusKm   Int              @default(10) @map("travel_radius_km")
+  homeBaseLat              Decimal?         @map("home_base_lat") @db.Decimal(10, 7)
+  homeBaseLng              Decimal?         @map("home_base_lng") @db.Decimal(10, 7)
+  travelRadiusKm           Int              @default(10) @map("travel_radius_km")
   /// Per-provider commission override, as a percent (client, 19 Nov 2026).
   /// Null means the service's own `commissionPct` applies — which is the
   /// normal case. Set, it wins for every service this provider delivers.
-  commissionPct    Decimal?         @map("commission_pct") @db.Decimal(5, 2)
-  branchId         String?          @map("branch_id") @db.Uuid
-  dailySessionCap  Int              @default(4) @map("daily_session_cap")
+  commissionPct            Decimal?         @map("commission_pct") @db.Decimal(5, 2)
+  branchId                 String?          @map("branch_id") @db.Uuid
+  dailySessionCap          Int              @default(4) @map("daily_session_cap")
   /// Minutes blocked either side of a session so travel never double-books.
-  travelBufferMin  Int              @default(30) @map("travel_buffer_min")
-  kycStatus        KycStatus        @default(NOT_SUBMITTED) @map("kyc_status")
-  onboardingStage  OnboardingStage  @default(APPLIED) @map("onboarding_stage")
-  ratingAvg        Decimal          @default(0) @map("rating_avg") @db.Decimal(3, 2)
-  ratingCount      Int              @default(0) @map("rating_count")
+  travelBufferMin          Int              @default(30) @map("travel_buffer_min")
+  kycStatus                KycStatus        @default(NOT_SUBMITTED) @map("kyc_status")
+  onboardingStage          OnboardingStage  @default(APPLIED) @map("onboarding_stage")
+  ratingAvg                Decimal          @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount              Int              @default(0) @map("rating_count")
   /// Acceptance, punctuality, cancellations and no-shows (spec 4.6).
-  reliabilityScore Decimal          @default(0) @map("reliability_score") @db.Decimal(5, 2)
-  dutyStatus       DutyStatus       @default(OFF_DUTY) @map("duty_status")
-  status           InstructorStatus @default(ACTIVE)
-  statusReason     String?          @map("status_reason") @db.Text
-  codeOfConductAt  DateTime?        @map("code_of_conduct_accepted_at")
-  joinedAt         DateTime?        @map("joined_at")
+  reliabilityScore         Decimal          @default(0) @map("reliability_score") @db.Decimal(5, 2)
+  dutyStatus               DutyStatus       @default(OFF_DUTY) @map("duty_status")
+  status                   InstructorStatus @default(ACTIVE)
+  statusReason             String?          @map("status_reason") @db.Text
+  codeOfConductAt          DateTime?        @map("code_of_conduct_accepted_at")
+  joinedAt                 DateTime?        @map("joined_at")
+  /// When registration finished — the submit that ends the wizard, which
+  /// cannot happen before every required document is uploaded (client,
+  /// 02-12-2026). Null means the person has verified an OTP and nothing
+  /// more: an unfinished applicant, not a registered trainer.
+  registeredAt             DateTime?        @map("registered_at")
 
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   createdAt              DateTime                @default(now()) @map("created_at")
@@ -298,6 +303,7 @@ model InstructorProfile {
 
   @@index([status, kycStatus])
   @@index([onboardingStage])
+  @@index([registeredAt])
   @@index([dutyStatus])
   @@index([branchId])
   @@map("instructor_profiles")
@@ -314,21 +320,21 @@ model InstructorProfile {
 /// `accountNumber` is stored as given. Masking for display happens in the
 /// service, the way mobile masking already does elsewhere.
 model InstructorBankAccount {
-  id           String            @id @default(uuid()) @db.Uuid
-  instructorId String            @unique @map("instructor_id") @db.Uuid
+  id            String           @id @default(uuid()) @db.Uuid
+  instructorId  String           @unique @map("instructor_id") @db.Uuid
   /// UPI **or** a bank account, never both (client, 19 Nov 2026 — page 20 is a
   /// radio). The side not chosen is null, which is why every column below is
   /// nullable: the DTO is what makes the chosen side compulsory.
-  payoutMethod PayoutMethod      @default(BANK) @map("payout_method")
-  holderName   String?           @map("holder_name") @db.VarChar(160)
-  bankName     String?           @map("bank_name") @db.VarChar(160)
+  payoutMethod  PayoutMethod     @default(BANK) @map("payout_method")
+  holderName    String?          @map("holder_name") @db.VarChar(160)
+  bankName      String?          @map("bank_name") @db.VarChar(160)
   accountNumber String?          @map("account_number") @db.VarChar(34)
-  ifsc         String?           @db.VarChar(11)
-  accountType  BankAccountType?  @map("account_type")
-  upiId        String?           @map("upi_id") @db.VarChar(120)
+  ifsc          String?          @db.VarChar(11)
+  accountType   BankAccountType? @map("account_type")
+  upiId         String?          @map("upi_id") @db.VarChar(120)
   /// Ops confirms the account before the first transfer; a provider editing it
   /// clears this, so a changed account cannot inherit an old approval.
-  verifiedAt   DateTime?         @map("verified_at")
+  verifiedAt    DateTime?        @map("verified_at")
 
   instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 
@@ -503,16 +509,17 @@ model AdminUser {
   lastLoginAt      DateTime?  @map("last_login_at")
   createdById      String?    @map("created_by_id") @db.Uuid
 
-  role              Role           @relation(fields: [roleId], references: [id])
-  branch            Branch?        @relation("BranchStaff", fields: [branchId], references: [id], onDelete: SetNull)
-  createdBy         AdminUser?     @relation("AdminCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAdmins     AdminUser[]    @relation("AdminCreatedBy")
-  verifiedDocuments Document[]
-  auditLogs         AuditLog[]
-  managedBranches   Branch[]       @relation("BranchManager")
-  refreshTokens     RefreshToken[]
+  role               Role                 @relation(fields: [roleId], references: [id])
+  branch             Branch?              @relation("BranchStaff", fields: [branchId], references: [id], onDelete: SetNull)
+  createdBy          AdminUser?           @relation("AdminCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAdmins      AdminUser[]          @relation("AdminCreatedBy")
+  verifiedDocuments  Document[]
+  auditLogs          AuditLog[]
+  managedBranches    Branch[]             @relation("BranchManager")
+  refreshTokens      RefreshToken[]
   notificationOutbox NotificationOutbox[]
   inAppNotifications InAppNotification[]
+  siteBanners        SiteBanner[]
 
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -819,27 +826,27 @@ model ServiceCategory {
 }
 
 model Service {
-  id              String       @id @default(uuid()) @db.Uuid
-  categoryId      String       @map("category_id") @db.Uuid
-  name            String       @db.VarChar(160)
-  slug            String       @unique @db.VarChar(160)
-  durationMin     Int          @map("duration_min")
+  id             String  @id @default(uuid()) @db.Uuid
+  categoryId     String  @map("category_id") @db.Uuid
+  name           String  @db.VarChar(160)
+  slug           String  @unique @db.VarChar(160)
+  durationMin    Int     @map("duration_min")
   /// The rate for ONE session for ONE person. Admin sets it; providers do not
   /// (client, 17 Nov 2026 — state/pricing-rules.md). Everything else is a
   /// percentage on top: `gross = basePrice x persons x sessions`, and both
   /// `persons` and `sessions` now come from the Package (client, 18 Nov 2026).
-  basePrice       Decimal      @map("base_price") @db.Decimal(10, 2)
+  basePrice      Decimal @map("base_price") @db.Decimal(10, 2)
   /// Trainer commission, as a percent of the session value. Compulsory
   /// (client, 19 Nov 2026) — every service states what the trainer's cut is.
   /// A provider with their own `commissionPct` overrides it; nobody else does.
-  commissionPct   Decimal      @map("commission_pct") @db.Decimal(5, 2)
-  equipment       String?      @db.Text
-  description     String?      @db.Text
+  commissionPct  Decimal @map("commission_pct") @db.Decimal(5, 2)
+  equipment      String? @db.Text
+  description    String? @db.Text
   /// Shown to the customer before the session and in the confirmation.
-  instructions    String?      @db.Text
+  instructions   String? @db.Text
   /// Whether the customer may extend the to-time beyond durationMin.
-  allowExtension  Boolean      @default(false) @map("allow_extension")
-  isActive        Boolean      @default(true) @map("is_active")
+  allowExtension Boolean @default(false) @map("allow_extension")
+  isActive       Boolean @default(true) @map("is_active")
 
   category           ServiceCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   instructorServices InstructorService[]
@@ -995,9 +1002,22 @@ model Addon {
 // ---------------------------------------------------------------------------
 
 /// Weekly template per weekday, with multiple bands allowed per day.
+/// One weekday band inside one saved range.
+///
+/// The trainer saves a **range**: a From date, a To date, the weekdays inside
+/// it and the time slots (page 67, client 02-12-2026). That one save becomes
+/// `enabled weekdays x time slots` rows here, every row carrying the same
+/// `rangeId`, `effectiveFrom` and `effectiveTo`. Weekly, monthly and a single
+/// date are the same thing at different widths — `effectiveTo` is what differs.
+///
+/// **Ranges add up** (client, 02-12-2026): a day covered by two ranges is
+/// bookable in both windows, so a save never clears an earlier one. `rangeId`
+/// is what lets one range be deleted whole without touching the others.
 model AvailabilityRule {
   id            String    @id @default(uuid()) @db.Uuid
   instructorId  String    @map("instructor_id") @db.Uuid
+  /// Groups the rows one save created, so a range is deletable as a unit.
+  rangeId       String    @map("range_id") @db.Uuid
   /// 0 = Sunday to 6 = Saturday.
   weekday       Int
   /// Minutes from midnight. Integer arithmetic beats time zones for slot maths.
@@ -1014,6 +1034,7 @@ model AvailabilityRule {
   deletedAt DateTime? @map("deleted_at")
 
   @@index([instructorId, weekday, isActive])
+  @@index([instructorId, rangeId])
   @@map("availability_rules")
 }
 
@@ -1085,37 +1106,37 @@ model Holiday {
 /// package produces one per occurrence. Money fields are the agreed totals at
 /// the time of booking and are never recomputed afterwards.
 model Booking {
-  id            String        @id @default(uuid()) @db.Uuid
+  id               String        @id @default(uuid()) @db.Uuid
   /// Human-readable reference quoted in support and on the invoice.
-  code          String        @unique @db.VarChar(20)
-  customerId    String        @map("customer_id") @db.Uuid
-  serviceId     String        @map("service_id") @db.Uuid
-  packageId     String?       @map("package_id") @db.Uuid
-  addressId     String        @map("address_id") @db.Uuid
-  type          BookingType   @default(SINGLE)
-  sessionCount  Int           @default(1) @map("session_count")
+  code             String        @unique @db.VarChar(20)
+  customerId       String        @map("customer_id") @db.Uuid
+  serviceId        String        @map("service_id") @db.Uuid
+  packageId        String?       @map("package_id") @db.Uuid
+  addressId        String        @map("address_id") @db.Uuid
+  type             BookingType   @default(SINGLE)
+  sessionCount     Int           @default(1) @map("session_count")
   /// People attending each session, copied from the booked package (client,
   /// 18 Nov 2026). The rate is per person, so it multiplies the gross. A
   /// booking with no package stays at 1.
-  participantCount Int        @default(1) @map("participant_count")
-  grossAmount   Decimal       @map("gross_amount") @db.Decimal(10, 2)
-  discount      Decimal       @default(0) @db.Decimal(10, 2)
-  travelCharge  Decimal       @default(0) @map("travel_charge") @db.Decimal(10, 2)
-  addonAmount   Decimal       @default(0) @map("addon_amount") @db.Decimal(10, 2)
-  tax           Decimal       @default(0) @db.Decimal(10, 2)
-  walletApplied Decimal       @default(0) @map("wallet_applied") @db.Decimal(10, 2)
-  payable       Decimal       @db.Decimal(10, 2)
-  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
-  source        BookingSource @default(APP_CUSTOMER)
+  participantCount Int           @default(1) @map("participant_count")
+  grossAmount      Decimal       @map("gross_amount") @db.Decimal(10, 2)
+  discount         Decimal       @default(0) @db.Decimal(10, 2)
+  travelCharge     Decimal       @default(0) @map("travel_charge") @db.Decimal(10, 2)
+  addonAmount      Decimal       @default(0) @map("addon_amount") @db.Decimal(10, 2)
+  tax              Decimal       @default(0) @db.Decimal(10, 2)
+  walletApplied    Decimal       @default(0) @map("wallet_applied") @db.Decimal(10, 2)
+  payable          Decimal       @db.Decimal(10, 2)
+  paymentStatus    PaymentStatus @default(UNPAID) @map("payment_status")
+  source           BookingSource @default(APP_CUSTOMER)
   /// Gender, language, "same teacher for all sessions" and similar requests.
-  preferences   Json?
+  preferences      Json?
   /// Set while payment is pending; the expiry job releases the held slots.
-  holdExpiresAt DateTime?     @map("hold_expires_at")
-  createdById   String?       @map("created_by_id") @db.Uuid
-  cancelReason  String?       @map("cancel_reason") @db.Text
+  holdExpiresAt    DateTime?     @map("hold_expires_at")
+  createdById      String?       @map("created_by_id") @db.Uuid
+  cancelReason     String?       @map("cancel_reason") @db.Text
   /// The coupon redeemed on this booking, if any (PDF 6.9). Kept so a
   /// cancellation can give the redemption back to the right code.
-  couponId      String?       @map("coupon_id") @db.Uuid
+  couponId         String?       @map("coupon_id") @db.Uuid
 
   customer CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Restrict)
   service  Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
@@ -1380,6 +1401,57 @@ model AppSetting {
   @@map("app_settings")
 }
 
+/// The website's editable hero banner — PDF 6.11 Content Management,
+/// "maintain selected promotional text or banners".
+///
+/// One row today (`slug = 'home-hero'`), because the client asked for one
+/// banner and no slider. The slug exists so a second page's hero needs a row
+/// rather than a table, and nothing here is a list: the admin screen edits
+/// this record in place.
+///
+/// `imageKey` is a storage key under `public/`, never a URL — the host moves
+/// when the bucket does, so the URL is built on the way out by
+/// `StoragePort.publicUrl`. Null means the website falls back to its built-in
+/// image, which is also what an inactive banner does.
+model SiteBanner {
+  id   String @id @default(uuid()) @db.Uuid
+  slug String @unique @db.VarChar(60)
+
+  imageKey String? @map("image_key") @db.VarChar(300)
+
+  subTitle       String  @map("sub_title") @db.VarChar(60)
+  titleLine1     String  @map("title_line1") @db.VarChar(40)
+  titleLine2     String? @map("title_line2") @db.VarChar(40)
+  /// The third title line, drawn in the brand orange.
+  titleHighlight String? @map("title_highlight") @db.VarChar(40)
+  description    String  @db.VarChar(300)
+
+  primaryLabel   String  @map("primary_label") @db.VarChar(40)
+  primaryHref    String  @map("primary_href") @db.VarChar(200)
+  secondaryLabel String? @map("secondary_label") @db.VarChar(40)
+  secondaryHref  String? @map("secondary_href") @db.VarChar(200)
+
+  reviewText  String? @map("review_text") @db.VarChar(120)
+  reviewStars Int     @default(5) @map("review_stars")
+
+  sideSubTitle    String? @map("side_sub_title") @db.VarChar(60)
+  sideTitleLine1  String? @map("side_title_line1") @db.VarChar(40)
+  sideTitleLine2  String? @map("side_title_line2") @db.VarChar(40)
+  sideDescription String? @map("side_description") @db.VarChar(160)
+
+  /// Off means the website renders its built-in copy instead. A content
+  /// screen needs a way back that is not "retype the original".
+  isActive Boolean @default(true) @map("is_active")
+
+  updatedByAdminId String?    @map("updated_by_admin_id") @db.Uuid
+  updatedBy        AdminUser? @relation(fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_banners")
+}
+
 // ===========================================================================
 // PHASE 3 — money: payments, invoices, wallet, refunds, commission, payouts
 // (spec 7.5, 3.7)
@@ -1586,8 +1658,8 @@ model CommissionRule {
   isActive      Boolean         @default(true) @map("is_active")
   createdById   String?         @map("created_by_id") @db.Uuid
 
-  service         Service?           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  instructor      InstructorProfile? @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  service    Service?           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  instructor InstructorProfile? @relation(fields: [instructorId], references: [id], onDelete: Cascade)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -1983,39 +2055,39 @@ model NotificationTemplate {
 
 /// One queued delivery. Written inside the domain transaction, sent later.
 model NotificationOutbox {
-  id         String               @id @default(uuid()) @db.Uuid
-  eventKey   String               @map("event_key") @db.VarChar(80)
-  channel    NotificationChannel
-  audience   NotificationAudience
+  id                String               @id @default(uuid()) @db.Uuid
+  eventKey          String               @map("event_key") @db.VarChar(80)
+  channel           NotificationChannel
+  audience          NotificationAudience
   /// Recipient, when the audience is CUSTOMER or INSTRUCTOR.
   ///
   /// Exactly one of `userId` or `adminUserId` is set. Two nullable foreign keys
   /// rather than one polymorphic column, the same shape `RefreshToken` uses —
   /// because `AdminUser` is a standalone table with no `User` row and no
   /// `UserRole.ADMIN` exists, so an admin recipient cannot be a `userId`.
-  userId     String?              @map("user_id") @db.Uuid
+  userId            String?              @map("user_id") @db.Uuid
   /// Recipient when the audience is ADMIN.
-  adminUserId String?             @map("admin_user_id") @db.Uuid
-  templateId String?              @map("template_id") @db.Uuid
+  adminUserId       String?              @map("admin_user_id") @db.Uuid
+  templateId        String?              @map("template_id") @db.Uuid
   /// Rendered at enqueue time, not at send time: the copy a customer received
   /// must not change because ops edited the template afterwards.
-  title      String?              @db.VarChar(200)
-  body       String               @db.Text
-  deepLink   String?              @map("deep_link") @db.Text
+  title             String?              @db.VarChar(200)
+  body              String               @db.Text
+  deepLink          String?              @map("deep_link") @db.Text
   /// Placeholder values, kept for debugging and for re-render on retry.
-  data       Json?
+  data              Json?
   /// SMS destination or email address, resolved at enqueue time.
-  destination String?             @map("destination") @db.VarChar(255)
-  status     NotificationStatus   @default(QUEUED)
-  attempts   Int                  @default(0)
+  destination       String?              @map("destination") @db.VarChar(255)
+  status            NotificationStatus   @default(QUEUED)
+  attempts          Int                  @default(0)
   /// Next delivery attempt. The dispatch cron selects on this.
-  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at")
-  sentAt     DateTime?            @map("sent_at")
+  nextAttemptAt     DateTime             @default(now()) @map("next_attempt_at")
+  sentAt            DateTime?            @map("sent_at")
   /// Provider message id, so a delivery report can be matched back.
-  providerMessageId String?       @map("provider_message_id") @db.VarChar(200)
-  lastError  String?              @map("last_error") @db.Text
+  providerMessageId String?              @map("provider_message_id") @db.VarChar(200)
+  lastError         String?              @map("last_error") @db.Text
   /// Set when a preference or quiet-hours rule suppressed it.
-  suppressedReason String?        @map("suppressed_reason") @db.VarChar(200)
+  suppressedReason  String?              @map("suppressed_reason") @db.VarChar(200)
 
   user      User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   adminUser AdminUser?            @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
@@ -2033,18 +2105,18 @@ model NotificationOutbox {
 
 /// The bell icon: read/unread, per user, independent of push delivery.
 model InAppNotification {
-  id       String               @id @default(uuid()) @db.Uuid
+  id          String               @id @default(uuid()) @db.Uuid
   /// Exactly one of `userId` or `adminUserId` is set — see the note on
   /// `NotificationOutbox`. Admins have no `User` row.
-  userId   String?              @map("user_id") @db.Uuid
-  adminUserId String?           @map("admin_user_id") @db.Uuid
-  eventKey String               @map("event_key") @db.VarChar(80)
-  audience NotificationAudience
-  title    String               @db.VarChar(200)
-  body     String               @db.Text
-  deepLink String?              @map("deep_link") @db.Text
-  data     Json?
-  readAt   DateTime?            @map("read_at")
+  userId      String?              @map("user_id") @db.Uuid
+  adminUserId String?              @map("admin_user_id") @db.Uuid
+  eventKey    String               @map("event_key") @db.VarChar(80)
+  audience    NotificationAudience
+  title       String               @db.VarChar(200)
+  body        String               @db.Text
+  deepLink    String?              @map("deep_link") @db.Text
+  data        Json?
+  readAt      DateTime?            @map("read_at")
 
   user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
   adminUser AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
@@ -2066,9 +2138,9 @@ model InAppNotification {
 /// their teacher is at the door. Only the channels the spec marks promotional
 /// are suppressible, which `notification/events.ts` decides.
 model NotificationPreference {
-  id      String              @id @default(uuid()) @db.Uuid
-  userId  String              @map("user_id") @db.Uuid
-  channel NotificationChannel
+  id       String              @id @default(uuid()) @db.Uuid
+  userId   String              @map("user_id") @db.Uuid
+  channel  NotificationChannel
   /// `*` means "every event on this channel"; otherwise one event key.
   ///
   /// A sentinel rather than NULL, deliberately: Postgres treats NULLs as
@@ -2077,7 +2149,7 @@ model NotificationPreference {
   /// also force the compound-unique `where` to be non-nullable in Prisma while
   /// the column was nullable, which is how this was caught.
   eventKey String              @default("*") @map("event_key") @db.VarChar(80)
-  enabled Boolean             @default(true)
+  enabled  Boolean             @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

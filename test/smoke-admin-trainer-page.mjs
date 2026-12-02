@@ -39,6 +39,17 @@ const upload = await uploadTo(
 );
 s.check('document uploaded', upload.status, 201);
 
+// The admin list shows registered trainers only (client, 02-12-2026): an
+// applicant who stopped mid-wizard is not one. This suite is about the review
+// page, not the wizard, so the flag is stamped here —
+// `smoke-trainer-registration` is what proves `POST submit` sets it.
+await s.cleanup(async (db) => {
+  await db.instructorProfile.updateMany({
+    where: { user: { mobile } },
+    data: { registeredAt: new Date() },
+  });
+});
+
 await s.withAdmin(async () => {
   const list = await s.call('GET', '/admin/instructors?q=Review Page Smoke&limit=5');
   const id = list?.data?.[0]?.id;

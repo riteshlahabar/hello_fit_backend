@@ -7,6 +7,7 @@ import {
   OnboardingStage,
   UserStatus,
 } from '../../generated/prisma/enums';
+import { REGISTERED_INSTRUCTOR } from '../instructor/registration';
 
 /**
  * Onboarding stages that still need an administrator to act. Same four as
@@ -19,6 +20,13 @@ const PENDING_STAGES = [
   OnboardingStage.SCREENING_CALL,
   OnboardingStage.DEMO_SESSION,
 ];
+
+/**
+ * Registered trainers only, in every provider figure a report prints (client,
+ * 02-12-2026). A half-finished registration is not a provider.
+ * -> `instructor/registration.ts`
+ */
+const REGISTERED = { deletedAt: null, ...REGISTERED_INSTRUCTOR };
 
 /** The booking fields the per-day report buckets. */
 export interface BookingRangeRow {
@@ -70,15 +78,15 @@ export class ReportsRepository {
       this.prisma.customerProfile.count({
         where: { deletedAt: null, isBlocked: true },
       }),
-      this.prisma.instructorProfile.count({ where: { deletedAt: null } }),
+      this.prisma.instructorProfile.count({ where: REGISTERED }),
       this.prisma.instructorProfile.count({
-        where: { deletedAt: null, status: InstructorStatus.ACTIVE },
+        where: { ...REGISTERED, status: InstructorStatus.ACTIVE },
       }),
       this.prisma.instructorProfile.count({
-        where: { deletedAt: null, onboardingStage: { in: PENDING_STAGES } },
+        where: { ...REGISTERED, onboardingStage: { in: PENDING_STAGES } },
       }),
       this.prisma.instructorProfile.count({
-        where: { deletedAt: null, kycStatus: KycStatus.PENDING },
+        where: { ...REGISTERED, kycStatus: KycStatus.PENDING },
       }),
     ]);
 
@@ -101,9 +109,9 @@ export class ReportsRepository {
     const [customers, providers, applications] = await Promise.all([
       this.prisma.customerProfile.count({ where: { deletedAt: null, ...window } }),
       this.prisma.instructorProfile.count({
-        where: { deletedAt: null, status: InstructorStatus.ACTIVE, ...window },
+        where: { ...REGISTERED, status: InstructorStatus.ACTIVE, ...window },
       }),
-      this.prisma.instructorProfile.count({ where: { deletedAt: null, ...window } }),
+      this.prisma.instructorProfile.count({ where: { ...REGISTERED, ...window } }),
     ]);
 
     return { customers, providers, applications };

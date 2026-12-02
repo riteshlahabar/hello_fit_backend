@@ -13,6 +13,14 @@
  */
 
 /**
+ * The one `rangeId` every rule row of this fixture shares — a range is the
+ * unit page 67 saves and deletes, and seven loose ids would read as seven
+ * one-day ranges. A literal rather than `randomUUID()` so the teardown can
+ * find them without carrying the id around.
+ */
+const FIXTURE_RANGE_ID = '11111111-1111-4111-8111-111111111111';
+
+/**
  * @type {(db: any, stamp: string) => Promise<{
  *   userId: string, providerId: string, serviceId: string,
  *   categoryId: string, areaId: string, cityId: string }>}
@@ -55,6 +63,9 @@ export async function createProvider(db, stamp) {
       ratingCount: 12,
       status: 'ACTIVE',
       kycStatus: 'VERIFIED',
+      // A real provider finished registration; only approval is outstanding
+      // (client, 02-12-2026) — an unregistered row is off the admin list.
+      registeredAt: new Date(),
       // Active but NOT approved: the suite's first assertion is that this
       // state is invisible, so approval has to be the administrator's doing.
       instructorServices: {
@@ -63,6 +74,23 @@ export async function createProvider(db, stamp) {
         create: { serviceId: service.id, isActive: true },
       },
       instructorServiceAreas: { create: { areaId: area.id } },
+      // **A real availability range, from 02-12-2026.** Until then a provider
+      // with no rule was treated as open across the institute window, so
+      // fixtures did not need one. `openWhenNoRules` is now false — no range
+      // means no start times — and a provider built without one would make
+      // every slot assertion downstream fail for the right reason in the
+      // wrong place. All 7 weekdays, 06:00-20:00, open-ended: one range.
+      availabilityRules: {
+        create: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          rangeId: FIXTURE_RANGE_ID,
+          weekday,
+          startMinute: 6 * 60,
+          endMinute: 20 * 60,
+          effectiveFrom: new Date(Date.UTC(2026, 0, 1)),
+          effectiveTo: null,
+          isActive: true,
+        })),
+      },
     },
   });
 
@@ -78,6 +106,7 @@ export async function createProvider(db, stamp) {
 
 /** Removes everything `createProvider` made, children first. */
 export async function removeProvider(db, made) {
+  await db.availabilityRule.deleteMany({ where: { instructorId: made.providerId } });
   await db.instructorServiceArea.deleteMany({ where: { instructorId: made.providerId } });
   await db.instructorService.deleteMany({ where: { instructorId: made.providerId } });
   await db.instructorProfile.deleteMany({ where: { id: made.providerId } });

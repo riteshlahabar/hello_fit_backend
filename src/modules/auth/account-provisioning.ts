@@ -20,7 +20,9 @@ import type { UserRole } from '../../generated/prisma/enums';
  */
 export const APP_USER_INCLUDE = {
   customerProfile: { select: { id: true } },
-  instructorProfile: { select: { id: true, onboardingStage: true } },
+  instructorProfile: {
+    select: { id: true, onboardingStage: true, registeredAt: true },
+  },
 } as const;
 
 /**
@@ -36,7 +38,11 @@ interface ExistingUser {
   id: string;
   roles: UserRole[];
   customerProfile: { id: string } | null;
-  instructorProfile: { id: string; onboardingStage: string } | null;
+  instructorProfile: {
+    id: string;
+    onboardingStage: string;
+    registeredAt: Date | null;
+  } | null;
 }
 
 @Injectable()

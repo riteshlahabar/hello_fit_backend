@@ -395,6 +395,25 @@ export const DEFAULT_COPY: Record<
     },
   },
 
+  // The Sunday prompts (client, 02-12-2026). Sent to every approved trainer
+  // whether or not their schedule is set, so the copy leads with
+  // `daysCovered` — it is what makes "you have 5 days set" and "you have 0
+  // days set" two different messages from one event.
+  'availability.weekly_reminder': {
+    INSTRUCTOR: {
+      title: 'Set your availability for next week',
+      body: 'You have {{daysCovered}} day(s) set between {{weekFrom}} and {{weekTo}}. Customers can only book the days you publish.',
+      deepLink: '/profile/availability',
+    },
+  },
+  'availability.monthly_reminder': {
+    INSTRUCTOR: {
+      title: 'Set your availability for {{monthName}}',
+      body: '{{monthName}} starts soon and you have {{daysCovered}} day(s) set between {{monthFrom}} and {{monthTo}}.',
+      deepLink: '/profile/availability',
+    },
+  },
+
   'membership.expiring': {
     CUSTOMER: {
       title: 'Membership {{outcome}}',

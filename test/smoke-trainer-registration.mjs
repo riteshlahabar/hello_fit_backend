@@ -84,6 +84,9 @@ s.check('languages is no longer demanded', fresh?.missingProfileFields.includes(
 s.check('homeBase is no longer demanded', fresh?.missingProfileFields.includes('homeBase'), false);
 s.check('all six documents are outstanding', fresh?.missingDocuments, REQUIRED_DOCUMENTS);
 s.check('the code of conduct is outstanding', fresh?.codeOfConductAccepted, false);
+// Client, 02-12-2026: registration is not the OTP — it finishes here, at the
+// end of the wizard. `smoke-trainer-registration-gate` holds the other half.
+s.check('and nobody is registered yet', fresh?.registered, false);
 
 s.section('page 12 — create profile');
 const page12 = await patch({ name: 'Registration Smoke', dob: '1994-03-18', gender: 'FEMALE' });
@@ -134,6 +137,7 @@ const afterDocs = await onboarding();
 s.check('no document outstanding', afterDocs?.missingDocuments, []);
 s.check('every must-verify one is still unverified', afterDocs?.unverifiedDocuments.length > 0, true);
 s.check('and none is expired', afterDocs?.expiredDocuments, []);
+s.check('uploading the documents is not itself registration', afterDocs?.registered, false);
 
 s.section('page 18 — service areas');
 const page18 = await patch({
@@ -175,6 +179,14 @@ const submitted = await s.call('POST', '/app/instructor/submit', undefined, 200,
 s.check('stage advanced', submitted?.data?.onboarding?.stage, 'DOCUMENTS_SUBMITTED');
 s.check('progress moved off zero', submitted?.data?.onboarding?.progressPercent > 0, true);
 s.check('kyc is pending a reviewer', submitted?.data?.kycStatus, 'PENDING');
+s.check('registration is done, and only now', submitted?.data?.onboarding?.registered, true);
+s.check(
+  'registeredAt is dd-mm-yyyy HH:mm:ss',
+  /^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(
+    submitted?.data?.onboarding?.registeredAt ?? '',
+  ),
+  true,
+);
 
 s.section('submitting twice is refused');
 const twice = await s.call('POST', '/app/instructor/submit', undefined, 409, 'instructor');
