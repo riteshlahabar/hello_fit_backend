@@ -30,6 +30,7 @@
     "smoke:instructor": "node -r dotenv/config test/smoke-instructor.mjs",
     "smoke:instructor-experience": "node -r dotenv/config test/smoke-instructor-experience.mjs",
     "smoke:trainer-auth": "node -r dotenv/config test/smoke-trainer-auth.mjs",
+    "smoke:trainer-service-locations": "node -r dotenv/config test/smoke-trainer-service-locations.mjs",
     "smoke:register-role": "node -r dotenv/config test/smoke-register-role.mjs",
     "smoke:trainer-profile": "node -r dotenv/config test/smoke-trainer-profile.mjs",
     "smoke:payout": "node -r dotenv/config test/smoke-payout.mjs",

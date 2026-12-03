@@ -6,8 +6,7 @@ const complete: CompletionInput = {
   photoUrl: 'https://files/photo.jpg',
   dob: new Date(Date.UTC(1994, 4, 12)),
   bio: 'Twelve years teaching hatha yoga to beginners and seniors.',
-  experienceYears: 12,
-  qualification: 'Yoga Alliance RYT-500',
+  experienceOption: 'PT_2Y_PLUS',
   specialisations: ['Yoga'],
   addressLine: '14 Lane 3, Baner',
   city: 'Pune',
@@ -35,7 +34,6 @@ describe('profileCompletion', () => {
   it('reports 0% for an empty profile', () => {
     const result = profileCompletion({
       name: '',
-      experienceYears: 0,
       specialisations: [],
       missingDocuments: ['ID_PROOF'],
       hasBankAccount: false,
@@ -79,13 +77,13 @@ describe('profileCompletion', () => {
     expect(percentWithout({ bio: 'Yoga teacher for twelve years.' })).toBe(100);
   });
 
-  it('treats zero years of experience as unfinished', () => {
-    expect(percentWithout({ experienceYears: 0 })).toBe(88);
+  it('treats a missing experience pick as unfinished', () => {
+    expect(percentWithout({ experienceOption: null })).toBe(88);
   });
 
   it('treats whitespace as empty', () => {
     expect(percentWithout({ name: '   ' })).toBe(88);
-    expect(percentWithout({ qualification: '  ' })).toBe(88);
+    expect(percentWithout({ experienceOption: '  ' })).toBe(88);
   });
 
   // Deliberate: `UNDISCLOSED` is both the column default and a real answer, so

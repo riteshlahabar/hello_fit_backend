@@ -7,6 +7,7 @@ import {
 import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { CompletionRepository } from './completion.repository';
+import { InstructorServiceLocationRepository } from './instructor-service-location.repository';
 import { decorateProfile } from './instructor-view';
 import { canSubmitForReview, deriveKycStatus } from './onboarding';
 import { policyForProfile } from './onboarding-policy';
@@ -45,6 +46,7 @@ export class InstructorService {
   constructor(
     private readonly repo: InstructorRepository,
     private readonly completion: CompletionRepository,
+    private readonly serviceLocations: InstructorServiceLocationRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
   ) {}
@@ -96,9 +98,19 @@ export class InstructorService {
     // own read leaves `extras` off and gets no completion block.
     const extras = await this.completion.completionExtras(profile.id);
 
+    // How many service areas the provider has picked (03-12-2026). A count,
+    // not the rows: page 18 reads the list from its own route, and what the
+    // wizard's resume rule needs to know is only whether there is one — the
+    // question `serviceLocality` used to answer before the areas became a
+    // table of their own.
+    const serviceAreaCount = await this.serviceLocations.countForInstructor(
+      profile.id,
+    );
+
     return {
       ...this.decorate(rest, documents, extras),
       email: user?.email ?? null,
+      serviceAreaCount,
     };
   }
 

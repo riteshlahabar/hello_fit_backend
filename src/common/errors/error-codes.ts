@@ -48,6 +48,14 @@ export const ErrorCode = {
    */
   AREA_AMBIGUOUS: 'AREA_AMBIGUOUS',
 
+  // Provider service locations (trainer app page 18)
+  /** The provider already has the maximum number of service areas. */
+  SERVICE_LOCATION_LIMIT_REACHED: 'SERVICE_LOCATION_LIMIT_REACHED',
+  /** The last remaining service area cannot be removed — the field is compulsory. */
+  SERVICE_LOCATION_LAST_ONE: 'SERVICE_LOCATION_LAST_ONE',
+  /** Google Places is not configured, or refused the lookup. */
+  PLACES_UNAVAILABLE: 'PLACES_UNAVAILABLE',
+
   // Teacher onboarding and KYC
   /** The caller has no InstructorProfile; they have not applied. */
   NOT_AN_APPLICANT: 'NOT_AN_APPLICANT',

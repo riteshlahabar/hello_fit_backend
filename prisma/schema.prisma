@@ -302,6 +302,7 @@ model InstructorProfile {
   deletedAt              DateTime?               @map("deleted_at")
   instructorServices     InstructorService[]
   instructorServiceAreas InstructorServiceArea[]
+  serviceLocations       InstructorServiceLocation[]
   favouritedBy           Favourite[]
   availabilityRules      AvailabilityRule[]
   availabilityOverrides  AvailabilityOverride[]
@@ -670,6 +671,7 @@ model ServiceArea {
   updatedAt              DateTime                @updatedAt @map("updated_at")
   deletedAt              DateTime?               @map("deleted_at")
   instructorServiceAreas InstructorServiceArea[]
+  serviceLocations       InstructorServiceLocation[]
 
   @@unique([cityId, name])
   @@index([isActive])
@@ -919,6 +921,65 @@ model InstructorServiceArea {
   @@unique([instructorId, areaId])
   @@index([areaId])
   @@map("instructor_service_areas")
+}
+
+/// One area a provider serves, as picked from the Google Places search on
+/// trainer app page 18 (client, 03-12-2026).
+///
+/// **Not `InstructorServiceArea`** — that joins the admin-owned `ServiceArea`
+/// master, and a provider cannot add rows to a master. This table is the
+/// provider's own list: they search, pick, and the row carries the address
+/// Google returned plus its coordinate.
+///
+/// `areaId` is a best-effort link back to the master, set when the picked
+/// locality matches one admin has already seeded. It stays null otherwise, and
+/// a null means customer search (which filters on the master) will not surface
+/// this provider for that area until admin seeds it — see
+/// `state/open-points.md`.
+model InstructorServiceLocation {
+  id           String @id @default(uuid()) @db.Uuid
+  instructorId String @map("instructor_id") @db.Uuid
+
+  /// Google's own id for the place. Unique per provider, so re-picking the
+  /// same suggestion updates the row instead of listing it twice.
+  placeId String @map("place_id") @db.VarChar(255)
+
+  /// The whole line the row shows: "Kothrud, Pune, Maharashtra 411038, India".
+  formattedAddress String @map("formatted_address") @db.VarChar(300)
+
+  /// Split out of Google's address components so admin and search can filter
+  /// on them without parsing the formatted line.
+  area    String? @db.VarChar(160)
+  city    String? @db.VarChar(120)
+  state   String? @db.VarChar(120)
+  /// Nullable on purpose: Google omits the PIN for a vague locality.
+  pincode String? @db.VarChar(10)
+
+  lat Decimal @db.Decimal(10, 7)
+  lng Decimal @db.Decimal(10, 7)
+
+  /// Exactly one per provider. The travel radius is measured from this one,
+  /// and setting it mirrors the coordinate onto `homeBaseLat` / `homeBaseLng`.
+  isBase Boolean @default(false) @map("is_base")
+
+  /// Display order under the base row — same convention as
+  /// `InstructorServiceArea.preferenceOrder`.
+  preferenceOrder Int @default(0) @map("preference_order")
+
+  areaId String? @map("area_id") @db.Uuid
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  masterArea ServiceArea?      @relation(fields: [areaId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@unique([instructorId, placeId])
+  @@index([instructorId, isBase])
+  @@index([areaId])
+  @@index([pincode])
+  @@map("instructor_service_locations")
 }
 
 /// A session-count offer — the six rows of the client's pricing sheet: trial,

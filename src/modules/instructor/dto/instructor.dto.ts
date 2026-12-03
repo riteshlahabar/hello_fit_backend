@@ -126,12 +126,17 @@ export class UpdateInstructorProfileDto extends InstructorContactDto {
   homeBaseLng?: number;
 
   /**
-   * How far the teacher is willing to travel. A request, not a guarantee:
-   * admin caps it, and `maxDistanceKm` in settings still applies.
+   * How far the teacher is willing to travel, measured from their base
+   * service area. A request, not a guarantee: admin caps it, and
+   * `maxDistanceKm` in settings still applies.
+   *
+   * 5 to 30 km — the range of page 18's slider (client, 03-12-2026). It was
+   * 1 to 100: a 1 km radius makes a provider effectively unbookable, and the
+   * slider could never produce either end.
    */
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(100)
+  @Min(5)
+  @Max(30)
   travelRadiusKm?: number;
 }

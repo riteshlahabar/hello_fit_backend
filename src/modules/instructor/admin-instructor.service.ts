@@ -3,6 +3,8 @@ import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile, documentView } from './instructor-view';
 import { signedUrlFor } from './instructor-files';
+import { InstructorServiceLocationRepository } from './instructor-service-location.repository';
+import { toServiceLocationView } from './service-location-view';
 import { canApprove, allowedTransitions } from './onboarding';
 import { policyForProfile } from './onboarding-policy';
 import { adminExperienceOptions, adminExperienceView } from './experience-view';
@@ -26,6 +28,7 @@ export class AdminInstructorService {
     private readonly repo: InstructorRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
+    private readonly serviceLocations: InstructorServiceLocationRepository,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
@@ -81,6 +84,14 @@ export class AdminInstructorService {
       // service visibility". Unapproved offerings are included — reviewing
       // them is the point of the screen.
       offerings: await this.repo.listOfferings(profile.id),
+      // The areas the provider picked from the Google search on page 18
+      // (03-12-2026). Replaces the single `serviceLocality` fact: that column
+      // is no longer written, so ops would read "-" on every new trainer.
+      // `searchable: false` is the row admin has not seeded a `ServiceArea`
+      // for — which is admin's own cue to add it.
+      serviceAreas: (
+        await this.serviceLocations.listForInstructor(profile.id)
+      ).map(toServiceLocationView),
     };
   }
 

@@ -118,6 +118,20 @@ export class EnvVars {
   @IsOptional()
   @IsString()
   FIREBASE_PRIVATE_KEY?: string;
+
+  /**
+   * Google Places server key, for the provider's service-area search
+   * (trainer app page 18). A **server** key restricted by IP — never shipped
+   * to the apps, which call `GET /app/instructor/places/suggest` instead: a
+   * key inside an APK is extractable and gets billed to us.
+   *
+   * Optional, and left empty until the client supplies one (03-12-2026). The
+   * suggest route then answers with an empty list and `PLACES_UNAVAILABLE`
+   * rather than failing the screen.
+   */
+  @IsOptional()
+  @IsString()
+  GOOGLE_PLACES_API_KEY?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvVars {

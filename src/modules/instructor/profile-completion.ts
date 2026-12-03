@@ -21,8 +21,13 @@ export interface CompletionInput {
   photoUrl?: string | null;
   dob?: Date | null;
   bio?: string | null;
-  experienceYears: number;
-  qualification?: string | null;
+  /**
+   * The page-14 experience pick, NULL until the trainer chooses one. It
+   * replaced `experienceYears` + `qualification` in this block on 03-12-2026
+   * (client): registration no longer asks either, so counting them would park
+   * every new trainer's ring below 100% with nothing they could fill in.
+   */
+  experienceOption?: string | null;
   specialisations: string[];
   addressLine?: string | null;
   city?: string | null;
@@ -95,8 +100,7 @@ export function profileCompletion(input: CompletionInput): ProfileCompletion {
       key: 'professional',
       label: 'Professional background',
       done:
-        input.experienceYears > 0 &&
-        filled(input.qualification) &&
+        filled(input.experienceOption) &&
         // The same 20 characters page 14 enforces, so the ring cannot call a
         // bio done that the screen would refuse to save.
         (input.bio ?? '').trim().length >= 20,
