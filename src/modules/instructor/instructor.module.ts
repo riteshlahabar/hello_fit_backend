@@ -11,6 +11,7 @@ import { InstructorDocumentRepository } from './instructor-document.repository';
 import { InstructorDocumentService } from './instructor-document.service';
 import { InstructorOfferingService } from './instructor-offering.service';
 import { InstructorOnboardingController } from './instructor-onboarding.controller';
+import { ExperienceOptionsController } from './experience-options.controller';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { CompletionRepository } from './completion.repository';
 import { InstructorRepository } from './instructor.repository';
@@ -32,6 +33,7 @@ import { StorageModule } from '../storage/storage.module';
 @Module({
   imports: [SettingsModule, StorageModule, AuditModule, NotificationModule],
   controllers: [
+    ExperienceOptionsController,
     InstructorOnboardingController,
     InstructorBankController,
     AdminInstructorController,

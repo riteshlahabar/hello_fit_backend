@@ -13,6 +13,7 @@ const COMPLETION_SELECT = {
   dob: true,
   bio: true,
   experienceYears: true,
+  experienceOption: true,
   qualification: true,
   specialisations: true,
   addressLine: true,

@@ -17,6 +17,8 @@ const DOCUMENT_LABELS: Record<string, string> = {
   PAN: 'PAN',
   BANK_DETAILS: 'Bank details',
   YOGA_CERTIFICATION: 'Yoga certification',
+  PERSONAL_TRAINER_CERT: 'Personal Trainer certification',
+  SPECIAL_POPULATION_CERT: 'Special Population certification',
   POLICE_VERIFICATION: 'Police verification',
   PHOTO: 'Photo',
   OTHER: 'Other',

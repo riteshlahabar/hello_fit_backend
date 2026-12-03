@@ -146,6 +146,23 @@ export class AdminUpdateInstructorDto {
   @Min(0)
   @Max(100)
   commissionPct?: number | null;
+
+  /**
+   * Correct the trainer's page-16 experience option (client, 02-12-2026 —
+   * "permission to admin to change"). The reviewer has the certificates open
+   * in front of them, so they are the one who can tell a wrong pick from a
+   * right one; changing it changes which certificates are mandatory and which
+   * commission the screen suggests.
+   *
+   * **Suggests only.** `commissionPct` above is still what the payout reads,
+   * and is sent in the same body when the reviewer accepts the suggestion.
+   * Validated against `settings.experience.options` at request time.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(40)
+  experienceOption?: string;
 }
 
 /** Approve or revoke one of a provider's service offerings (PDF 6.5). */
@@ -153,7 +170,6 @@ export class SetOfferingApprovalDto {
   @IsBoolean()
   approved!: boolean;
 }
-
 
 /** Suspend or blacklist. The reason reaches the teacher and the audit log. */
 export class ChangeInstructorStatusDto {

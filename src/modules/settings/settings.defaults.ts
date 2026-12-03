@@ -1,3 +1,8 @@
+import {
+  DEFAULT_EXPERIENCE,
+  type ExperiencePolicy,
+} from './experience.defaults';
+
 /**
  * Every value the spec calls "admin-configurable" lives here as a typed
  * default and is overridden by an AppSetting row. Nothing in the domain code
@@ -211,6 +216,8 @@ export interface HelloFitSettings {
   review: ReviewPolicy;
   customer: CustomerPolicy;
   onboarding: OnboardingPolicy;
+  /** The four page-16 experience options — `experience.defaults.ts`. */
+  experience: ExperiencePolicy;
   trainerApp: TrainerAppPolicy;
   support: SupportPolicy;
 }
@@ -337,6 +344,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     expiryReminderDays: 30,
     signedUrlTtlMinutes: 15,
   },
+  experience: DEFAULT_EXPERIENCE,
   support: {
     // Placeholders off the scope document's own footer, NOT the client's
     // real support line. Override the `support` row in `app_settings`.

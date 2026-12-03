@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import { CompletionRepository } from './completion.repository';
 import { missingDocuments } from './onboarding';
-import { profileCompletion, type ProfileCompletion } from './profile-completion';
+import { policyForProfile } from './onboarding-policy';
+import {
+  profileCompletion,
+  type ProfileCompletion,
+} from './profile-completion';
 
 /**
  * Page 24's progress ring, for callers that hold only an instructor id.
@@ -37,7 +41,7 @@ export class ProfileCompletionService {
     return profileCompletion({
       ...profile,
       missingDocuments: missingDocuments(
-        this.settings.get('onboarding'),
+        policyForProfile(this.settings, profile),
         documents,
       ),
       hasBankAccount: extras.hasBankAccount,

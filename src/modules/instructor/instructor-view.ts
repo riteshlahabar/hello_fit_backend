@@ -37,6 +37,8 @@ export interface ProfileForView extends AddressColumns, RegistrationColumns {
   name: string;
   bio?: string | null;
   experienceYears: number;
+  /** The page-16 experience option key — widens this trainer's document list. */
+  experienceOption?: string | null;
   languages: string[];
   specialisations: string[];
   homeBaseLat?: unknown;
@@ -185,7 +187,7 @@ export function documentView<T extends DocumentForView>(document: T) {
     fileKind: fileKindFor(document.fileUrl),
     issueDate: formatDateOrNull(document.issueDate),
     expiryDate: formatDateOrNull(document.expiryDate),
-    ...(('verifiedAt' in document) && {
+    ...('verifiedAt' in document && {
       verifiedAt: formatDateTimeOrNull(document.verifiedAt),
     }),
     ...(document.createdAt && {

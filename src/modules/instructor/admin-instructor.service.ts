@@ -4,6 +4,8 @@ import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile, documentView } from './instructor-view';
 import { signedUrlFor } from './instructor-files';
 import { canApprove, allowedTransitions } from './onboarding';
+import { policyForProfile } from './onboarding-policy';
+import { adminExperienceOptions, adminExperienceView } from './experience-view';
 import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PORT, type StoragePort } from '../storage/storage.port';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -43,7 +45,12 @@ export class AdminInstructorService {
 
     return {
       rows,
-      meta: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
+      meta: {
+        page,
+        limit,
+        total,
+        pages: Math.max(1, Math.ceil(total / limit)),
+      },
     };
   }
 
@@ -51,7 +58,7 @@ export class AdminInstructorService {
   async getForAdmin(instructorId: string) {
     const profile = await this.lookup.requireById(instructorId);
     const documents = await this.repo.listDocuments(profile.id);
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
 
     return {
       ...decorateProfile(policy, profile, documents),
@@ -59,6 +66,15 @@ export class AdminInstructorService {
       // row; `documentView` drops the private storage key.
       documents: documents.map(documentView),
       approval: canApprove(policy, profile, documents),
+      // The page-16 pick, its mandatory certificates and the commission it
+      // suggests (client, 02-12-2026) -> state/pricing-rules.md.
+      experienceOptions: adminExperienceOptions(
+        this.settings.get('experience'),
+      ),
+      ...adminExperienceView(
+        this.settings.get('experience'),
+        profile.experienceOption,
+      ),
       allowedStages: allowedTransitions(policy, profile.onboardingStage),
       upcomingSessions: await this.repo.countUpcomingSessions(profile.id),
       // PDF 6.5: "review provider service information" and "manage permitted

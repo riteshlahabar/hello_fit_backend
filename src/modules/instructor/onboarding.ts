@@ -42,6 +42,13 @@ export interface ApplicantLike {
   specialisations: string[];
   homeBaseLat?: unknown;
   homeBaseLng?: unknown;
+  /**
+   * The page-16 experience option, or null if the trainer has not picked one
+   * (client, 02-12-2026). Required at submission: the pick is what decides
+   * which certificates are mandatory, so an application without it has no
+   * document list to be judged against.
+   */
+  experienceOption?: string | null;
   codeOfConductAt?: Date | null;
 }
 
@@ -97,7 +104,8 @@ export function expiredDocuments(
   asOf: Date = new Date(),
 ): DocumentLike[] {
   return documents.filter(
-    (d) => d.expiryDate instanceof Date && d.expiryDate.getTime() < asOf.getTime(),
+    (d) =>
+      d.expiryDate instanceof Date && d.expiryDate.getTime() < asOf.getTime(),
   );
 }
 
@@ -140,6 +148,7 @@ export function missingProfileFields(applicant: ApplicantLike): string[] {
   if (applicant.name.trim().length === 0) missing.push('name');
   if (!applicant.bio || applicant.bio.trim().length === 0) missing.push('bio');
   if (applicant.specialisations.length === 0) missing.push('specialisations');
+  if (!applicant.experienceOption) missing.push('experience');
   return missing;
 }
 

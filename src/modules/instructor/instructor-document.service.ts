@@ -17,6 +17,7 @@ import {
 import { documentView } from './instructor-view';
 import { extensionFor, signedUrlFor } from './instructor-files';
 import { deriveKycStatus } from './onboarding';
+import { policyForProfile } from './onboarding-policy';
 import { isProfilePhoto, storageKeyFor } from './profile-photo';
 import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PORT, type StoragePort } from '../storage/storage.port';
@@ -75,7 +76,7 @@ export class InstructorDocumentService {
     file: UploadedFileLike | undefined,
   ) {
     const profile = await this.lookup.requireOwn(userId);
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
 
     const existing = await this.repo.listDocuments(profile.id);
     const { sameType, append, superseded } = classifyUpload(
@@ -96,7 +97,9 @@ export class InstructorDocumentService {
       contentType: file.mimetype,
     });
 
-    const expiryDate = dto.expiryDate ? parseCalendarDate(dto.expiryDate) : null;
+    const expiryDate = dto.expiryDate
+      ? parseCalendarDate(dto.expiryDate)
+      : null;
     const data = documentCreateData(dto, stored.key, expiryDate);
     const kycStatus = kycStatusAfterUpload(
       policy,
@@ -162,7 +165,7 @@ export class InstructorDocumentService {
       });
     }
 
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
     const remaining = (await this.repo.listDocuments(profile.id)).filter(
       (d) => d.id !== documentId,
     );

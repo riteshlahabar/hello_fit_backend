@@ -23,7 +23,6 @@ import { InstructorPersonalDto } from './instructor-personal.dto';
  * `InstructorPersonalDto`, which this extends.
  */
 export class InstructorContactDto extends InstructorPersonalDto {
-
   /**
    * Written to `User.email`, not the profile — the column already exists there
    * and is unique across the platform.

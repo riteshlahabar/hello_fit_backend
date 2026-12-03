@@ -34,6 +34,17 @@ const REQUIRED_DOCUMENTS = [
   'POLICE_VERIFICATION',
 ];
 
+/**
+ * The certificates the picked experience option makes mandatory on top of the
+ * list above (client, 02-12-2026). `PT_SP_1Y_PLUS` is picked on page 14 below,
+ * so both of these are demanded before submit and must be verified before
+ * approval.
+ */
+const OPTION_CERTIFICATES = [
+  'PERSONAL_TRAINER_CERT',
+  'SPECIAL_POPULATION_CERT',
+];
+
 /** One wizard step: the app saves each screen with its own PATCH. */
 const patch = (body, expect = 200) =>
   s.call('PATCH', '/app/instructor/profile', body, expect, 'instructor');
@@ -77,7 +88,7 @@ s.check('re-login carries INSTRUCTOR', verified?.data?.user?.roles?.includes('IN
 s.section('the gate on a fresh application asks for exactly three things');
 const fresh = await onboarding();
 s.check('name came from apply, so only bio and specialisations are missing',
-  fresh?.missingProfileFields, ['bio', 'specialisations']);
+  fresh?.missingProfileFields, ['bio', 'specialisations', 'experience']);
 // Client, 19-11-2026: languages and homeBase were dropped from the gate —
 // neither has a screen in the 74-page pack, so demanding them was unpassable.
 s.check('languages is no longer demanded', fresh?.missingProfileFields.includes('languages'), false);
@@ -112,6 +123,8 @@ s.check('address stored', page13?.data?.addressLine, '44 Lake View Road');
 s.section('page 14 — professional details, which is where bio lives');
 const page14 = await patch({
   experienceYears: 6,
+  // The page-16 radio (client, 02-12-2026), saved with the professional step.
+  experienceOption: 'PT_SP_1Y_PLUS',
   qualification: 'RYT-500',
   institute: 'Yoga Vidya',
   clientsTrainedBand: '26-50',
@@ -124,8 +137,8 @@ s.section('page 15 — specialisation');
 const page15 = await patch({ specialisations: ['Hatha Yoga', 'Prenatal Yoga'] });
 s.check('the profile half of the gate is clear', page15?.data?.onboarding?.missingProfileFields, []);
 
-s.section('page 16 — the six required documents');
-for (const docType of REQUIRED_DOCUMENTS) {
+s.section('page 16 — the required documents, plus the two the pick demands');
+for (const docType of [...REQUIRED_DOCUMENTS, ...OPTION_CERTIFICATES]) {
   const fields = { docType };
   // The only type with a real expiry; an expired one blocks approval, not
   // submission, so it is set in the future to keep the two gates apart.

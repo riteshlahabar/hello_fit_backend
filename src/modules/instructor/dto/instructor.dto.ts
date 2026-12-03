@@ -1,4 +1,3 @@
-
 import { Transform } from 'class-transformer';
 import { InstructorContactDto } from './instructor-contact.dto';
 import { ddMmYyyyToIsoDate } from '../../../common/dates/format';
@@ -84,6 +83,19 @@ export class UpdateInstructorProfileDto extends InstructorContactDto {
   @Max(60)
   experienceYears?: number;
 
+  /**
+   * Which of the four experience options the trainer picked on page 16
+   * (client, 02-12-2026) — one radio, carrying its own mandatory certificates
+   * and its own commission. Holds an option `key` from
+   * `settings.experience.options`. The list is a setting, so the value is
+   * checked against it at request time by `experience-option.rules.ts` rather
+   * than frozen into an `@IsIn` here.
+   */
+  @IsOptional()
+  @IsString()
+  @Length(2, 40)
+  experienceOption?: string;
+
   /** Language codes. Feeds the language half of the preference-match score. */
   @IsOptional()
   @IsArray()
@@ -122,5 +134,4 @@ export class UpdateInstructorProfileDto extends InstructorContactDto {
   @Min(1)
   @Max(100)
   travelRadiusKm?: number;
-
 }

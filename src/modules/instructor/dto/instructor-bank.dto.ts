@@ -8,10 +8,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
-import {
-  BankAccountType,
-  PayoutMethod,
-} from '../../../generated/prisma/enums';
+import { BankAccountType, PayoutMethod } from '../../../generated/prisma/enums';
 
 /** Four letters, a zero, then the branch code. The RBI format. */
 const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
@@ -21,7 +18,8 @@ const ACCOUNT_PATTERN = /^\d{9,18}$/;
 
 const UPI_PATTERN = /^[\w.\-]{2,60}@[A-Za-z]{2,30}$/;
 
-const isBank = (o: UpsertBankAccountDto) => o.payoutMethod === PayoutMethod.BANK;
+const isBank = (o: UpsertBankAccountDto) =>
+  o.payoutMethod === PayoutMethod.BANK;
 const isUpi = (o: UpsertBankAccountDto) => o.payoutMethod === PayoutMethod.UPI;
 
 const trim = ({ value }: { value: unknown }) =>

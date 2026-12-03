@@ -102,6 +102,12 @@ enum DocumentType {
   PAN
   BANK_DETAILS
   YOGA_CERTIFICATION
+  /// The two certifications the experience options ask for (client,
+  /// 02-12-2026). Separate types rather than one CERTIFICATION, because
+  /// which one is on file decides what the trainer keeps: Personal Trainer
+  /// alone never passes 60%, Special Population is what reaches 65/70.
+  PERSONAL_TRAINER_CERT
+  SPECIAL_POPULATION_CERT
   POLICE_VERIFICATION
   PHOTO
   OTHER
@@ -208,6 +214,13 @@ model InstructorProfile {
   dob                      DateTime?        @db.Date
   bio                      String?          @db.Text
   experienceYears          Int              @default(0) @map("experience_years")
+  /// Which of the experience options the trainer picked on page 16 — one
+  /// radio, not a number (client, 02-12-2026). Holds the option `key` from
+  /// `settings.experience.options`, so the list stays a setting and this
+  /// column never becomes an enum that needs a migration to extend. Null
+  /// means not picked yet. `experienceYears` above stays: the search card
+  /// and the experience sort still read it.
+  experienceOption         String?          @map("experience_option") @db.VarChar(40)
   languages                String[]
   specialisations          String[]
   photoUrl                 String?          @map("photo_url") @db.Text

@@ -81,11 +81,7 @@ export class AdminInstructorDecisionsController {
     @Req() req: Request,
   ) {
     return {
-      data: await this.review.changeStage(
-        id,
-        dto,
-        adminActorFrom(userId, req),
-      ),
+      data: await this.review.changeStage(id, dto, adminActorFrom(userId, req)),
       message: `Moved to ${dto.stage}`,
     };
   }

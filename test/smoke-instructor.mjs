@@ -140,6 +140,9 @@ check('and says why', Array.isArray(early?.error?.details), true);
 
 console.log('\n--- complete the professional profile ---');
 await call('PATCH', '/app/instructor/profile', {
+  // The page-16 pick, mandatory since 02-12-2026 — it also makes the Personal
+  // Trainer certificate a required document, uploaded below.
+  experienceOption: 'PT_UPTO_2Y',
   bio: 'Hatha and prenatal yoga, six years in Pune.',
   languages: ['en', 'mr', 'hi'],
   specialisations: ['hatha', 'prenatal'],
@@ -165,7 +168,7 @@ const idProofId = first?.data?.id;
 check('stored as PENDING', first?.data?.verifyStatus, 'PENDING');
 check('the storage key never leaves the server', 'fileUrl' in (first?.data ?? {}), false);
 
-for (const type of ['ADDRESS_PROOF', 'PAN', 'BANK_DETAILS', 'YOGA_CERTIFICATION']) {
+for (const type of ['ADDRESS_PROOF', 'PAN', 'BANK_DETAILS', 'YOGA_CERTIFICATION', 'PERSONAL_TRAINER_CERT']) {
   await upload(type);
 }
 // PHOTO is image-only since the 19-11-2026 upload fixes; the default pdf mime
@@ -174,12 +177,12 @@ await upload('PHOTO', { mime: 'image/png' });
 await upload('POLICE_VERIFICATION', { expiryDate: '2028-01-31' });
 
 const docs = await call('GET', '/app/instructor/documents');
-check('seven documents on file', docs?.meta?.count, 7);
+check('eight documents on file', docs?.meta?.count, 8);
 
 // Re-uploading replaces rather than duplicates.
 await upload('PHOTO', { mime: 'image/png' });
 const afterReplace = await call('GET', '/app/instructor/documents');
-check('replacing a document does not duplicate it', afterReplace?.meta?.count, 7);
+check('replacing a document does not duplicate it', afterReplace?.meta?.count, 8);
 
 console.log('\n--- the teacher can fetch a short-lived link to their own file ---');
 const link = await call('GET', `/app/instructor/documents/${idProofId}/url`);

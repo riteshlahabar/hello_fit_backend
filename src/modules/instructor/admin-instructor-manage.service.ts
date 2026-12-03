@@ -4,6 +4,8 @@ import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { profileDates } from './instructor-view';
 import { setInstructorServices } from './offering-assign';
 import { setOfferingApproval } from './offering-approval';
+import { assertExperienceOption } from './experience-option.rules';
+import { SettingsService } from '../settings/settings.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -29,6 +31,7 @@ export class AdminInstructorManageService {
     private readonly lookup: InstructorProfileLookup,
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
   ) {}
 
   async updateForAdmin(
@@ -37,6 +40,13 @@ export class AdminInstructorManageService {
     actor: AdminActor,
   ) {
     const profile = await this.lookup.requireById(instructorId);
+
+    // The reviewer may correct the page-16 pick (client, 02-12-2026). Checked
+    // against the live option list, not a frozen enum.
+    assertExperienceOption(
+      this.settings.get('experience'),
+      dto.experienceOption,
+    );
 
     if (dto.branchId && !(await this.repo.branchExists(dto.branchId))) {
       throw new BadRequestException({
@@ -63,6 +73,12 @@ export class AdminInstructorManageService {
       // percent, so `!== undefined` rather than a truthiness check.
       ...(dto.commissionPct !== undefined && {
         commissionPct: dto.commissionPct,
+      }),
+      // The reviewer's correction to the page-16 pick, which changes the
+      // certificates the approval gate demands and the commission the screen
+      // suggests — not the commission itself, which is the line above.
+      ...(dto.experienceOption !== undefined && {
+        experienceOption: dto.experienceOption,
       }),
     });
 

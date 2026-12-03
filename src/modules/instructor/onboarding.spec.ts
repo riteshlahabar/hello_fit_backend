@@ -48,6 +48,8 @@ const applicant = (over: Partial<ApplicantLike> = {}): ApplicantLike => ({
   specialisations: ['hatha', 'prenatal'],
   homeBaseLat: 18.5204,
   homeBaseLng: 73.8567,
+  // The page-16 pick, mandatory at submission since 02-12-2026.
+  experienceOption: 'PT_2Y_PLUS',
   codeOfConductAt: new Date('2026-11-01T10:00:00Z'),
   ...over,
 });
@@ -159,6 +161,14 @@ describe('missingProfileFields', () => {
         applicant({ name: '  ', bio: '', specialisations: [] }),
       ),
     ).toEqual(['name', 'bio', 'specialisations']);
+  });
+
+  // Client, 02-12-2026: the pick is what decides which certificates are
+  // mandatory, so an application without it cannot be judged at all.
+  it('requires the experience option', () => {
+    expect(missingProfileFields(applicant({ experienceOption: null }))).toEqual(
+      ['experience'],
+    );
   });
 
   // Both were dropped on 19-11-2026: neither has a screen in the design pack,

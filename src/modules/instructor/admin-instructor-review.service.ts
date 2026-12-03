@@ -13,6 +13,7 @@ import {
   canTransition,
   deriveKycStatus,
 } from './onboarding';
+import { policyForProfile } from './onboarding-policy';
 import {
   publishPendingOfferings,
   withdrawPublishedOfferings,
@@ -76,7 +77,7 @@ export class AdminInstructorReviewService {
       });
     }
 
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
     const documents = await this.repo.listDocuments(profile.id);
     const next = documents.map((d) =>
       d.id === documentId ? { ...d, verifyStatus: dto.verifyStatus } : d,
@@ -138,7 +139,7 @@ export class AdminInstructorReviewService {
     actor: AdminActor,
   ) {
     const profile = await this.lookup.requireById(instructorId);
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
 
     if (!canTransition(policy, profile.onboardingStage, dto.stage)) {
       throw new BadRequestException({

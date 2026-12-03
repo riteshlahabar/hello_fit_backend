@@ -9,6 +9,8 @@ import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { CompletionRepository } from './completion.repository';
 import { decorateProfile } from './instructor-view';
 import { canSubmitForReview, deriveKycStatus } from './onboarding';
+import { policyForProfile } from './onboarding-policy';
+import { assertExperienceOption } from './experience-option.rules';
 import { isRegistered } from './registration';
 import { pickProfileContactFields } from './profile-contact-fields';
 import { assertPersonalRules } from './profile-personal.rules';
@@ -118,6 +120,10 @@ export class InstructorService {
     // The current-address pair and the emergency number (client, 01-12-2026),
     // judged on the state this write would leave behind.
     assertPersonalRules(profile, dto);
+    assertExperienceOption(
+      this.settings.get('experience'),
+      dto.experienceOption,
+    );
 
     const updated = await this.repo.updateProfile(profile.id, {
       ...(dto.name !== undefined && { name: dto.name }),
@@ -126,6 +132,9 @@ export class InstructorService {
       ...(dto.bio !== undefined && { bio: dto.bio }),
       ...(dto.experienceYears !== undefined && {
         experienceYears: dto.experienceYears,
+      }),
+      ...(dto.experienceOption !== undefined && {
+        experienceOption: dto.experienceOption,
       }),
       ...(dto.languages !== undefined && { languages: { set: dto.languages } }),
       ...(dto.specialisations !== undefined && {
@@ -176,7 +185,7 @@ export class InstructorService {
       });
     }
 
-    const policy = this.settings.get('onboarding');
+    const policy = policyForProfile(this.settings, profile);
     const documents = await this.repo.listDocuments(profile.id);
     const gate = canSubmitForReview(policy, profile, documents);
 
@@ -208,7 +217,7 @@ export class InstructorService {
     extras?: Parameters<typeof decorateProfile>[3],
   ) {
     return decorateProfile(
-      this.settings.get('onboarding'),
+      policyForProfile(this.settings, profile),
       profile,
       documents,
       extras,
