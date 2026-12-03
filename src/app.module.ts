@@ -12,6 +12,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { validateEnv } from './config/env.validation';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './modules/auth/auth.module';
+import { DeviceModule } from './modules/device/device.module';
 import { AssignmentModule } from './modules/assignment/assignment.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
 import { BookingModule } from './modules/booking/booking.module';
@@ -53,6 +54,7 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     SettingsModule,
     AuthModule,
+    DeviceModule,
     CustomerModule,
     InstructorModule,
     CatalogModule,

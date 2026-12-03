@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
+import { FirebaseAuthService } from './firebase/firebase-auth.service';
+import { FirebaseSignInDto } from './dto/firebase-auth.dto';
 import {
   AdminLoginDto,
   RefreshTokenDto,
@@ -23,7 +25,10 @@ import {
 /** App authentication — mobile OTP (spec 8, auth module). */
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly firebase: FirebaseAuthService,
+  ) {}
 
   /**
    * Throttled per IP on top of the per-mobile limit inside OtpService: one
@@ -45,6 +50,22 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async verifyOtp(@Body() dto: VerifyOtpDto, @Ip() ip: string) {
     const data = await this.auth.verifyLoginOtp(dto, ip);
+    return { data, message: 'Signed in' };
+  }
+
+  /**
+   * The Firebase door (client, 03-12-2026). The app has already run the OTP
+   * with Firebase; this proves the ID token and issues **our** JWT pair.
+   *
+   * Throttled like `otp/verify`: Firebase has rate limits of its own, but a
+   * stolen or replayed token must not get unlimited attempts here either.
+   */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('firebase/verify')
+  @HttpCode(HttpStatus.OK)
+  async firebaseSignIn(@Body() dto: FirebaseSignInDto, @Ip() ip: string) {
+    const data = await this.firebase.signInWithIdToken(dto, ip);
     return { data, message: 'Signed in' };
   }
 
