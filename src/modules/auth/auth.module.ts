@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { TokenService } from './token.service';
 import { AccountProvisioningService } from './account-provisioning';
+import { AuthIntentService } from './auth-intent';
 
 /**
  * JwtModule is registered without a secret on purpose: access and refresh
@@ -18,6 +19,7 @@ import { AccountProvisioningService } from './account-provisioning';
     OtpService,
     TokenService,
     AccountProvisioningService,
+    AuthIntentService,
   ],
   exports: [AuthService, TokenService],
 })

@@ -20,10 +20,13 @@ import type {
   VerifyOtpDto,
 } from './dto/auth.dto';
 import { UserStatus, type UserRole } from '../../generated/prisma/enums';
+import { AccountProvisioningService } from './account-provisioning';
 import {
-  AccountProvisioningService,
-  APP_USER_INCLUDE,
-} from './account-provisioning';
+  AuthIntentService,
+  assertRegistrationDetails,
+  fullName,
+} from './auth-intent';
+import { throwOtpFailure } from './otp-errors';
 import { isRegistered } from '../instructor/registration';
 
 /** What the app needs to decide which shell to load (spec 6.1). */
@@ -57,17 +60,31 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly tokens: TokenService,
     private readonly accounts: AccountProvisioningService,
+    private readonly intents: AuthIntentService,
   ) {}
 
   /**
-   * Sends a login OTP. Deliberately does not reveal whether the number is
-   * registered — the same response either way, so the endpoint cannot be used
-   * to enumerate customers.
+   * Sends a login OTP. With no `intent` it deliberately does not reveal
+   * whether the number is registered — the same response either way, so the
+   * endpoint cannot be used to enumerate customers.
+   *
+   * A caller that *does* send an intent is asking to be refused early: the
+   * trainer app's Login and Register screens want "Not registered yet" on the
+   * screen the person is looking at, not after they have typed a code, and
+   * there is no point spending an SMS on a request that cannot succeed. That
+   * trades a little of the enumeration property for it, bounded by the 5/min
+   * per-IP throttle on the route. -> `auth-intent.ts`
    */
   async sendLoginOtp(
     dto: SendOtpDto,
     requestIp?: string,
   ): Promise<{ sent: boolean; expiresAt: Date | null; devCode?: string }> {
+    await this.intents.resolveAccount({
+      mobile: dto.mobile,
+      role: dto.role,
+      intent: dto.intent,
+    });
+
     const issued = await this.otp.issue(dto.mobile, 'LOGIN', requestIp);
 
     if (!issued) {
@@ -102,31 +119,19 @@ export class AuthService {
     dto: VerifyOtpDto,
     requestIp?: string,
   ): Promise<AppSession> {
+    assertRegistrationDetails(dto.intent, dto.role, dto.registration);
+
     const result = await this.otp.verify(dto.mobile, 'LOGIN', dto.code);
 
-    if (!result.ok) {
-      switch (result.reason) {
-        case 'EXPIRED':
-          throw new UnauthorizedException({
-            code: ErrorCode.OTP_EXPIRED,
-            message: 'This code has expired. Please request a new one.',
-          });
-        case 'ATTEMPTS_EXCEEDED':
-          throw new UnauthorizedException({
-            code: ErrorCode.OTP_ATTEMPTS_EXCEEDED,
-            message: 'Too many incorrect attempts. Please request a new code.',
-          });
-        default:
-          throw new UnauthorizedException({
-            code: ErrorCode.OTP_INVALID,
-            message: 'Incorrect code.',
-          });
-      }
-    }
+    if (!result.ok) throwOtpFailure(result.reason);
 
-    const existing = await this.prisma.user.findUnique({
-      where: { mobile: dto.mobile },
-      include: APP_USER_INCLUDE,
+    // Re-checked after the code is accepted, never trusted from `otp/send`:
+    // the two calls are separate requests and the account could have been
+    // created in between, by the other app or by this one in another tab.
+    const existing = await this.intents.resolveAccount({
+      mobile: dto.mobile,
+      role: dto.role,
+      intent: dto.intent,
     });
 
     if (existing && existing.status !== UserStatus.ACTIVE) {
@@ -143,9 +148,15 @@ export class AuthService {
     // builds all behave as before.
     const role: UserRole = dto.role ?? 'CUSTOMER';
 
+    // Only a REGISTER carries a name and an email; a LOGIN has nothing to
+    // write, and the single-door path never had either.
+    const registration = dto.registration
+      ? { name: fullName(dto.registration), email: dto.registration.email }
+      : undefined;
+
     const user = existing
-      ? await this.accounts.ensureProfileFor(existing, role)
-      : await this.accounts.createAccount(dto.mobile, role);
+      ? await this.accounts.ensureProfileFor(existing, role, registration)
+      : await this.accounts.createAccount(dto.mobile, role, registration);
 
     if (dto.device) {
       await this.registerDevice(user.id, dto.device);

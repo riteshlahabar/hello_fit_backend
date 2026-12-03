@@ -20,6 +20,15 @@ export const ErrorCode = {
   OTP_EXPIRED: 'OTP_EXPIRED',
   OTP_ATTEMPTS_EXCEEDED: 'OTP_ATTEMPTS_EXCEEDED',
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  /**
+   * Login was asked for a number that has no account on the calling app, so
+   * the person is sent to the Register screen. Deliberately not thrown when
+   * the caller sends no `intent` — the single-door flow still creates the
+   * account silently. -> `auth/auth-intent.ts`
+   */
+  ACCOUNT_NOT_REGISTERED: 'ACCOUNT_NOT_REGISTERED',
+  /** Register was asked for a number that already has an account. */
+  ACCOUNT_ALREADY_REGISTERED: 'ACCOUNT_ALREADY_REGISTERED',
 
   // Data
   DUPLICATE_RESOURCE: 'DUPLICATE_RESOURCE',

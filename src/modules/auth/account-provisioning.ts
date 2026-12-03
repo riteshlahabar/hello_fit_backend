@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { generateReferralCode } from '../customer/referral';
+import {
+  assertEmailFree,
+  type RegistrationDetails,
+} from './registration-details';
 import type { UserRole } from '../../generated/prisma/enums';
 
 /**
@@ -33,10 +37,12 @@ export const APP_USER_INCLUDE = {
  */
 export const PROFILE_STUB_NAME = '';
 
+
 /** The shape `verifyLoginOtp` already holds when it finds an existing user. */
 interface ExistingUser {
   id: string;
   roles: UserRole[];
+  email: string | null;
   customerProfile: { id: string } | null;
   instructorProfile: {
     id: string;
@@ -51,18 +57,35 @@ export class AccountProvisioningService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** First login: one `users` row plus the one profile the caller's app needs. */
-  async createAccount(mobile: string, role: UserRole) {
+  /**
+   * First login: one `users` row plus the one profile the caller's app needs.
+   *
+   * `registration` is present when the person came through a Register screen
+   * that asked for a name and an email (the trainer app's page 09), and absent
+   * on the single-door OTP path, which has only a mobile number to go on.
+   */
+  async createAccount(
+    mobile: string,
+    role: UserRole,
+    registration?: RegistrationDetails,
+  ) {
+    if (registration) {
+      await assertEmailFree(this.prisma, registration.email);
+    }
+
+    const name = registration?.name ?? PROFILE_STUB_NAME;
+
     const user = await this.prisma.user.create({
       data: {
         mobile,
         roles: [role],
+        ...(registration ? { email: registration.email } : {}),
         ...(role === 'INSTRUCTOR'
-          ? { instructorProfile: { create: { name: PROFILE_STUB_NAME } } }
+          ? { instructorProfile: { create: { name } } }
           : {
               customerProfile: {
                 create: {
-                  name: PROFILE_STUB_NAME,
+                  name,
                   referralCode: await this.allocateReferralCode(),
                 },
               },
@@ -83,19 +106,37 @@ export class AccountProvisioningService {
    * Returns the user unchanged when nothing is missing, which is the common
    * path and costs no write.
    */
-  async ensureProfileFor(user: ExistingUser, role: UserRole) {
+  async ensureProfileFor(
+    user: ExistingUser,
+    role: UserRole,
+    registration?: RegistrationDetails,
+  ) {
     const missing =
       role === 'INSTRUCTOR' ? !user.instructorProfile : !user.customerProfile;
 
-    if (!missing && user.roles.includes(role)) {
+    // The email is only ever *filled in*, never overwritten. A HelloFit
+    // customer who registers as a trainer (the case `auth-intent.ts`
+    // describes) already signs in with the email on their account; replacing
+    // it because page 09 asked for one again would change their identity as a
+    // side effect of a different action. A mismatch is left for the client to
+    // rule on rather than silently resolved either way.
+    const email = registration && !user.email ? registration.email : undefined;
+    if (email) await assertEmailFree(this.prisma, email);
+
+    if (!missing && user.roles.includes(role) && !email) {
       return this.load(user.id);
     }
 
     await this.prisma.$transaction(async (tx) => {
-      if (!user.roles.includes(role)) {
+      if (!user.roles.includes(role) || email) {
         await tx.user.update({
           where: { id: user.id },
-          data: { roles: { set: [...user.roles, role] } },
+          data: {
+            ...(user.roles.includes(role)
+              ? {}
+              : { roles: { set: [...user.roles, role] } }),
+            ...(email ? { email } : {}),
+          },
         });
       }
 
@@ -103,13 +144,16 @@ export class AccountProvisioningService {
 
       if (role === 'INSTRUCTOR') {
         await tx.instructorProfile.create({
-          data: { userId: user.id, name: PROFILE_STUB_NAME },
+          data: {
+            userId: user.id,
+            name: registration?.name ?? PROFILE_STUB_NAME,
+          },
         });
       } else {
         await tx.customerProfile.create({
           data: {
             userId: user.id,
-            name: PROFILE_STUB_NAME,
+            name: registration?.name ?? PROFILE_STUB_NAME,
             referralCode: await this.allocateReferralCode(),
           },
         });
