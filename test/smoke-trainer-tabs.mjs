@@ -51,6 +51,20 @@ s.check('request preview present', home?.data?.requests?.[0]?.initials, 'AK');
 s.check('preview carries the session id Review opens', typeof home?.data?.requests?.[0]?.sessionId, 'string');
 s.check('stage reported', home?.data?.trainer?.stage, 'APPROVED');
 
+// The ring the app now draws (client, 02-12-2026). Asserted on the wire
+// because the Flutter painter reads these five fields and nothing else.
+const ring = home?.data?.profileCompletion;
+s.check('ring block present', typeof ring, 'object');
+s.check('eight steps', ring?.totalSteps, 8);
+s.check('percent is a number', typeof ring?.percent, 'number');
+s.check('percent matches the count', ring?.percent, Math.round((ring?.completedSteps / 8) * 100));
+s.check('every step has key + label + done', ring?.steps?.every(
+  (x) => typeof x.key === 'string' && typeof x.label === 'string' && typeof x.done === 'boolean',
+), true);
+// Null at 100%, else the first unfinished step — the app's tap target.
+s.check('nextStep is the first undone step', ring?.nextStep ?? null,
+  ring?.steps?.find((x) => !x.done)?.key ?? null);
+
 s.section('page 30 — one card per booking, sessions under it');
 const all = await as('GET', '/app/instructor/bookings');
 // Client, 27-11-2026: the fixture's five sessions are one package for one
