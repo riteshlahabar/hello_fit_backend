@@ -2,6 +2,7 @@ import type { SchedulingPolicy } from '../settings/settings.defaults';
 import { formatClock } from '../../common/dates/clock';
 import { calendarDaysBetween } from '../../common/dates/calendar';
 import { formatDate } from '../../common/dates/format';
+import { MAX_RANGE_DAYS } from './range.limits';
 
 export interface RangeInput {
   fromDate: Date;
@@ -9,12 +10,6 @@ export interface RangeInput {
   weekdays: number[];
   slots: { startMinute: number; endMinute: number }[];
 }
-
-/**
- * A typo'd year — `07-12-2206` — would otherwise save a range that never
- * expires and that nothing sweeps up. Two years is past any real schedule.
- */
-const MAX_RANGE_DAYS = 730;
 
 /**
  * Everything wrong with one page-67 save, as messages the screen can show

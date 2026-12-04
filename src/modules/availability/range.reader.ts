@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { todayCalendar } from '../../common/dates/calendar';
 import { formatDate } from '../../common/dates/format';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
+import { rangeLimits, type RangeLimits } from './range.limits';
 import { resolveCaller } from './instructor-gate';
 import { monthBounds } from './month-bounds';
 import { RULE_SELECT } from './range-rows';
@@ -20,6 +23,14 @@ export interface AvailabilityMonthView {
   blockedDays: { id: string; date: string; reason: string | null }[];
   /** False while the application is pending: the screen renders read-only. */
   canEdit: boolean;
+  /**
+   * Today in Asia/Kolkata, `dd-mm-yyyy`. The screen refuses a From date in
+   * the past before it posts, and a handset clock is not the authority on
+   * what day it is here.
+   */
+  today: string;
+  /** What a save is allowed to contain — `range.limits.ts`. */
+  limits: RangeLimits;
 }
 
 /**
@@ -29,7 +40,10 @@ export interface AvailabilityMonthView {
  */
 @Injectable()
 export class AvailabilityReadService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
   /** Readable at any onboarding stage — see `instructor-gate.ts`. */
   async listMonth(
@@ -73,6 +87,8 @@ export class AvailabilityReadService {
         reason: row.reason,
       })),
       canEdit: caller.approved,
+      today: formatDate(todayCalendar()),
+      limits: rangeLimits(this.settings.get('scheduling')),
     };
   }
 }

@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ddMmYyyyToIsoDate } from '../../../common/dates/format';
+import { MAX_SLOTS_PER_RANGE } from '../range.limits';
 
 /** Minutes from midnight; 1440 is end-of-day, so an end may equal it. */
 const MINUTE_MIN = 0;
@@ -63,14 +64,10 @@ export class CreateRangeDto {
   @Type(() => Number)
   weekdays!: number[];
 
-  /**
-   * Capped at 12: the save writes `weekdays x slots` rows, so 7 x 12 = 84 is
-   * the most one press can insert. The design's `+ Add slot` has no limit of
-   * its own and an unbounded list is a free row-multiplier.
-   */
+  /** Capped by [MAX_SLOTS_PER_RANGE] — see `range.limits.ts` for why. */
   @IsArray()
   @ArrayNotEmpty()
-  @ArrayMaxSize(12)
+  @ArrayMaxSize(MAX_SLOTS_PER_RANGE)
   @ValidateNested({ each: true })
   @Type(() => SlotBandDto)
   slots!: SlotBandDto[];
