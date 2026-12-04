@@ -160,3 +160,13 @@ export class AdminLoginDto {
   @MaxLength(128)
   password!: string;
 }
+
+/**
+ * `POST /auth/mobile/check` — "may this number use this door?", asked before
+ * Firebase is sent to spend an SMS (client, 03-12-2026).
+ *
+ * Extends `SendOtpDto` for the shared mobile transform and the same
+ * `role`/`intent` pair, so the two doors cannot disagree about what counts
+ * as registered. Issues nothing and sends nothing.
+ */
+export class CheckMobileDto extends SendOtpDto {}

@@ -81,6 +81,33 @@ s.section('the throttle');
 const throttled = await post({ idToken: forgedIdToken() }, 429); // 11
 s.check('11th call in a minute refused', s.errorCode(throttled), 'RATE_LIMITED');
 
+s.section('the two-door check — its own route now');
+// Firebase sends the SMS, so the apps can no longer learn "not registered
+// yet" from otp/send. This route answers the same question without issuing
+// anything, and must refuse identically or the two doors drift.
+const CHECK = '/auth/mobile/check';
+const unknown = s.randomMobile();
+
+const loginUnknown = await s.call(
+  'POST',
+  CHECK,
+  { mobile: unknown, role: 'INSTRUCTOR', intent: 'LOGIN' },
+  404,
+  'none',
+);
+s.check('LOGIN on an unknown number refused', s.errorCode(loginUnknown), 'ACCOUNT_NOT_REGISTERED');
+
+const registerUnknown = await s.call(
+  'POST',
+  CHECK,
+  { mobile: unknown, role: 'INSTRUCTOR', intent: 'REGISTER' },
+  200,
+  'none',
+);
+s.check('REGISTER on an unknown number allowed', registerUnknown?.data?.ok, true);
+
+await s.call('POST', CHECK, { mobile: '123' }, 400, 'none');
+
 s.section('the OTP door still works');
 const otp = await s.loginCustomer();
 s.check('OTP sign-in still returns a user', typeof otp.user?.id, 'string');

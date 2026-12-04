@@ -12,6 +12,7 @@ import { FirebaseAuthService } from './firebase/firebase-auth.service';
 import { FirebaseSignInDto } from './dto/firebase-auth.dto';
 import {
   AdminLoginDto,
+  CheckMobileDto,
   RefreshTokenDto,
   SendOtpDto,
   VerifyOtpDto,
@@ -51,6 +52,23 @@ export class AuthController {
   async verifyOtp(@Body() dto: VerifyOtpDto, @Ip() ip: string) {
     const data = await this.auth.verifyLoginOtp(dto, ip);
     return { data, message: 'Signed in' };
+  }
+
+  /**
+   * The two-door check, asked before Firebase spends an SMS.
+   *
+   * Throttled harder than the others: it answers whether a number is
+   * registered, so it is the one route here that could be walked to
+   * enumerate accounts. 10/min per IP bounds that; the apps call it once
+   * per sign-in attempt.
+   */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('mobile/check')
+  @HttpCode(HttpStatus.OK)
+  async checkMobile(@Body() dto: CheckMobileDto) {
+    const data = await this.auth.checkMobile(dto);
+    return { data, message: 'Mobile may proceed' };
   }
 
   /**

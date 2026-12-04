@@ -14,6 +14,7 @@ import { OtpService } from './otp.service';
 import { TokenService, type TokenPair } from './token.service';
 import type {
   AdminLoginDto,
+  CheckMobileDto,
   SendOtpDto,
   VerifyOtpDto,
 } from './dto/auth.dto';
@@ -118,6 +119,26 @@ export class AuthService {
       'otp',
       requestIp,
     );
+  }
+
+  /**
+   * Answers whether this number may use this door, without issuing anything.
+   *
+   * Exists because Firebase sends the SMS now: the apps can no longer learn
+   * "not registered yet" from `otp/send`, and finding out *after* the person
+   * has typed a code is the behaviour the two-door rule was added to avoid.
+   *
+   * Throws exactly what `otp/send` throws — same `resolveAccount`, so the
+   * two can never disagree about what counts as registered.
+   */
+  async checkMobile(dto: CheckMobileDto): Promise<{ ok: true }> {
+    await this.intents.resolveAccount({
+      mobile: dto.mobile,
+      role: dto.role,
+      intent: dto.intent,
+    });
+
+    return { ok: true };
   }
 
   /** Admin panel login. Delegated; see `admin-login.service.ts`. */
