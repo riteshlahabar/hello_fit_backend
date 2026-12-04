@@ -19,6 +19,8 @@ import {
 } from './availability-fixture.mjs';
 import { assertRefusals } from './availability-refusals.mjs';
 import { assertRing } from './availability-ring.mjs';
+import { assertAdminView } from './availability-admin.mjs';
+import { assertLimits } from './availability-limits.mjs';
 
 const s = smoke();
 const stamp = String(Date.now()).slice(-9);
@@ -59,20 +61,7 @@ s.check('pending can read', pendingView?.data?.month?.length, 7);
 s.check('pending cannot edit', pendingView?.data?.canEdit, false);
 s.check('pending has no ranges', pendingView?.data?.ranges, []);
 
-// The screen validates against *this* server's policy instead of a second
-// copy of it — the window and the step are `app_settings`-overridable, so a
-// hard-coded mirror in Flutter would be policy living outside
-// `settings.defaults.ts`. Sent at any stage, because a pending trainer's
-// screen still draws the form read-only.
-s.check('limits open minute', pendingView?.data?.limits?.openMinute, 300);
-s.check('limits close minute', pendingView?.data?.limits?.closeMinute, 1320);
-s.check('limits open time', pendingView?.data?.limits?.openTime, '05:00 AM');
-s.check('limits step', pendingView?.data?.limits?.stepMinutes, 30);
-s.check('limits max slots', pendingView?.data?.limits?.maxSlots, 12);
-s.check('limits max range days', pendingView?.data?.limits?.maxRangeDays, 730);
-// Today per the server, in IST — a handset clock is not the authority on what
-// day it is here, and the From date is refused in the past against this.
-s.check('today is dd-mm-yyyy', pendingView?.data?.today, ddmmyyyy(0));
+assertLimits(s, pendingView, ddmmyyyy(0));
 
 const refused = await as(
   'POST',
@@ -194,6 +183,10 @@ s.check(
 await as('DELETE', `${RANGES}/${firstRangeId}`, undefined, 404);
 await as('DELETE', `${RANGES}/${crypto.randomUUID()}`, undefined, 404);
 await as('DELETE', `${RANGES}/not-a-uuid`, undefined, 400);
+
+// After the delete, not before: it saves one more range, and the section above
+// asserts exact counts on the trainer's own month read. Two survive the delete.
+await assertAdminView(s, as, made, { ddmmyyyy, weekdaysFromTomorrow, rangesSoFar: 2 });
 
 s.section('one trainer cannot delete another trainer’s range');
 await signIn(made.other.mobile, 'instructor');

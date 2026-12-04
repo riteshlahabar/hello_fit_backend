@@ -23,6 +23,7 @@ import { InstructorServiceLocationService } from './instructor-service-location.
 import { GooglePlacesClient } from './places/google-places.client';
 import { StubPlacesProvider } from './places/stub-places.provider';
 import { PLACES_PROVIDER } from './places/places.provider';
+import { AvailabilityModule } from '../availability/availability.module';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -53,7 +54,15 @@ const PLACES_PROVIDER_BINDING: Provider = {
  * admin sides. Nothing outside this module injects any of them.
  */
 @Module({
-  imports: [SettingsModule, StorageModule, AuditModule, NotificationModule],
+  imports: [
+    SettingsModule,
+    StorageModule,
+    AuditModule,
+    NotificationModule,
+    // For the admin Trainer View availability panel (04-12-2026). No cycle:
+    // `AvailabilityModule` imports only `NotificationModule`.
+    AvailabilityModule,
+  ],
   controllers: [
     ExperienceOptionsController,
     InstructorOnboardingController,

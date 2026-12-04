@@ -3,14 +3,17 @@ import { NotificationModule } from '../notification/notification.module';
 import { AvailabilityController } from './availability.controller';
 import { AvailabilityReminderService } from './availability-reminder.service';
 import { AvailabilityService } from './availability.service';
+import { AdminAvailabilityReadService } from './admin-availability.reader';
 import { AvailabilityReadService } from './range.reader';
 import { AvailabilityRangeService } from './range.service';
 
 /**
- * Three services over one table. `AvailabilityService` builds the **customer's**
+ * Four services over one table. `AvailabilityService` builds the **customer's**
  * slot grid from it; `AvailabilityReadService` and `AvailabilityRangeService`
  * are the **trainer's** own read and write, from page 67 (02-12-2026) — the
- * first thing in the project to write `availability_rules` at all.
+ * first thing in the project to write `availability_rules` at all; and
+ * `AdminAvailabilityReadService` is the **admin** read-back on the Trainer View
+ * page (04-12-2026), exported because `InstructorModule` composes that payload.
  *
  * Imports nothing: `PrismaModule` and `SettingsModule` are both `@Global`, and
  * importing `TrainerAppModule` for its `InstructorContextService` would close a
@@ -27,7 +30,8 @@ import { AvailabilityRangeService } from './range.service';
     AvailabilityReadService,
     AvailabilityRangeService,
     AvailabilityReminderService,
+    AdminAvailabilityReadService,
   ],
-  exports: [AvailabilityService],
+  exports: [AvailabilityService, AdminAvailabilityReadService],
 })
 export class AvailabilityModule {}

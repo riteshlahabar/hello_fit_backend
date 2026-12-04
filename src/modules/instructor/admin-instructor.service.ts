@@ -4,6 +4,7 @@ import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile, documentView } from './instructor-view';
 import { signedUrlFor } from './instructor-files';
 import { InstructorServiceLocationRepository } from './instructor-service-location.repository';
+import { AdminAvailabilityReadService } from '../availability/admin-availability.reader';
 import { toServiceLocationView } from './service-location-view';
 import { canApprove, allowedTransitions } from './onboarding';
 import { policyForProfile } from './onboarding-policy';
@@ -29,6 +30,7 @@ export class AdminInstructorService {
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
     private readonly serviceLocations: InstructorServiceLocationRepository,
+    private readonly availability: AdminAvailabilityReadService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
@@ -92,6 +94,13 @@ export class AdminInstructorService {
       serviceAreas: (
         await this.serviceLocations.listForInstructor(profile.id)
       ).map(toServiceLocationView),
+      // The hours the provider set for themselves on page 67 (client,
+      // 04-12-2026). Read-only here, current and upcoming ranges only, and
+      // grouped by the same `toRangeViews` page 67 reads — so admin cannot be
+      // shown a different schedule from the one the provider saved. An empty
+      // list with `everPublished: false` is why a trainer nobody can book is
+      // unbookable. -> state/open-points/availability.md
+      availability: await this.availability.listForAdmin(profile.id),
     };
   }
 
