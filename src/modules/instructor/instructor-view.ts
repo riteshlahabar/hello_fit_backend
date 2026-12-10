@@ -132,8 +132,7 @@ export function decorateProfile<T extends ProfileForView>(
  *
  * Page 12's sample-photo sheet prints the size cap and the accepted types
  * (client, 01-12-2026) and page 16 needs to know which rows take more than
- * one file. Both would otherwise hard-code numbers the server could refuse —
- * `settings.defaults.ts` is the only place a limit is written down.
+ * one file, and which rows are optional — never a list written in the app.
  */
 function uploadRules(policy: OnboardingPolicy) {
   return {
@@ -143,6 +142,7 @@ function uploadRules(policy: OnboardingPolicy) {
     },
     multiUploadDocuments: policy.multiUploadDocuments,
     maxDocumentsPerType: policy.maxDocumentsPerType,
+    optionalDocuments: policy.optionalDocuments ?? [],
   };
 }
 

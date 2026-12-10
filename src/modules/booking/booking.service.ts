@@ -29,6 +29,7 @@ import {
 } from './pricing.calculator';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
 import { BookingNotifications } from './booking.notifications';
+import { QuestionAnswerService } from '../questionnaire/question-answer.service';
 import type { CreateBookingDto, QuoteBookingDto } from './dto/booking.dto';
 import type { ListBookingsQueryDto } from './dto/admin-booking.dto';
 import type { SessionStatus } from '../../generated/prisma/enums';
@@ -55,6 +56,7 @@ export class BookingService {
     private readonly coupons: CouponService,
     private readonly pricing: PricingResolver,
     private readonly notifier: BookingNotifications,
+    private readonly questionnaire: QuestionAnswerService,
   ) {}
 
   /**
@@ -170,6 +172,12 @@ export class BookingService {
     const payment = this.settings.get('payment');
     const basis = await this.pricing.resolve(dto);
     const { service, pkg, addons } = basis;
+
+    // BEFORE_TRAINER answers: optional until `cust` step 4, complete when sent.
+    const answers = await this.questionnaire.prepareBeforeTrainer(
+      dto.answers,
+      dto.instructorId,
+    );
 
     const address = await this.prisma.address.findFirst({
       where: { id: dto.addressId, customerId, deletedAt: null },
@@ -334,6 +342,12 @@ export class BookingService {
             quantity: line.quantity,
             unitPrice: line.unitPrice,
           })),
+        });
+      }
+
+      if (answers.length) {
+        await tx.bookingQuestionAnswer.createMany({
+          data: answers.map((row) => ({ bookingId: created.id, ...row })),
         });
       }
 
@@ -782,7 +796,11 @@ export class BookingService {
       });
     }
 
-    return booking;
+    // The questionnaire's after-booking set (client docx, 10-12-2026).
+    const afterBookingAnswered =
+      await this.questionnaire.afterBookingAnswered(booking.id);
+
+    return { ...booking, afterBookingAnswered };
   }
 
   // -------------------------------------------------------------------------

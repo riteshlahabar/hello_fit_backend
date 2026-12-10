@@ -31,8 +31,10 @@ const REQUIRED_DOCUMENTS = [
   'PAN',
   'BANK_DETAILS',
   'YOGA_CERTIFICATION',
-  'POLICE_VERIFICATION',
 ];
+
+/** Optional since 10-12-2026 (client) — uploaded anyway, never gating. */
+const OPTIONAL_DOCUMENTS = ['POLICE_VERIFICATION'];
 
 /**
  * The certificates the picked experience option makes mandatory on top of the
@@ -93,7 +95,7 @@ s.check('name came from apply, so only bio and specialisations are missing',
 // neither has a screen in the 74-page pack, so demanding them was unpassable.
 s.check('languages is no longer demanded', fresh?.missingProfileFields.includes('languages'), false);
 s.check('homeBase is no longer demanded', fresh?.missingProfileFields.includes('homeBase'), false);
-s.check('all six documents are outstanding', fresh?.missingDocuments, REQUIRED_DOCUMENTS);
+s.check('all five required documents are outstanding', fresh?.missingDocuments, REQUIRED_DOCUMENTS);
 s.check('the code of conduct is outstanding', fresh?.codeOfConductAccepted, false);
 // Client, 02-12-2026: registration is not the OTP — it finishes here, at the
 // end of the wizard. `smoke-trainer-registration-gate` holds the other half.
@@ -138,7 +140,7 @@ const page15 = await patch({ specialisations: ['Hatha Yoga', 'Prenatal Yoga'] })
 s.check('the profile half of the gate is clear', page15?.data?.onboarding?.missingProfileFields, []);
 
 s.section('page 16 — the required documents, plus the two the pick demands');
-for (const docType of [...REQUIRED_DOCUMENTS, ...OPTION_CERTIFICATES]) {
+for (const docType of [...REQUIRED_DOCUMENTS, ...OPTIONAL_DOCUMENTS, ...OPTION_CERTIFICATES]) {
   const fields = { docType };
   // The only type with a real expiry; an expired one blocks approval, not
   // submission, so it is set in the future to keep the two gates apart.

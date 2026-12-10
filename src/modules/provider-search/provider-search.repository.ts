@@ -49,11 +49,15 @@ export class ProviderSearchRepository {
    * Pilates at ₹400 must not match "Yoga under ₹500" by satisfying each half
    * with a different service.
    */
-  private where(query: SearchProvidersQueryDto): Prisma.InstructorProfileWhereInput {
+  private where(
+    query: SearchProvidersQueryDto,
+    experienceIn?: string[],
+  ): Prisma.InstructorProfileWhereInput {
     const offering = this.offeringWhere(query, { withPrice: true });
 
     return {
       ...PUBLIC_PROVIDER,
+      ...(experienceIn ? { experienceOption: { in: experienceIn } } : {}),
       instructorServices: { some: offering },
 
       ...(query.minRating ? { ratingAvg: { gte: query.minRating } } : {}),
@@ -92,8 +96,14 @@ export class ProviderSearchRepository {
     return [{ ratingAvg: 'desc' }, { ratingCount: 'desc' }];
   }
 
-  async search(query: SearchProvidersQueryDto, skip: number, take: number) {
-    const where = this.where(query);
+  /** `experienceIn` set = the questionnaire's restricted search. */
+  async search(
+    query: SearchProvidersQueryDto,
+    skip: number,
+    take: number,
+    experienceIn?: string[],
+  ) {
+    const where = this.where(query, experienceIn);
 
     const [rows, total] = await Promise.all([
       this.prisma.instructorProfile.findMany({

@@ -2,6 +2,10 @@ import {
   DEFAULT_EXPERIENCE,
   type ExperiencePolicy,
 } from './experience.defaults';
+import {
+  DEFAULT_QUESTIONNAIRE,
+  type QuestionnairePolicy,
+} from './questionnaire.defaults';
 
 /**
  * Every value the spec calls "admin-configurable" lives here as a typed
@@ -144,6 +148,8 @@ export interface CustomerPolicy {
 export interface OnboardingPolicy {
   /** Must be uploaded before the applicant can submit for review. */
   requiredDocuments: string[];
+  /** Offered for upload on page 16 but never gating submit or approval. */
+  optionalDocuments: string[];
   /**
    * Must be `VERIFIED` before the applicant can reach `APPROVED`. A subset of
    * `requiredDocuments`: a yoga certificate is checked by a human, an address
@@ -218,6 +224,8 @@ export interface HelloFitSettings {
   onboarding: OnboardingPolicy;
   /** The four page-16 experience options — `experience.defaults.ts`. */
   experience: ExperiencePolicy;
+  /** Which experience options a restricted search shows — `questionnaire.defaults.ts`. */
+  questionnaire: QuestionnairePolicy;
   trainerApp: TrainerAppPolicy;
   support: SupportPolicy;
 }
@@ -310,20 +318,21 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     // a customer's home. Confirm with the client (spec section 12).
     // No PHOTO here (client, 26-11-2026): the profile photo is taken on page
     // 12's basic information, so page 16 must not ask for it a second time.
+    // Police verification is optional (client, 10-12-2026): page 16 still
+    // offers the row, but it no longer gates submit or approval.
     requiredDocuments: [
       'ID_PROOF',
       'ADDRESS_PROOF',
       'PAN',
       'BANK_DETAILS',
       'YOGA_CERTIFICATION',
-      'POLICE_VERIFICATION',
     ],
+    optionalDocuments: ['POLICE_VERIFICATION'],
     verificationRequired: [
       'ID_PROOF',
       'PAN',
       'BANK_DETAILS',
       'YOGA_CERTIFICATION',
-      'POLICE_VERIFICATION',
     ],
     // Both off (client, 20-11-2026): the two middle steps were dropped, so
     // the pipeline is APPLIED -> DOCUMENTS_SUBMITTED -> APPROVED. An override
@@ -345,6 +354,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     signedUrlTtlMinutes: 15,
   },
   experience: DEFAULT_EXPERIENCE,
+  questionnaire: DEFAULT_QUESTIONNAIRE,
   support: {
     // Placeholders off the scope document's own footer, NOT the client's
     // real support line. Override the `support` row in `app_settings`.

@@ -18,6 +18,7 @@ import { AvailabilityModule } from './modules/availability/availability.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CmsModule } from './modules/cms/cms.module';
+import { QuestionnaireModule } from './modules/questionnaire/questionnaire.module';
 import { CustomerModule } from './modules/customer/customer.module';
 import { CouponModule } from './modules/coupon/coupon.module';
 import { FavouriteModule } from './modules/favourite/favourite.module';
@@ -59,6 +60,7 @@ import { PrismaModule } from './prisma/prisma.module';
     InstructorModule,
     CatalogModule,
     CmsModule,
+    QuestionnaireModule,
     AvailabilityModule,
     BookingModule,
     AssignmentModule,

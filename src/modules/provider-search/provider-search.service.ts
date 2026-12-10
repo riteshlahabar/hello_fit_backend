@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ProviderSearchRepository } from './provider-search.repository';
+import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { SearchProvidersQueryDto } from './dto/provider-search.dto';
 import { priceOf, toProviderCard, type Offering } from './provider-card';
@@ -17,13 +18,25 @@ const DEFAULT_LIMIT = 12;
  */
 @Injectable()
 export class ProviderSearchService {
-  constructor(private readonly repo: ProviderSearchRepository) {}
+  constructor(
+    private readonly repo: ProviderSearchRepository,
+    private readonly settings: SettingsService,
+  ) {}
 
   async search(query: SearchProvidersQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_LIMIT;
 
-    const { rows, total } = await this.repo.search(query, (page - 1) * limit, limit);
+    const experienceIn = query.restricted
+      ? this.settings.get('questionnaire').restrictedExperienceOptions
+      : undefined;
+
+    const { rows, total } = await this.repo.search(
+      query,
+      (page - 1) * limit,
+      limit,
+      experienceIn,
+    );
     const cards = rows.map(toProviderCard);
 
     // `price` is sorted here, not in SQL: the figure is the cheapest of each
@@ -44,6 +57,7 @@ export class ProviderSearchService {
         /** §5.5: "appropriate messaging appears when there are no results." */
         empty: total === 0,
         priceSortIsPageOnly: query.sort === 'price',
+        restricted: query.restricted === true,
       },
     };
   }

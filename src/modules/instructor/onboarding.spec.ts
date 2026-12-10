@@ -89,11 +89,11 @@ describe('unverifiedDocuments', () => {
 
   it('reports a must-verify type still pending', () => {
     const docs = fullSet().map((d) =>
-      d.docType === 'POLICE_VERIFICATION'
-        ? doc('POLICE_VERIFICATION', 'PENDING')
+      d.docType === 'PAN'
+        ? doc('PAN', 'PENDING')
         : d,
     );
-    expect(unverifiedDocuments(policy, docs)).toEqual(['POLICE_VERIFICATION']);
+    expect(unverifiedDocuments(policy, docs)).toEqual(['PAN']);
   });
 });
 
@@ -135,8 +135,8 @@ describe('deriveKycStatus', () => {
 
   it('drops back to PENDING when a verified document has expired', () => {
     const docs = fullSet().map((d) =>
-      d.docType === 'POLICE_VERIFICATION'
-        ? doc('POLICE_VERIFICATION', 'VERIFIED', new Date('2020-01-01'))
+      d.docType === 'PAN'
+        ? doc('PAN', 'VERIFIED', new Date('2020-01-01'))
         : d,
     );
     expect(deriveKycStatus(policy, docs)).toBe('PENDING');
@@ -238,13 +238,22 @@ describe('canApprove', () => {
 
   it('refuses on an expired document even when everything else is verified', () => {
     const docs = fullSet().map((d) =>
-      d.docType === 'POLICE_VERIFICATION'
-        ? doc('POLICE_VERIFICATION', 'VERIFIED', new Date('2020-01-01'))
+      d.docType === 'PAN'
+        ? doc('PAN', 'VERIFIED', new Date('2020-01-01'))
         : d,
     );
     const gate = canApprove(policy, applicant(), docs);
     expect(gate.ok).toBe(false);
     expect(gate.reasons.join(' ')).toContain('Expired documents');
+  });
+
+  it('ignores an expired optional document — the admin judges it', () => {
+    const docs = [
+      ...fullSet(),
+      doc('POLICE_VERIFICATION', 'VERIFIED', new Date('2020-01-01')),
+    ];
+    expect(canApprove(policy, applicant(), docs).ok).toBe(true);
+    expect(deriveKycStatus(policy, docs)).toBe('VERIFIED');
   });
 
   it('is strictly stronger than canSubmitForReview', () => {

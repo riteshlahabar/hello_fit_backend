@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -81,6 +82,19 @@ export class SearchProvidersQueryDto {
   @Min(0)
   @Max(5)
   minRating?: number;
+
+  /**
+   * The questionnaire's restriction (client docx, 10-12-2026): a "Yes" to a
+   * restricting BEFORE_TRAINER question shows only trainers whose experience
+   * option is in the `questionnaire` setting. Read from the raw query string,
+   * because implicit conversion would turn "false" into true.
+   */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.restricted === 'true' ? true : obj.restricted === 'false' ? false : obj.restricted,
+  )
+  @IsBoolean({ message: 'restricted must be true or false' })
+  restricted?: boolean;
 
   /** Free-text over name and specialisations. */
   @IsOptional()

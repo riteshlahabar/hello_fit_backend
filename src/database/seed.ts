@@ -12,6 +12,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { DEFAULT_SETTINGS } from '../modules/settings/settings.defaults';
 import { seedPricing } from './seed-pricing';
+import { seedQuestionnaire } from './seed-questionnaire';
 import {
   HOME_BANNER_DEFAULTS,
   HOME_HERO_SLUG,
@@ -432,6 +433,7 @@ async function main() {
   await seedReviewCriteria();
   await seedPricing(prisma);
   await seedHomeBanner();
+  await seedQuestionnaire(prisma);
   console.log('Done.');
 }
 

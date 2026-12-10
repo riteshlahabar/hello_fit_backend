@@ -14,7 +14,9 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { AnswerDto } from '../../questionnaire/dto/answer.dto';
 
 /** Minutes from midnight: 0 to 1439. */
 const MINUTE_MIN = 0;
@@ -139,6 +141,18 @@ export class CreateBookingDto extends QuoteBookingDto {
   @IsOptional()
   @IsIn(['APP_CUSTOMER', 'WEBSITE'])
   source?: 'APP_CUSTOMER' | 'WEBSITE';
+
+  /**
+   * The BEFORE_TRAINER questionnaire answers (client docx, 10-12-2026).
+   * Optional until the apps send them (`cust` step 4); when sent, every active
+   * BEFORE_TRAINER question must be answered — `QuestionAnswerService`.
+   */
+  @IsOptional()
+  @IsArray({ message: 'answers must be a list' })
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => AnswerDto)
+  answers?: AnswerDto[];
 }
 
 export class FindSlotsDto {

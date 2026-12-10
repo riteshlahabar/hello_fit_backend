@@ -128,8 +128,19 @@ export function deriveKycStatus(
 
   if (relevant.some((d) => d.verifyStatus === 'REJECTED')) return 'REJECTED';
   if (unverifiedDocuments(policy, documents).length > 0) return 'PENDING';
-  if (expiredDocuments(documents).length > 0) return 'PENDING';
+  if (gatingExpired(policy, documents).length > 0) return 'PENDING';
   return 'VERIFIED';
+}
+
+/**
+ * Expired documents that block KYC and approval. An optional type (police
+ * verification, client 10-12-2026) never does: the admin judges it on review.
+ */
+function gatingExpired(policy: OnboardingPolicy, documents: DocumentLike[]) {
+  const optional = new Set(policy.optionalDocuments ?? []);
+  return expiredDocuments(documents).filter(
+    (d) => !optional.has(String(d.docType)),
+  );
 }
 
 // -------------------------------------------------------------------- profile
@@ -200,7 +211,7 @@ export function canApprove(
     reasons.push(`Awaiting verification: ${documentLabels(unverified)}`);
   }
 
-  const expired = expiredDocuments(documents);
+  const expired = gatingExpired(policy, documents);
   if (expired.length > 0) {
     reasons.push(
       `Expired documents: ${documentLabels(expired.map((d) => String(d.docType)))}`,

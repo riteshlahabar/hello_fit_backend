@@ -72,6 +72,7 @@
     "smoke:web-billing": "node -r dotenv/config test/smoke-web-billing.mjs",
     "smoke:web-trainer-profile": "node -r dotenv/config test/smoke-web-trainer-profile.mjs",
     "smoke:admin-cms": "node -r dotenv/config test/smoke-admin-cms.mjs",
+    "smoke:questionnaire": "node -r dotenv/config test/smoke-questionnaire.mjs",
     "smoke:admin-reports": "node -r dotenv/config test/smoke-admin-reports.mjs",
     "smoke:pricing": "node -r dotenv/config test/smoke-pricing.mjs",
     "smoke:admin-packages": "node -r dotenv/config test/smoke-admin-packages.mjs",
@@ -108,6 +109,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.9",
+    "exceljs": "^4.4.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

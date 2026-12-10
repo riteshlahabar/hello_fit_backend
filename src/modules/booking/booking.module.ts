@@ -3,6 +3,7 @@ import { AssignmentModule } from '../assignment/assignment.module';
 import { NotificationModule } from '../notification/notification.module';
 import { AvailabilityModule } from '../availability/availability.module';
 import { CouponModule } from '../coupon/coupon.module';
+import { QuestionnaireModule } from '../questionnaire/questionnaire.module';
 import { AdminBookingController } from './admin-booking.controller';
 import { BookingController } from './booking.controller';
 import { BookingExpiryService } from './booking-expiry.service';
@@ -11,7 +12,13 @@ import { BookingService } from './booking.service';
 import { PricingResolver } from './pricing.resolver';
 
 @Module({
-  imports: [AvailabilityModule, AssignmentModule, CouponModule, NotificationModule],
+  imports: [
+    AvailabilityModule,
+    AssignmentModule,
+    CouponModule,
+    NotificationModule,
+    QuestionnaireModule,
+  ],
   controllers: [BookingController, AdminBookingController],
   providers: [
     BookingService,

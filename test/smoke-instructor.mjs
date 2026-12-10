@@ -114,8 +114,8 @@ check('cannot submit yet', applied?.data?.onboarding?.canSubmit, false);
 check(
   'every required document is listed as missing',
   applied?.data?.onboarding?.missingDocuments?.length,
-  // Six since 26-11-2026: PHOTO left requiredDocuments with page 16's row.
-  6,
+  // Five since 10-12-2026: police verification became optional.
+  5,
 );
 await call('POST', '/app/instructor/apply', { name: 'Twice' }, 409);
 

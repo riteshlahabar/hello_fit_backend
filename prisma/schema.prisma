@@ -297,9 +297,9 @@ model InstructorProfile {
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  createdAt              DateTime                @default(now()) @map("created_at")
-  updatedAt              DateTime                @updatedAt @map("updated_at")
-  deletedAt              DateTime?               @map("deleted_at")
+  createdAt              DateTime                    @default(now()) @map("created_at")
+  updatedAt              DateTime                    @updatedAt @map("updated_at")
+  deletedAt              DateTime?                   @map("deleted_at")
   instructorServices     InstructorService[]
   instructorServiceAreas InstructorServiceArea[]
   serviceLocations       InstructorServiceLocation[]
@@ -667,9 +667,9 @@ model ServiceArea {
   pincodes  Pincode[]
   addresses Address[]
 
-  createdAt              DateTime                @default(now()) @map("created_at")
-  updatedAt              DateTime                @updatedAt @map("updated_at")
-  deletedAt              DateTime?               @map("deleted_at")
+  createdAt              DateTime                    @default(now()) @map("created_at")
+  updatedAt              DateTime                    @updatedAt @map("updated_at")
+  deletedAt              DateTime?                   @map("deleted_at")
   instructorServiceAreas InstructorServiceArea[]
   serviceLocations       InstructorServiceLocation[]
 
@@ -1218,12 +1218,13 @@ model Booking {
   address  Address         @relation(fields: [addressId], references: [id], onDelete: Restrict)
   coupon   Coupon?         @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
-  sessions      BookingSession[]
-  addons        BookingAddon[]
-  statusHistory BookingStatusHistory[]
-  payments      Payment[]
-  invoices      Invoice[]
-  refunds       Refund[]
+  sessions        BookingSession[]
+  addons          BookingAddon[]
+  statusHistory   BookingStatusHistory[]
+  payments        Payment[]
+  invoices        Invoice[]
+  refunds         Refund[]
+  questionAnswers BookingQuestionAnswer[]
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -2260,4 +2261,64 @@ model Favourite {
   @@unique([customerId, instructorId])
   @@index([customerId, createdAt])
   @@map("favourites")
+}
+
+// ─── Mandatory questionnaire (client docx "Mandatory Questioner", 10-12-2026) ───
+
+/// When a question is asked: before the customer sees trainers, or after the
+/// booking is made.
+enum QuestionStage {
+  BEFORE_TRAINER
+  AFTER_BOOKING
+}
+
+/// How a question is answered. `options` is used by MULTI_CHOICE only.
+enum QuestionAnswerType {
+  YES_NO
+  YES_NO_DETAILS
+  TEXT
+  MULTI_CHOICE
+}
+
+/// One common questionnaire for every service, edited by the admin. A "Yes"
+/// to a `restrictsTrainers` question narrows the trainer list to the
+/// experience options named in the `questionnaire` setting.
+model Question {
+  id                String             @id @default(uuid()) @db.Uuid
+  question          String             @db.Text
+  stage             QuestionStage
+  answerType        QuestionAnswerType @map("answer_type")
+  options           String[]           @default([])
+  restrictsTrainers Boolean            @default(false) @map("restricts_trainers")
+  sortOrder         Int                @default(0) @map("sort_order")
+  isActive          Boolean            @default(true) @map("is_active")
+
+  answers BookingQuestionAnswer[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([stage, isActive, sortOrder])
+  @@map("questions")
+}
+
+/// A customer's answer for one booking. `questionText` is copied at answer
+/// time, so a later edit of the question never rewrites what was answered.
+model BookingQuestionAnswer {
+  id           String  @id @default(uuid()) @db.Uuid
+  bookingId    String  @map("booking_id") @db.Uuid
+  questionId   String  @map("question_id") @db.Uuid
+  questionText String  @map("question_text") @db.Text
+  answer       String  @db.Text
+  details      String? @db.Text
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([bookingId, questionId])
+  @@index([questionId])
+  @@map("booking_question_answers")
 }
