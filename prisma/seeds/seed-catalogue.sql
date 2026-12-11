@@ -33,9 +33,10 @@ SET name       = EXCLUDED.name,
 -- Gym: section 1 of the guideline. One service per trainer tier, because the
 -- rate lives on the service — a single Gym row could not carry four prices.
 INSERT INTO services (
-  id, category_id, name, slug, duration_min, base_price, is_active, updated_at
+  id, category_id, name, slug, duration_min, base_price, commission_pct,
+  is_active, updated_at
 )
-SELECT gen_random_uuid(), c.id, v.name, v.slug, 60, v.price, true, now()
+SELECT gen_random_uuid(), c.id, v.name, v.slug, 60, v.price, 25, true, now()
 FROM (VALUES
   ('Gym – Basic Trainer',    'gym-basic-trainer',     800),
   ('Gym – Standard Trainer', 'gym-standard-trainer',  900),
@@ -55,9 +56,10 @@ SET name        = EXCLUDED.name,
 -- `persons` above 1, so the service itself knows nothing about head count
 -- (client, 18 Nov 2026).
 INSERT INTO services (
-  id, category_id, name, slug, duration_min, base_price, is_active, updated_at
+  id, category_id, name, slug, duration_min, base_price, commission_pct,
+  is_active, updated_at
 )
-SELECT gen_random_uuid(), c.id, 'Group Yoga', 'group-yoga', 60, 375, true, now()
+SELECT gen_random_uuid(), c.id, 'Group Yoga', 'group-yoga', 60, 375, 25, true, now()
 FROM (SELECT id FROM service_categories WHERE slug = 'yoga') AS c
 ON CONFLICT (slug) DO UPDATE
 SET category_id = EXCLUDED.category_id,
