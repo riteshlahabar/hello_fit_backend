@@ -66,6 +66,53 @@ SET category_id = EXCLUDED.category_id,
     deleted_at  = NULL,
     updated_at  = now();
 
+-- -------------------------------------------- client's 8 services (11-12-2026)
+-- Each is its own category with the four Gym trainer tiers. Yoga's category
+-- already exists above, so its tiers sit beside Group Yoga.
+INSERT INTO service_categories (id, name, slug, sort_order, is_active, updated_at)
+VALUES
+  (gen_random_uuid(), 'Obesity Management',      'obesity-management',      2, true, now()),
+  (gen_random_uuid(), 'Medical Recovery',        'medical-recovery',        3, true, now()),
+  (gen_random_uuid(), 'Injury Recovery',         'injury-recovery',         4, true, now()),
+  (gen_random_uuid(), 'General Fitness',         'general-fitness',         5, true, now()),
+  (gen_random_uuid(), 'Sports specific fitness', 'sports-specific-fitness', 6, true, now()),
+  (gen_random_uuid(), 'Zumba',                   'zumba',                   7, true, now()),
+  (gen_random_uuid(), 'Garbha Sanksar',          'garbha-sanksar',          8, true, now())
+ON CONFLICT (slug) DO UPDATE
+SET name       = EXCLUDED.name,
+    sort_order = EXCLUDED.sort_order,
+    is_active  = true,
+    deleted_at = NULL,
+    updated_at = now();
+
+-- Same tier names, prices and 60 min as Gym. `commission_pct` is NOT NULL with
+-- no default: copied from the matching Gym tier, else the settings default 25.
+INSERT INTO services (
+  id, category_id, name, slug, duration_min, base_price, commission_pct,
+  is_active, updated_at
+)
+SELECT gen_random_uuid(), c.id,
+       c.name || ' – ' || t.tier || ' Trainer',
+       c.slug || '-' || lower(t.tier) || '-trainer',
+       60, t.price, COALESCE(g.commission_pct, 25), true, now()
+FROM service_categories c
+CROSS JOIN (VALUES
+  ('Basic', 800), ('Standard', 900), ('Premium', 1000), ('Elite', 1100)
+) AS t(tier, price)
+LEFT JOIN services g ON g.slug = 'gym-' || lower(t.tier) || '-trainer'
+WHERE c.slug IN (
+  'obesity-management', 'medical-recovery', 'injury-recovery',
+  'general-fitness', 'sports-specific-fitness', 'zumba', 'yoga',
+  'garbha-sanksar'
+)
+ON CONFLICT (slug) DO UPDATE
+SET name        = EXCLUDED.name,
+    category_id = EXCLUDED.category_id,
+    base_price  = EXCLUDED.base_price,
+    is_active   = true,
+    deleted_at  = NULL,
+    updated_at  = now();
+
 -- ------------------------------------------------------------------ packages
 -- Section 7 of the guideline, reshaped 18 Nov 2026: a package holds a signed
 -- percent and its own `persons`, and names the services it is sold on. The

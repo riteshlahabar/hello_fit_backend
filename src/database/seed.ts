@@ -96,69 +96,6 @@ const ROLES: Array<{
   },
 ];
 
-/** Starter catalog from spec 3.1 step 3. */
-const CATALOG: Array<{
-  category: { name: string; slug: string; icon: string; sortOrder: number };
-  services: Array<{
-    name: string;
-    slug: string;
-    durationMin: number;
-    basePrice: number;
-    level?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'ALL_LEVELS';
-  }>;
-}> = [
-  {
-    category: { name: 'Yoga', slug: 'yoga', icon: 'yoga', sortOrder: 1 },
-    services: [
-      { name: 'Hatha Yoga', slug: 'hatha-yoga', durationMin: 60, basePrice: 700 },
-      { name: 'Vinyasa Flow', slug: 'vinyasa-flow', durationMin: 60, basePrice: 800, level: 'INTERMEDIATE' },
-    ],
-  },
-  {
-    category: { name: 'Power Yoga', slug: 'power-yoga', icon: 'flame', sortOrder: 2 },
-    services: [
-      { name: 'Power Yoga', slug: 'power-yoga-session', durationMin: 60, basePrice: 900, level: 'INTERMEDIATE' },
-    ],
-  },
-  {
-    category: { name: 'Meditation & Pranayama', slug: 'meditation-pranayama', icon: 'lotus', sortOrder: 3 },
-    services: [
-      { name: 'Guided Meditation', slug: 'guided-meditation', durationMin: 45, basePrice: 500 },
-      { name: 'Pranayama', slug: 'pranayama', durationMin: 45, basePrice: 550 },
-    ],
-  },
-  {
-    category: { name: 'Prenatal Yoga', slug: 'prenatal-yoga', icon: 'heart', sortOrder: 4 },
-    services: [
-      { name: 'Prenatal Yoga', slug: 'prenatal-yoga-session', durationMin: 60, basePrice: 900 },
-    ],
-  },
-  {
-    category: { name: 'Therapy Yoga', slug: 'therapy-yoga', icon: 'stethoscope', sortOrder: 5 },
-    services: [
-      { name: 'Back & Neck Therapy', slug: 'back-neck-therapy', durationMin: 60, basePrice: 1000 },
-    ],
-  },
-  {
-    category: { name: 'Kids Yoga', slug: 'kids-yoga', icon: 'child', sortOrder: 6 },
-    services: [
-      { name: 'Kids Yoga', slug: 'kids-yoga-session', durationMin: 45, basePrice: 600, level: 'BEGINNER' },
-    ],
-  },
-  {
-    category: { name: 'Pilates', slug: 'pilates', icon: 'pilates', sortOrder: 7 },
-    services: [
-      { name: 'Mat Pilates', slug: 'mat-pilates', durationMin: 60, basePrice: 850 },
-    ],
-  },
-  {
-    category: { name: 'Personal Training', slug: 'personal-training', icon: 'dumbbell', sortOrder: 8 },
-    services: [
-      { name: 'Personal Training', slug: 'personal-training-session', durationMin: 60, basePrice: 1000 },
-    ],
-  },
-];
-
 async function seedPermissions() {
   for (const module of MODULES) {
     for (const action of ACTIONS) {
@@ -309,37 +246,6 @@ async function seedGeography() {
   console.log(`  geography: 1 city, 1 branch, ${areas.length} areas`);
 }
 
-async function seedCatalog() {
-  let serviceCount = 0;
-
-  for (const entry of CATALOG) {
-    const category = await prisma.serviceCategory.upsert({
-      where: { slug: entry.category.slug },
-      create: entry.category,
-      update: { name: entry.category.name, sortOrder: entry.category.sortOrder },
-    });
-
-    for (const service of entry.services) {
-      await prisma.service.upsert({
-        where: { slug: service.slug },
-        create: {
-          categoryId: category.id,
-          name: service.name,
-          slug: service.slug,
-          durationMin: service.durationMin,
-          basePrice: service.basePrice,
-          // Compulsory since 19 Nov 2026; the seed uses the settings default.
-          commissionPct: DEFAULT_SETTINGS.payout.defaultCommissionPercent,
-        },
-        update: { name: service.name, durationMin: service.durationMin },
-      });
-      serviceCount += 1;
-    }
-  }
-
-  console.log(`  catalog: ${CATALOG.length} categories, ${serviceCount} services`);
-}
-
 async function seedCommission() {
   const existing = await prisma.commissionRule.findFirst({
     where: { scope: 'GLOBAL', isActive: true },
@@ -428,7 +334,6 @@ async function main() {
   await seedSettings();
   await seedLanguages();
   await seedGeography();
-  await seedCatalog();
   await seedCommission();
   await seedReviewCriteria();
   await seedPricing(prisma);

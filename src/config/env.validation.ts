@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -132,6 +133,17 @@ export class EnvVars {
   @IsOptional()
   @IsString()
   GOOGLE_PLACES_API_KEY?: string;
+
+  /**
+   * Comma-separated 10-digit numbers that skip Firebase and sign in with the
+   * fixed OTP 123456 (client, 11-12-2026). Ignored in production — see
+   * `modules/auth/otp-test-numbers.ts`.
+   */
+  @IsOptional()
+  @Matches(/^\s*(\+?\d[\d ]{9,14})?(\s*,\s*\+?\d[\d ]{9,14})*\s*$/, {
+    message: 'OTP_TEST_NUMBERS must be comma-separated mobile numbers',
+  })
+  OTP_TEST_NUMBERS?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvVars {

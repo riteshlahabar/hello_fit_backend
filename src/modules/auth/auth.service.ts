@@ -30,6 +30,7 @@ import { SignInService } from './sign-in.service';
 import { AdminLoginService } from './admin-login.service';
 import type { AppSession } from './app-session';
 import { DeviceService } from '../device/device.service';
+import { OtpTestNumbers, type OtpChannel } from './otp-test-numbers';
 
 
 @Injectable()
@@ -44,6 +45,7 @@ export class AuthService {
     private readonly intents: AuthIntentService,
     private readonly signIn: SignInService,
     private readonly admins: AdminLoginService,
+    private readonly testNumbers: OtpTestNumbers,
   ) {}
 
   /**
@@ -130,15 +132,20 @@ export class AuthService {
    *
    * Throws exactly what `otp/send` throws — same `resolveAccount`, so the
    * two can never disagree about what counts as registered.
+   *
+   * `otpChannel` is `server` only for an `OTP_TEST_NUMBERS` number outside
+   * production: the app then skips Firebase and uses `otp/send` + `otp/verify`.
    */
-  async checkMobile(dto: CheckMobileDto): Promise<{ ok: true }> {
+  async checkMobile(
+    dto: CheckMobileDto,
+  ): Promise<{ ok: true; otpChannel: OtpChannel }> {
     await this.intents.resolveAccount({
       mobile: dto.mobile,
       role: dto.role,
       intent: dto.intent,
     });
 
-    return { ok: true };
+    return { ok: true, otpChannel: this.testNumbers.channelFor(dto.mobile) };
   }
 
   /** Admin panel login. Delegated; see `admin-login.service.ts`. */

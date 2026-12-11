@@ -12,6 +12,7 @@ import { AdminLoginService } from './admin-login.service';
 import { FirebaseAuthService } from './firebase/firebase-auth.service';
 import { FirebaseIdTokenVerifier } from './firebase/firebase-id-token';
 import { GooglePublicKeys } from './firebase/google-public-keys';
+import { OtpTestNumbers } from './otp-test-numbers';
 
 /**
  * JwtModule is registered without a secret on purpose: access and refresh
@@ -31,6 +32,7 @@ import { GooglePublicKeys } from './firebase/google-public-keys';
     FirebaseAuthService,
     FirebaseIdTokenVerifier,
     GooglePublicKeys,
+    OtpTestNumbers,
   ],
   exports: [AuthService, TokenService],
 })
