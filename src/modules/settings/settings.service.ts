@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { withOptionalDocuments } from './onboarding-documents';
 import {
   DEFAULT_SETTINGS,
   type HelloFitSettings,
@@ -55,6 +56,7 @@ export class SettingsService implements OnModuleInit {
         };
       }
 
+      merged.onboarding = withOptionalDocuments(merged.onboarding);
       this.cache = merged;
       this.loadedAt = Date.now();
       this.logger.log(`Settings loaded (${rows.length} overrides)`);
