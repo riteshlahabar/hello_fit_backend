@@ -1,4 +1,5 @@
 import type { QuestionAnswerType } from '../../generated/prisma/enums';
+import { allowedExperienceFor } from './experience-tiers';
 
 /** The fields of a `Question` row the answer check reads. */
 export interface QuestionForAnswer {
@@ -6,7 +7,7 @@ export interface QuestionForAnswer {
   question: string;
   answerType: QuestionAnswerType;
   options: string[];
-  restrictsTrainers: boolean;
+  allowedExperienceOptions: string[];
 }
 
 export interface AnswerInput {
@@ -33,8 +34,11 @@ export interface AnswerFieldError {
 export interface AnswerCheck {
   rows: PreparedAnswer[];
   errors: AnswerFieldError[];
-  /** A "Yes" was given to a question that restricts the trainer list. */
-  restricted: boolean;
+  /**
+   * Experience options the trainer must hold, from the "Yes" answers —
+   * `allowedExperienceFor`. `null` = unrestricted, `[]` = nobody qualifies.
+   */
+  allowedExperience: string[] | null;
 }
 
 const YES = 'Yes';
@@ -104,7 +108,7 @@ export function checkAnswers(
   const seen = new Set<string>();
   const errors: AnswerFieldError[] = [];
   const rows: PreparedAnswer[] = [];
-  let restricted = false;
+  const yes: QuestionForAnswer[] = [];
 
   answers.forEach((input, index) => {
     const at = `answers[${index}]`;
@@ -134,7 +138,7 @@ export function checkAnswers(
       return;
     }
 
-    if (q.restrictsTrainers && result.answer === YES) restricted = true;
+    if (result.answer === YES) yes.push(q);
     rows.push({ questionId: q.id, questionText: q.question, ...result });
   });
 
@@ -148,5 +152,5 @@ export function checkAnswers(
     }
   }
 
-  return { rows, errors, restricted };
+  return { rows, errors, allowedExperience: allowedExperienceFor(yes) };
 }

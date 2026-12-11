@@ -4,7 +4,7 @@ import type {
 } from '../../generated/prisma/enums';
 
 export interface QuestionFieldError {
-  field: 'options' | 'restrictsTrainers';
+  field: 'options' | 'allowedExperienceOptions';
   message: string;
 }
 
@@ -13,7 +13,7 @@ export interface QuestionShape {
   stage: QuestionStage;
   answerType: QuestionAnswerType;
   options?: string[];
-  restrictsTrainers: boolean;
+  allowedExperienceOptions: string[];
 }
 
 /** Only a Yes can restrict, and only before the trainer list is shown. */
@@ -56,17 +56,17 @@ export function checkOptions(
 
 /**
  * Every cross-field rule on one question, used by create, update and import
- * alike. `restrictsTrainers` narrows the trainer list on a "Yes", so it only
- * means something on a BEFORE_TRAINER Yes/No question. Pure, unit-tested.
+ * alike. A non-empty `allowedExperienceOptions` narrows the trainer list on
+ * a "Yes", so it only means something on a BEFORE_TRAINER Yes/No question. Pure, unit-tested.
  */
 export function checkQuestion(
   q: QuestionShape,
 ): { options: string[] } | { error: QuestionFieldError } {
-  if (q.restrictsTrainers) {
+  if (q.allowedExperienceOptions.length > 0) {
     if (q.stage !== 'BEFORE_TRAINER') {
       return {
         error: {
-          field: 'restrictsTrainers',
+          field: 'allowedExperienceOptions',
           message: 'Only a before-trainer question can restrict trainers',
         },
       };
@@ -74,7 +74,7 @@ export function checkQuestion(
     if (!RESTRICTABLE.includes(q.answerType)) {
       return {
         error: {
-          field: 'restrictsTrainers',
+          field: 'allowedExperienceOptions',
           message: 'Only a Yes/No question can restrict trainers',
         },
       };

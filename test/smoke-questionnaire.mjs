@@ -1,6 +1,6 @@
 /**
  * The mandatory questionnaire, step 1 (client docx, 10-12-2026) — admin CRUD,
- * the app read, `GET /providers?restricted=true`, BEFORE_TRAINER answers on
+ * the app read, `GET /providers?questionIds=`, BEFORE_TRAINER answers on
  * booking create, AFTER_BOOKING answers with the IDOR check.
  * Needs the seeded 12 questions (`npm run db:seed`).
  *
@@ -29,7 +29,7 @@ await s.withAdmin(async () => {
   s.check('timestamps dd-mm-yyyy HH:mm:ss', /^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(rows[0]?.createdAt ?? ''), true);
   const before = await s.call('GET', '/admin/questions?stage=BEFORE_TRAINER&sortBy=sortOrder&sortDir=asc');
   s.check('4 BEFORE_TRAINER', before?.data?.length, 4);
-  s.check('3 of them restrict trainers', before?.data?.filter((q) => q.restrictsTrainers).length, 3);
+  s.check('3 of them restrict trainers', before?.data?.filter((q) => q.allowedExperienceOptions?.length > 0).length, 3);
   await s.call('GET', '/admin/questions?stage=NOPE', undefined, 400);
   await s.call('GET', '/admin/questions?sortBy=id', undefined, 400);
 
@@ -86,19 +86,40 @@ s.check('the 24-option list', post.find((q) => q.options.length === 24)?.options
 await s.call('GET', '/app/questions', undefined, 400, 'customer');
 await s.noToken('GET', '/app/questions?stage=BEFORE_TRAINER');
 
-s.section('GET /providers?restricted=true');
+s.section('GET /providers?questionIds=');
 const svc = made.a.serviceId;
 const has = (res, id) => (res?.data ?? []).some((p) => p.id === id);
+const find = (yesIds) => s.call('GET', `/providers?serviceId=${svc}&questionIds=${yesIds.join(',')}`, undefined, 200, 'none');
 const open = await s.call('GET', `/providers?serviceId=${svc}`, undefined, 200, 'none');
-s.check('unrestricted: tier 4 listed', has(open, made.a.providerId), true);
-s.check('unrestricted: tier 1 listed', has(open, made.b.providerId), true);
-const shut = await s.call('GET', `/providers?serviceId=${svc}&restricted=true`, undefined, 200, 'none');
-s.check('restricted: tier 4 listed', has(shut, made.a.providerId), true);
-s.check('restricted: tier 1 hidden', has(shut, made.b.providerId), false);
+s.check('unrestricted: Elite listed', has(open, made.a.providerId), true);
+s.check('unrestricted: Basic listed', has(open, made.b.providerId), true);
+s.check('no questionIds: meta not restricted', open?.meta?.restricted, false);
+const shut = await find([pre[0].id]);
+s.check('Yes to a restricting question: Elite listed', has(shut, made.a.providerId), true);
+s.check('Yes to a restricting question: Basic hidden', has(shut, made.b.providerId), false);
 s.check('meta says restricted', shut?.meta?.restricted, true);
-const off = await s.call('GET', `/providers?serviceId=${svc}&restricted=false`, undefined, 200, 'none');
-s.check('restricted=false is not true', has(off, made.b.providerId), true);
-await s.call('GET', `/providers?restricted=maybe`, undefined, 400, 'none');
+const preg = pre.find((q) => q.allowedExperienceOptions.length === 0);
+const loose = await find([preg.id, '00000000-0000-4000-8000-000000000000']);
+s.check('Yes only to a non-restricting / unknown question: Basic listed', has(loose, made.b.providerId), true);
+s.check('...and meta not restricted', loose?.meta?.restricted, false);
+await s.call('GET', '/providers?questionIds=not-a-uuid', undefined, 400, 'none');
+
+s.section('intersection of several Yes lists');
+await s.withAdmin(async () => {
+  const mk = (tiers) => s.call('POST', '/admin/questions', { question: `Smoke tiers ${stamp}`, stage: 'BEFORE_TRAINER', answerType: 'YES_NO', allowedExperienceOptions: tiers }, 201);
+  const basic = (await mk(['PT_UPTO_2Y']))?.data?.id;
+  const wide = (await mk(['PT_UPTO_2Y', 'PT_SP_3Y_PLUS']))?.data?.id;
+  tempIds.push(basic, wide);
+  const both = await find([pre[0].id, wide]);
+  s.check('Premium+Elite ∩ Basic+Elite: Elite listed', has(both, made.a.providerId), true);
+  s.check('Premium+Elite ∩ Basic+Elite: Basic hidden', has(both, made.b.providerId), false);
+  const none = await find([pre[0].id, basic]);
+  s.check('no overlap: nobody listed', has(none, made.a.providerId) || has(none, made.b.providerId), false);
+  s.check('no overlap: still restricted', none?.meta?.restricted, true);
+  // Soft-delete now so the BEFORE_TRAINER set the booking checks is the seeded 4 again.
+  await s.call('DELETE', `/admin/questions/${basic}`);
+  await s.call('DELETE', `/admin/questions/${wide}`);
+});
 
 s.section('booking create with BEFORE_TRAINER answers');
 const address = await s.call('POST', '/app/customer/addresses', { label: 'Home', line1: `${stamp} Quiz Road`, pincode: made.extra.pin }, 201, 'customer');

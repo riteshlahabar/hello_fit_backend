@@ -14,7 +14,12 @@ import type { QuestionStage } from '../../generated/prisma/enums';
 import type { AdminActor } from './admin-question.service';
 import { checkQuestion } from './question.rules';
 import { QuestionRepository } from './question.repository';
-import { IMPORT_FIELD_BY_HEADER, QUESTION_COLUMNS, rowToPlain } from './question-tabular';
+import {
+  IMPORT_FIELD_BY_HEADER,
+  QUESTION_COLUMNS,
+  rowToPlain,
+  unknownTier,
+} from './question-tabular';
 import { toAdminQuestion } from './question.view';
 import { SaveQuestionDto, type ListQuestionsQueryDto } from './dto/question.dto';
 
@@ -64,6 +69,11 @@ export class QuestionImportService {
     const valid: { row: number; dto: SaveQuestionDto; options: string[] }[] = [];
 
     for (const { row, cells } of sheet) {
+      const badTier = unknownTier(cells);
+      if (badTier) {
+        errors.push({ row, field: 'allowedExperienceOptions', message: badTier });
+        continue;
+      }
       const dto = plainToInstance(SaveQuestionDto, rowToPlain(cells));
       const found = validateSync(dto, { whitelist: true });
       if (found.length) {
@@ -76,7 +86,7 @@ export class QuestionImportService {
         stage: dto.stage,
         answerType: dto.answerType,
         options: dto.options,
-        restrictsTrainers: dto.restrictsTrainers ?? false,
+        allowedExperienceOptions: dto.allowedExperienceOptions ?? [],
       });
       if ('error' in checked) {
         errors.push({ row, ...checked.error });
@@ -96,7 +106,7 @@ export class QuestionImportService {
         stage: dto.stage,
         answerType: dto.answerType,
         options,
-        restrictsTrainers: dto.restrictsTrainers ?? false,
+        allowedExperienceOptions: dto.allowedExperienceOptions ?? [],
         sortOrder: dto.sortOrder ?? next[dto.stage]++,
         isActive: dto.isActive ?? true,
       })),

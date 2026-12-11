@@ -10,7 +10,7 @@ interface QuestionRow {
   stage: QuestionStage;
   answerType: QuestionAnswerType;
   options: string[];
-  restrictsTrainers: boolean;
+  allowedExperienceOptions: string[];
   sortOrder: number;
   isActive: boolean;
   createdAt: Date;
@@ -25,7 +25,7 @@ export function toAdminQuestion(row: QuestionRow) {
     stage: row.stage,
     answerType: row.answerType,
     options: row.options,
-    restrictsTrainers: row.restrictsTrainers,
+    allowedExperienceOptions: row.allowedExperienceOptions,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
     createdAt: formatDateTime(row.createdAt),
@@ -41,7 +41,7 @@ export function toAppQuestion(row: QuestionRow) {
     stage: row.stage,
     answerType: row.answerType,
     options: row.options,
-    restrictsTrainers: row.restrictsTrainers,
+    allowedExperienceOptions: row.allowedExperienceOptions,
     sortOrder: row.sortOrder,
   };
 }

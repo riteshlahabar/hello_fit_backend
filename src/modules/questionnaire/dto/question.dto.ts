@@ -25,6 +25,7 @@ import {
   TABULAR_FORMATS,
   type TabularFormat,
 } from '../../../common/tabular/tabular-format';
+import { EXPERIENCE_TIER_KEYS } from '../experience-tiers';
 
 const STAGES = Object.values(QuestionStage);
 const TYPES = Object.values(QuestionAnswerType);
@@ -62,9 +63,15 @@ export class SaveQuestionDto {
   @Matches(/^[^\r\n]*$/, { each: true, message: 'an option must be one line' })
   options?: string[];
 
+  /** Experience options shown on a "Yes" — any of the 4 tiers; empty = no restriction. */
   @IsOptional()
-  @IsBoolean({ message: 'restrictsTrainers must be true or false' })
-  restrictsTrainers?: boolean;
+  @IsArray({ message: 'allowedExperienceOptions must be a list' })
+  @ArrayUnique({ message: 'allowedExperienceOptions must not repeat a tier' })
+  @IsIn(EXPERIENCE_TIER_KEYS, {
+    each: true,
+    message: `each allowedExperienceOptions value must be one of ${EXPERIENCE_TIER_KEYS.join(', ')}`,
+  })
+  allowedExperienceOptions?: string[];
 
   @IsOptional()
   @IsInt({ message: 'sortOrder must be a whole number' })

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ProviderSearchRepository } from './provider-search.repository';
-import { SettingsService } from '../settings/settings.service';
+import { allowedExperienceFor } from '../questionnaire/experience-tiers';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { SearchProvidersQueryDto } from './dto/provider-search.dto';
 import { priceOf, toProviderCard, type Offering } from './provider-card';
@@ -20,16 +20,17 @@ const DEFAULT_LIMIT = 12;
 export class ProviderSearchService {
   constructor(
     private readonly repo: ProviderSearchRepository,
-    private readonly settings: SettingsService,
   ) {}
 
   async search(query: SearchProvidersQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_LIMIT;
 
-    const experienceIn = query.restricted
-      ? this.settings.get('questionnaire').restrictedExperienceOptions
-      : undefined;
+    // null = no "Yes" restricts; [] = the lists do not overlap, nobody shown.
+    const allowed = query.questionIds?.length
+      ? allowedExperienceFor(await this.repo.yesQuestions(query.questionIds))
+      : null;
+    const experienceIn = allowed ?? undefined;
 
     const { rows, total } = await this.repo.search(
       query,
@@ -57,7 +58,7 @@ export class ProviderSearchService {
         /** §5.5: "appropriate messaging appears when there are no results." */
         empty: total === 0,
         priceSortIsPageOnly: query.sort === 'price',
-        restricted: query.restricted === true,
+        restricted: allowed !== null,
       },
     };
   }

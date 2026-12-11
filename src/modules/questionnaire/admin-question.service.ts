@@ -54,19 +54,19 @@ export class AdminQuestionService {
   }
 
   async create(dto: SaveQuestionDto, actor: AdminActor) {
-    const restrictsTrainers = dto.restrictsTrainers ?? false;
+    const allowedExperienceOptions = dto.allowedExperienceOptions ?? [];
     const options = this.options({
       stage: dto.stage,
       answerType: dto.answerType,
       options: dto.options,
-      restrictsTrainers,
+      allowedExperienceOptions,
     });
     const created = await this.repo.create({
       question: dto.question.trim(),
       stage: dto.stage,
       answerType: dto.answerType,
       options,
-      restrictsTrainers,
+      allowedExperienceOptions,
       sortOrder: dto.sortOrder ?? (await this.repo.nextSortOrder(dto.stage)),
       isActive: dto.isActive ?? true,
     });
@@ -78,12 +78,13 @@ export class AdminQuestionService {
   async update(id: string, dto: SaveQuestionDto, actor: AdminActor) {
     const before = await this.mustFind(id);
     // A field the form left out keeps its value; the rules run on the merged row.
-    const restrictsTrainers = dto.restrictsTrainers ?? before.restrictsTrainers;
+    const allowedExperienceOptions =
+      dto.allowedExperienceOptions ?? before.allowedExperienceOptions;
     const options = this.options({
       stage: dto.stage,
       answerType: dto.answerType,
       options: dto.options,
-      restrictsTrainers,
+      allowedExperienceOptions,
     });
 
     const updated = await this.repo.update(id, {
@@ -91,7 +92,7 @@ export class AdminQuestionService {
       stage: dto.stage,
       answerType: dto.answerType,
       options,
-      restrictsTrainers,
+      allowedExperienceOptions,
       sortOrder: dto.sortOrder ?? before.sortOrder,
       isActive: dto.isActive ?? before.isActive,
     });

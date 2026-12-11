@@ -1,7 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -84,17 +84,17 @@ export class SearchProvidersQueryDto {
   minRating?: number;
 
   /**
-   * The questionnaire's restriction (client docx, 10-12-2026): a "Yes" to a
-   * restricting BEFORE_TRAINER question shows only trainers whose experience
-   * option is in the `questionnaire` setting. Read from the raw query string,
-   * because implicit conversion would turn "false" into true.
+   * The questionnaire's restriction (client, 11-12-2026): the BEFORE_TRAINER
+   * questions the customer answered "Yes", comma-separated. The server loads
+   * them and shows only trainers whose experience option is in the
+   * intersection of their allowed lists — `allowedExperienceFor`.
    */
   @IsOptional()
-  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
-    obj.restricted === 'true' ? true : obj.restricted === 'false' ? false : obj.restricted,
-  )
-  @IsBoolean({ message: 'restricted must be true or false' })
-  restricted?: boolean;
+  @Transform(csv)
+  @IsArray({ message: 'questionIds must be a comma-separated list' })
+  @ArrayMaxSize(50, { message: 'questionIds may name at most 50 questions' })
+  @IsUUID('all', { each: true, message: 'each questionIds value must be a valid id' })
+  questionIds?: string[];
 
   /** Free-text over name and specialisations. */
   @IsOptional()

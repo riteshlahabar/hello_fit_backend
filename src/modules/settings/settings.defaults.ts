@@ -2,10 +2,6 @@ import {
   DEFAULT_EXPERIENCE,
   type ExperiencePolicy,
 } from './experience.defaults';
-import {
-  DEFAULT_QUESTIONNAIRE,
-  type QuestionnairePolicy,
-} from './questionnaire.defaults';
 
 /**
  * Every value the spec calls "admin-configurable" lives here as a typed
@@ -224,8 +220,6 @@ export interface HelloFitSettings {
   onboarding: OnboardingPolicy;
   /** The four page-16 experience options — `experience.defaults.ts`. */
   experience: ExperiencePolicy;
-  /** Which experience options a restricted search shows — `questionnaire.defaults.ts`. */
-  questionnaire: QuestionnairePolicy;
   trainerApp: TrainerAppPolicy;
   support: SupportPolicy;
 }
@@ -354,7 +348,6 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     signedUrlTtlMinutes: 15,
   },
   experience: DEFAULT_EXPERIENCE,
-  questionnaire: DEFAULT_QUESTIONNAIRE,
   support: {
     // Placeholders off the scope document's own footer, NOT the client's
     // real support line. Override the `support` row in `app_settings`.

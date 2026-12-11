@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { SettingsService } from '../settings/settings.service';
 import type { QuestionStage } from '../../generated/prisma/enums';
 import { AnswerRepository } from './answer.repository';
 import {
@@ -25,7 +24,6 @@ export class QuestionAnswerService {
   constructor(
     private readonly questions: QuestionRepository,
     private readonly answers: AnswerRepository,
-    private readonly settings: SettingsService,
   ) {}
 
   async appQuestions(stage: QuestionStage) {
@@ -37,10 +35,11 @@ export class QuestionAnswerService {
    * Called by `BookingService.create` before its transaction. Optional until
    * the apps send answers (`cust` step 4): `undefined` in, `[]` out.
    *
-   * When answers are sent they must be complete, and a "Yes" to a restricting
-   * question means the chosen trainer must hold one of the setting's
-   * experience options — the same rule `GET /providers?restricted=true`
-   * filters by, enforced here so the API cannot be called around the filter.
+   * When answers are sent they must be complete, and "Yes" answers to
+   * restricting questions mean the chosen trainer must hold one of the
+   * options in the intersection of their lists — the same rule
+   * `GET /providers?questionIds=` filters by (`allowedExperienceFor`),
+   * enforced here so the API cannot be called around the filter.
    */
   async prepareBeforeTrainer(
     input: AnswerInput[] | undefined,
@@ -52,8 +51,8 @@ export class QuestionAnswerService {
     const check = checkAnswers(active, input);
     if (check.errors.length) throw this.refuse(check.errors);
 
-    if (check.restricted && instructorId) {
-      const allowed = this.settings.get('questionnaire').restrictedExperienceOptions;
+    const allowed = check.allowedExperience;
+    if (allowed && instructorId) {
       const option = await this.answers.instructorExperience(instructorId);
       if (!option || !allowed.includes(option)) {
         throw this.refuse([

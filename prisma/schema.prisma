@@ -2281,15 +2281,16 @@ enum QuestionAnswerType {
 }
 
 /// One common questionnaire for every service, edited by the admin. A "Yes"
-/// to a `restrictsTrainers` question narrows the trainer list to the
-/// experience options named in the `questionnaire` setting.
+/// to a question with a non-empty `allowedExperienceOptions` narrows the
+/// trainer list to those experience options; several such "Yes" answers
+/// narrow it to the intersection of their lists.
 model Question {
   id                String             @id @default(uuid()) @db.Uuid
   question          String             @db.Text
   stage             QuestionStage
   answerType        QuestionAnswerType @map("answer_type")
   options           String[]           @default([])
-  restrictsTrainers Boolean            @default(false) @map("restricts_trainers")
+  allowedExperienceOptions String[]   @default([]) @map("allowed_experience_options")
   sortOrder         Int                @default(0) @map("sort_order")
   isActive          Boolean            @default(true) @map("is_active")
 

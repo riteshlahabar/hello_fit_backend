@@ -1,18 +1,21 @@
 import { checkAnswers, type QuestionForAnswer } from './answer.rules';
 import { checkOptions, checkQuestion } from './question.rules';
 
+const P = 'PT_SP_1Y_PLUS';
+const E = 'PT_SP_3Y_PLUS';
+
 const q = (id: string, answerType: QuestionForAnswer['answerType'], extra: Partial<QuestionForAnswer> = {}): QuestionForAnswer => ({
   id,
   question: `Question ${id}?`,
   answerType,
   options: [],
-  restrictsTrainers: false,
+  allowedExperienceOptions: [],
   ...extra,
 });
 
 describe('checkAnswers', () => {
   const set = [
-    q('a', 'YES_NO', { restrictsTrainers: true }),
+    q('a', 'YES_NO', { allowedExperienceOptions: [P, E] }),
     q('b', 'YES_NO_DETAILS'),
     q('c', 'TEXT'),
     q('d', 'MULTI_CHOICE', { options: ['X, with comma', 'Y', 'None'] }),
@@ -27,15 +30,22 @@ describe('checkAnswers', () => {
   it('accepts a complete set and normalises the values', () => {
     const r = checkAnswers(set, good);
     expect(r.errors).toEqual([]);
-    expect(r.restricted).toBe(false);
+    expect(r.allowedExperience).toBeNull();
     expect(r.rows.map((x) => x.answer)).toEqual(['No', 'No', 'Dr Rao', '["X, with comma","Y"]']);
     expect(r.rows[1].details).toBeNull();
     expect(r.rows[0].questionText).toBe('Question a?');
   });
 
-  it('flags restricted on Yes to a restricting question', () => {
+  it('returns the allowed list on Yes to a restricting question', () => {
     const r = checkAnswers(set, [{ ...good[0], answer: 'YES' }, ...good.slice(1)]);
-    expect(r.restricted).toBe(true);
+    expect(r.allowedExperience).toEqual([P, E]);
+  });
+
+  it('intersects the lists of several Yes answers; Yes to a non-restricting one adds nothing', () => {
+    const two = [...set, q('e', 'YES_NO', { allowedExperienceOptions: [E, 'PT_2Y_PLUS'] })];
+    const yes = [{ ...good[0], answer: 'Yes' }, { ...good[1], answer: 'Yes', details: 'x' }, ...good.slice(2)];
+    expect(checkAnswers(two, [...yes, { questionId: 'e', answer: 'Yes' }]).allowedExperience).toEqual([E]);
+    expect(checkAnswers(two, [...yes, { questionId: 'e', answer: 'No' }]).allowedExperience).toEqual([P, E]);
   });
 
   it('names every missing question', () => {
@@ -85,11 +95,13 @@ describe('checkOptions', () => {
 });
 
 describe('checkQuestion', () => {
-  it('lets only a BEFORE_TRAINER Yes/No question restrict trainers', () => {
-    expect(checkQuestion({ stage: 'BEFORE_TRAINER', answerType: 'YES_NO_DETAILS', restrictsTrainers: true })).toEqual({ options: [] });
-    const late = checkQuestion({ stage: 'AFTER_BOOKING', answerType: 'YES_NO', restrictsTrainers: true });
-    expect('error' in late && late.error.field).toBe('restrictsTrainers');
-    const text = checkQuestion({ stage: 'BEFORE_TRAINER', answerType: 'TEXT', restrictsTrainers: true });
-    expect('error' in text && text.error.field).toBe('restrictsTrainers');
+  it('lets only a BEFORE_TRAINER Yes/No question carry allowed tiers', () => {
+    const tiers = [P, E];
+    expect(checkQuestion({ stage: 'BEFORE_TRAINER', answerType: 'YES_NO_DETAILS', allowedExperienceOptions: tiers })).toEqual({ options: [] });
+    const late = checkQuestion({ stage: 'AFTER_BOOKING', answerType: 'YES_NO', allowedExperienceOptions: tiers });
+    expect('error' in late && late.error.field).toBe('allowedExperienceOptions');
+    const text = checkQuestion({ stage: 'BEFORE_TRAINER', answerType: 'TEXT', allowedExperienceOptions: tiers });
+    expect('error' in text && text.error.field).toBe('allowedExperienceOptions');
+    expect(checkQuestion({ stage: 'AFTER_BOOKING', answerType: 'TEXT', allowedExperienceOptions: [] })).toEqual({ options: [] });
   });
 });

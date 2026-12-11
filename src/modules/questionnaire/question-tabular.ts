@@ -1,5 +1,6 @@
 import type { TabularColumn } from '../../common/tabular/tabular-format';
 import type { toAdminQuestion } from './question.view';
+import { EXPERIENCE_TIERS, labelsToTiers, tiersToLabels } from './experience-tiers';
 
 type AdminQuestion = ReturnType<typeof toAdminQuestion>;
 
@@ -18,7 +19,7 @@ export const QUESTION_COLUMNS: TabularColumn<AdminQuestion>[] = [
   { header: 'Stage', value: (q) => q.stage },
   { header: 'Answer type', value: (q) => q.answerType },
   { header: 'Options', value: (q) => q.options.join(OPTION_SEPARATOR) },
-  { header: 'Restricts trainers', value: (q) => yesNo(q.restrictsTrainers) },
+  { header: 'Tiers shown', value: (q) => tiersToLabels(q.allowedExperienceOptions) },
   { header: 'Sort order', value: (q) => q.sortOrder },
   { header: 'Active', value: (q) => yesNo(q.isActive) },
   { header: 'Created', value: (q) => q.createdAt },
@@ -34,6 +35,19 @@ function bool(text: string): boolean | string | undefined {
   return text;
 }
 
+/** "Premium, Elite" -> keys. An unknown label is refused first by `unknownTier`. */
+function tiers(text: string): string[] {
+  const read = labelsToTiers(text);
+  return 'keys' in read ? read.keys : [];
+}
+
+/** The row's per-field error for a "Tiers shown" label that is not a tier, else null. */
+export function unknownTier(cells: Record<string, string>): string | null {
+  const read = labelsToTiers(cells['tiers shown'] ?? '');
+  if ('keys' in read) return null;
+  return `"${read.unknown}" is not a tier — use ${EXPERIENCE_TIERS.map((t) => t.label).join(', ')}`;
+}
+
 function int(text: string): number | string | undefined {
   if (text === '') return undefined;
   return /^\d+$/.test(text) ? Number(text) : text;
@@ -45,7 +59,7 @@ export const IMPORT_FIELD_BY_HEADER: Record<string, string> = {
   stage: 'stage',
   'answer type': 'answerType',
   options: 'options',
-  'restricts trainers': 'restrictsTrainers',
+  'tiers shown': 'allowedExperienceOptions',
   'sort order': 'sortOrder',
   active: 'isActive',
 };
@@ -58,7 +72,7 @@ export function rowToPlain(cells: Record<string, string>): Record<string, unknow
     stage: (cells['stage'] ?? '').toUpperCase(),
     answerType: (cells['answer type'] ?? '').toUpperCase().replace(/[\s/]+/g, '_'),
     options: options ? options.split('|').map((o) => o.trim()).filter(Boolean) : undefined,
-    restrictsTrainers: bool(cells['restricts trainers'] ?? ''),
+    allowedExperienceOptions: tiers(cells['tiers shown'] ?? ''),
     sortOrder: int(cells['sort order'] ?? ''),
     isActive: bool(cells['active'] ?? ''),
   };

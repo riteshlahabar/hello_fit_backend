@@ -1,15 +1,14 @@
 /**
  * Fixtures for `smoke-questionnaire.mjs`, kept apart under the 200-line rule.
  *
- * Two public providers on ONE service: A holds a Special Population option
- * (in the `questionnaire` setting's list), B holds a Personal-Trainer-only
- * option (not in it). That pair is what proves `restricted=true` filters by
- * the setting. Built on `provider-search-fixture` + `booking-flow-fixture`.
+ * Two public providers on ONE service: A holds Elite (in the seeded
+ * restricting questions' Premium + Elite list), B holds Basic (not in it).
+ * That pair is what proves `questionIds=` filters by the questions' lists. Built on `provider-search-fixture` + `booking-flow-fixture`.
  */
 import { createProvider, removeProvider } from './provider-search-fixture.mjs';
 import { extend, removeExtras } from './booking-flow-fixture.mjs';
 
-/** In the default `restrictedExperienceOptions` — `questionnaire.defaults.ts`. */
+/** Elite — in the seeded restricting questions' `allowedExperienceOptions`. */
 export const TIER_4 = 'PT_SP_3Y_PLUS';
 /** Not in it. */
 export const TIER_1 = 'PT_UPTO_2Y';

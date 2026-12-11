@@ -96,6 +96,14 @@ export class ProviderSearchRepository {
     return [{ ratingAvg: 'desc' }, { ratingCount: 'desc' }];
   }
 
+  /** Active BEFORE_TRAINER questions answered "Yes" (unknown ids ignored) — for `allowedExperienceFor`. */
+  yesQuestions(ids: string[]) {
+    return this.prisma.question.findMany({
+      where: { id: { in: ids }, stage: 'BEFORE_TRAINER', isActive: true, deletedAt: null },
+      select: { allowedExperienceOptions: true },
+    });
+  }
+
   /** `experienceIn` set = the questionnaire's restricted search. */
   async search(
     query: SearchProvidersQueryDto,

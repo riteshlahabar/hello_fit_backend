@@ -18,24 +18,26 @@ interface SeedQuestion {
   stage: QuestionStage;
   answerType: QuestionAnswerType;
   options?: string[];
-  restrictsTrainers?: boolean;
+  allowedExperienceOptions?: string[];
 }
 
 const B: QuestionStage = 'BEFORE_TRAINER';
 const A: QuestionStage = 'AFTER_BOOKING';
+/** Premium + Elite — the two options carrying the Special Population certificate. */
+const SPECIAL = ['PT_SP_1Y_PLUS', 'PT_SP_3Y_PLUS'];
 
 const QUESTIONS: SeedQuestion[] = [
-  { stage: B, answerType: 'YES_NO', restrictsTrainers: true, question: 'Do you have any ongoing medical condition?' },
-  { stage: B, answerType: 'YES_NO', restrictsTrainers: true, question: 'Do you have any previous medical history?' },
+  { stage: B, answerType: 'YES_NO', allowedExperienceOptions: SPECIAL, question: 'Do you have any ongoing medical condition?' },
+  { stage: B, answerType: 'YES_NO', allowedExperienceOptions: SPECIAL, question: 'Do you have any previous medical history?' },
   {
     stage: B,
     answerType: 'YES_NO_DETAILS',
-    restrictsTrainers: true,
+    allowedExperienceOptions: SPECIAL,
     question:
       'Do you know of any other reason why you should take special care while performing physical activity? If yes please describe.',
   },
   // The docx gives no rule for this one — off until the client says (q?).
-  { stage: B, answerType: 'YES_NO', restrictsTrainers: false, question: 'Are you pregnant?' },
+  { stage: B, answerType: 'YES_NO', question: 'Are you pregnant?' },
   { stage: A, answerType: 'YES_NO_DETAILS', question: 'Have you gone through any surgery in past 12 months? If yes please describe.' },
   { stage: A, answerType: 'YES_NO', question: 'Are you currently on medication for blood pressure or heart condition?' },
   {
@@ -81,7 +83,7 @@ export async function seedQuestionnaire(prisma: PrismaClient): Promise<void> {
       stage: q.stage,
       answerType: q.answerType,
       options: q.options ?? [],
-      restrictsTrainers: q.restrictsTrainers ?? false,
+      allowedExperienceOptions: q.allowedExperienceOptions ?? [],
       sortOrder: (order[q.stage] += 1),
     })),
   });
