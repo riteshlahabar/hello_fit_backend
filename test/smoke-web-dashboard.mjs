@@ -9,16 +9,13 @@
  * asserted ABSENT. Not one panel can come back without this failing.
  *
  * What is still only provable in a browser (a click, a hover) stays out of
- * scope rather than being faked. The one thing that leaves no trace in server
- * HTML is `DashboardNav`, which renders `null`; it is proved by fetching the
- * page's own JS chunks and looking for `NAV_MARKER`.
+ * scope rather than being faked.
  *
  *   SMOKE_SITE_URL=http://localhost:3001 npm run smoke:web-dashboard
  */
 import { smoke } from './smoke-harness.mjs';
 
 const SITE = process.env.SMOKE_SITE_URL ?? 'http://localhost:3001';
-const NAV_MARKER = 'hf-dashboard-nav-ready';
 
 const s = smoke();
 
@@ -87,27 +84,9 @@ s.check('dead button gone', html.includes('findTrainerSide'), false);
 s.check('links to find-a-trainer', html.includes('href="/find-a-trainer"'), true);
 s.check('copy kept', html.includes('Ready for your next session?'), true);
 
-s.section('what the mobile toggle reaches for');
-s.check('#sidebar present', html.includes('id="sidebar"'), true);
-s.check('sidebar toggle present', html.includes('id="menuToggle"'), true);
-
-s.section('the handler is in the deployed bundle');
-
-// Next.js inlines nothing useful for a null-rendering client component, so
-// follow the page's own script tags. A build that dropped DashboardNav would
-// serve identical HTML and fail only here.
-const chunks = [...html.matchAll(/src="(\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1]);
-s.check('page ships JS chunks', chunks.length > 0, true);
-
-let foundMarker = false;
-for (const chunk of chunks) {
-  const code = await fetch(SITE + chunk).then((r) => (r.ok ? r.text() : ''));
-  if (code.includes(NAV_MARKER)) {
-    foundMarker = true;
-    break;
-  }
-}
-s.check(`NAV_MARKER "${NAV_MARKER}" in a chunk`, foundMarker, true);
+s.section('one menu icon on a phone (client, 15-12-2026)');
+s.check('no second menu button', html.includes('id="menuToggle"'), false);
+s.check('the site menu is still there', html.includes('aria-label="Toggle menu"'), true);
 
 s.section('every fabricated value is still gone');
 
