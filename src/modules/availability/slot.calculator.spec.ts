@@ -88,13 +88,39 @@ describe('subtractBands', () => {
 });
 
 describe('computeSlots', () => {
-  it('produces slots on the configured granularity', () => {
-    const slots = computeSlots(baseInput, policy);
+  const startsOf = (over: Partial<Parameters<typeof computeSlots>[0]>) =>
+    computeSlots({ ...baseInput, travelBufferMin: 0, ...over }, policy).map(
+      (slot) => slot.fromMinute,
+    );
+  const noonPair = [
+    { startMinute: at(12), endMinute: at(13) },
+    { startMinute: at(13), endMinute: at(14) },
+  ];
 
-    expect(slots[0]).toEqual({ fromMinute: at(6), toMinute: at(7) });
-    expect(slots[1]).toEqual({ fromMinute: at(6, 30), toMinute: at(7, 30) });
-    // 06:00 to 10:00 with 60-min sessions on a 30-min grid: last start 09:00.
-    expect(slots.at(-1)).toEqual({ fromMinute: at(9), toMinute: at(10) });
+  it('splits one long slot by the session length', () => {
+    expect(startsOf({})).toEqual([at(6), at(7), at(8), at(9)]);
+  });
+
+  it('offers only the own start of touching slots, never between them', () => {
+    expect(startsOf({ availability: noonPair })).toEqual([at(12), at(13)]);
+  });
+
+  it('keeps the slot right after a booked one', () => {
+    expect(startsOf({ availability: noonPair, busy: [noonPair[0]] })).toEqual([
+      at(13),
+    ]);
+  });
+
+  it('lets a longer session run across touching slots', () => {
+    expect(
+      startsOf({ availability: noonPair, serviceDurationMin: 90 }),
+    ).toEqual([at(12)]);
+  });
+
+  it('offers a start published twice only once', () => {
+    expect(
+      startsOf({ availability: [...noonPair, noonPair[0]] }),
+    ).toEqual([at(12), at(13)]);
   });
 
   it('never returns a slot that would end after the availability band', () => {
@@ -112,12 +138,9 @@ describe('computeSlots', () => {
       policy,
     );
 
-    // The 07:30 slot would end at 08:30, inside the busy session; and any slot
-    // starting before 09:30 collides with the buffer after it.
-    expect(
-      slots.some((slot) => slot.fromMinute === at(7, 30)),
-    ).toBe(false);
-    expect(slots.some((slot) => slot.fromMinute === at(6, 30))).toBe(true);
+    // 07:00 ends at 08:00 and 09:00 starts as the session ends — both inside
+    // the 30 minutes either side of it.
+    expect(slots.map((slot) => slot.fromMinute)).toEqual([at(6)]);
   });
 
   it('returns nothing when the daily cap is reached', () => {

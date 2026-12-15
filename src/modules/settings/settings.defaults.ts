@@ -58,7 +58,7 @@ export interface SchedulingPolicy {
    * The only source — the per-trainer `travel_buffer_min` column is not read.
    */
   defaultTravelBufferMin: number;
-  /** Granularity of the slot grid shown to the customer. */
+  /** Step a trainer's own slot times must fall on. */
   slotGranularityMin: number;
   /** A slot must start at least this far in the future. */
   minLeadTimeMinutes: number;

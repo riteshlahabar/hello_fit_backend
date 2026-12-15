@@ -129,10 +129,7 @@ export function computeSlots(
 
   // Teacher availability, widened by any date-specific extra bands and
   // clipped to institute working hours.
-  const opened = mergeBands([
-    ...input.availability,
-    ...(input.extraBands ?? []),
-  ])
+  const opened = [...input.availability, ...(input.extraBands ?? [])]
     .map((band) => ({
       startMinute: Math.max(band.startMinute, policy.instituteOpenMinute),
       endMinute: Math.min(band.endMinute, policy.instituteCloseMinute),
@@ -149,7 +146,7 @@ export function computeSlots(
     };
   });
 
-  const free = subtractBands(opened, [
+  const free = subtractBands(mergeBands(opened), [
     ...busyWithBuffer,
     ...(input.blockedBands ?? []),
   ]);
@@ -158,27 +155,41 @@ export function computeSlots(
   // midnight on the searched date.
   const leadCutoff = startMinuteCutoff(input.date, input.now, policy);
 
-  const slots: Slot[] = [];
+  const length = input.serviceDurationMin;
 
-  for (const band of free) {
-    const firstStart =
-      Math.ceil(
-        Math.max(band.startMinute, leadCutoff) / policy.slotGranularityMin,
-      ) * policy.slotGranularityMin;
+  return ownStarts(opened, length)
+    .filter(
+      (start) =>
+        start >= leadCutoff &&
+        free.some(
+          (band) =>
+            start >= band.startMinute && start + length <= band.endMinute,
+        ),
+    )
+    .map((start) => ({ fromMinute: start, toMinute: start + length }));
+}
 
+/**
+ * The start times the trainer's own slots give (client, 15-12-2026): 12-1 and
+ * 1-2 offer 12:00 and 13:00, never 12:30. A slot longer than the session is
+ * split by the session's length. One shorter than it offers its own start
+ * only, which survives when the slot touching it is free too.
+ */
+function ownStarts(bands: TimeBand[], length: number): number[] {
+  const starts = new Set<number>();
+
+  for (const band of bands) {
+    starts.add(band.startMinute);
     for (
-      let start = firstStart;
-      start + input.serviceDurationMin <= band.endMinute;
-      start += policy.slotGranularityMin
+      let start = band.startMinute + length;
+      start + length <= band.endMinute;
+      start += length
     ) {
-      slots.push({
-        fromMinute: start,
-        toMinute: start + input.serviceDurationMin,
-      });
+      starts.add(start);
     }
   }
 
-  return slots;
+  return [...starts].sort((a, b) => a - b);
 }
 
 /**
