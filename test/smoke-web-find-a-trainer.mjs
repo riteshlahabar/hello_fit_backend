@@ -93,8 +93,8 @@ const MENU = [
   ['Home', '/'],
   ['Explore Fitness', '/#categories'],
   ['Find a Trainer', '/find-a-trainer'],
-  ['How It Works', '/#how'],
-  ['About Us', '/#about-hellofit'],
+  ['How It Works', '/how-it-works'],
+  ['About Us', '/about-us'],
   ['Contact', '/support-tickets'],
 ];
 

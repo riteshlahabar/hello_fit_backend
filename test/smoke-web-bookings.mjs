@@ -9,6 +9,7 @@
  *   SMOKE_BASE_URL=http://localhost:3001/api/v1 npm run smoke:web-bookings
  */
 import { smoke } from './smoke-harness.mjs';
+import { sessionCode } from '../../hellofit_customer_web/src/lib/session-code.ts';
 
 const SITE = process.env.SMOKE_SITE_URL ?? 'http://localhost:3001';
 const s = smoke();
@@ -33,6 +34,16 @@ const seeded = await s.call('GET', '/app/customer/bookings?status=completed', un
 s.check('status filter is accepted', Array.isArray(seeded?.data), true);
 await s.call('GET', '/app/customer/bookings?status=nonsense', undefined, 400, 'customer');
 
+
+s.section('the session code shows only while the session is still to finish');
+
+for (const status of ['CONFIRMED', 'ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS']) {
+  s.check(`${status} shows it`, sessionCode({ status, checkInOtp: '0042' }), '0042');
+}
+for (const status of ['COMPLETED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_TEACHER', 'NO_SHOW_CUSTOMER']) {
+  s.check(`${status} hides it`, sessionCode({ status, checkInOtp: '0042' }), null);
+}
+s.check('no code, nothing shown', sessionCode({ status: 'ASSIGNED', checkInOtp: null }), null);
 
 s.section('dashboard');
 

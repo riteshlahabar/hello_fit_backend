@@ -232,14 +232,14 @@ s.check(
   true,
 );
 
-s.section('category cards reach a filtered search');
+s.section('category cards open the packages page (client, 15-12-2026)');
 
 const categories = await s.call('GET', '/categories', undefined, 200, 'none');
 const first = categories?.data?.[0];
 
 s.check(
   'card carries a real categoryId',
-  home.includes(`/find-a-trainer?categoryId=${first.id}`),
+  home.includes(`/packages?category=${first.id}`),
   true,
 );
 s.check(

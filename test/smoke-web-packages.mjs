@@ -71,44 +71,31 @@ s.section('no service picked: the prompt, not the cards');
 const bare = await fetch(`${SITE}/packages`).then((r) => r.text());
 
 s.check('served', bare.length > 1000, true);
-s.check('the prompt stands in for the cards', bare.includes('Choose a service above'), true);
+s.check('the prompt stands in for the cards', bare.includes('Choose a category above'), true);
 s.check('and no card is rendered', bare.includes(`Web Pack ${stamp}`), false);
 
-s.section('a service picked: the cards and their terms');
+s.section('a service picked: the page is handed its priced packages');
 
+/**
+ * Since 15-12-2026 (client) the cards are drawn in the browser, after the
+ * health questions, so their text is not in the served HTML. What the server
+ * still decides is which packages the page is given and at what price; the
+ * questions and the links are `smoke:web-category-flow`.
+ */
 const html = await fetch(`${SITE}/packages?service=${target.slug}`).then((r) => r.text());
-
-s.check('the package name renders', html.includes(`Web Pack ${stamp}`), true);
-s.check('its sessions render', html.includes('12 paid sessions'), true);
-s.check('its free sessions render', html.includes('2 free sessions on top'), true);
-s.check('its validity renders', html.includes('Valid for 45 days'), true);
-s.check('its percent renders', html.includes('17% off the session rate'), true);
-
-s.check('the admin symbol renders on the card', html.includes('🧪'), true);
-
-// Client, 21 Nov 2026: the card hands the service **and** the package on to
-// the trainer search. Dropped, the booking flow re-asks for a service and
-// then prices the booking at `Service.basePrice`.
-s.check('the card carries the choice forward', html.includes('Choose this package'), true);
-
-s.section('the service picker prices the cards');
-
-// Picked by slug in the URL so the page stays server-rendered: the prices
-// come from the API, never from arithmetic in the browser.
-const rate = Number(target?.basePrice ?? 0);
-
-s.check("the service carries a rate to price against", rate > 0, true);
+s.check('the package reaches the page', html.includes(`Web Pack ${stamp}`), true);
+s.check('no card before the questions', html.includes('>Choose this package<'), false);
 s.check('the picker is on the page', html.includes('service-picker'), true);
-s.check('no rupee total before a service is picked', bare.includes('for 12 sessions'), false);
 
-// `html` already is the priced page — one fetch, asserted from both angles.
-const priced = html;
+const rate = Number(target?.basePrice ?? 0);
+s.check('the service carries a rate to price against', rate > 0, true);
+const sold = await s.call('GET', `/packages?serviceId=${target.id}`, undefined, 200, 'none');
 // 12 sessions at the service rate, less the package's 17%.
-const total = Math.round(rate * 12 * 0.83).toLocaleString('en-IN');
-
-s.check('the picked service is named', priced.includes(`Priced for ${target.name}`), true);
-s.check('the card carries the worked total', priced.includes(`₹${total}`), true);
-s.check('the per-session figure is there', priced.includes('per session'), true);
+s.check(
+  'priced at the service rate',
+  Math.round((sold?.data ?? []).find((row) => row.id === madeId)?.price),
+  Math.round(rate * 12 * 0.83),
+);
 
 s.section('the membership design is gone, not reworded');
 

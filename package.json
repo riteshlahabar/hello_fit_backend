@@ -69,6 +69,7 @@
     "smoke:web-find-a-trainer": "node -r dotenv/config test/smoke-web-find-a-trainer.mjs",
     "smoke:web-shell": "node -r dotenv/config test/smoke-web-shell.mjs",
     "smoke:web-packages": "node -r dotenv/config test/smoke-web-packages.mjs",
+    "smoke:web-category-flow": "node -r dotenv/config test/smoke-web-category-flow.mjs",
     "smoke:web-billing": "node -r dotenv/config test/smoke-web-billing.mjs",
     "smoke:web-trainer-profile": "node -r dotenv/config test/smoke-web-trainer-profile.mjs",
     "smoke:admin-cms": "node -r dotenv/config test/smoke-admin-cms.mjs",
