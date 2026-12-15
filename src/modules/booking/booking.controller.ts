@@ -10,6 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { BookingService } from './booking.service';
+import { PackageSlotsService } from './package-slots.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -21,6 +22,7 @@ import {
 } from '../../common/decorators/auth.decorators';
 import {
   CreateBookingDto,
+  FindSlotDatesDto,
   FindSlotsDto,
   ListMyBookingsQueryDto,
   QuoteBookingDto,
@@ -38,6 +40,7 @@ export class BookingController {
   constructor(
     private readonly booking: BookingService,
     private readonly availability: AvailabilityService,
+    private readonly packageSlots: PackageSlotsService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -46,18 +49,30 @@ export class BookingController {
   async slots(@Query() query: FindSlotsDto, @CurrentUser('id') userId: string) {
     await this.resolveCustomerId(userId);
 
-    const slots = await this.availability.findSlots({
-      serviceId: query.serviceId,
-      date: this.parseDate(query.date),
-      addressId: query.addressId,
-      instructorId: query.instructorId,
-    });
+    const { date, ...where } = query;
+    const slots = await this.packageSlots.slots(where, this.parseDate(date));
 
     return {
       data: slots,
       meta: { count: slots.length, date: query.date },
       message: await this.emptyGridMessage(slots.length, query.instructorId),
     };
+  }
+
+  /**
+   * The days the calendar lets the customer pick (client, 15-12-2026), from
+   * today to the booking horizon. A day left out is greyed out: the trainer
+   * has no availability for it, or for a later session of the package.
+   */
+  @Get('slots/dates')
+  async slotDates(
+    @Query() query: FindSlotDatesDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    await this.resolveCustomerId(userId);
+    const { dates, from, to } = await this.packageSlots.openDates(query);
+
+    return { data: dates, meta: { count: dates.length, from, to } };
   }
 
   /**

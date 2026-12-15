@@ -6,6 +6,7 @@ import { todayCalendar, addCalendarDays } from '../../common/dates/calendar';
 import { formatDate } from '../../common/dates/format';
 import { formatClock } from '../../common/dates/clock';
 import { BOOKING_BUCKETS, money, statusLabelOf } from './trainer-view';
+import { nearestSessions } from './session-order';
 import { foldClients, type ClientSessionRow } from './clients.view';
 
 /**
@@ -78,7 +79,7 @@ export class TrainerClientsService {
       // The customer's real mobile and email are deliberately absent: contact
       // runs through the masked-calling service (spec 10.1), so page 39's
       // "Personal information" card shows what the booking carries and no more.
-      recent: rows.slice(0, 10).map((row) => ({
+      recent: nearestSessions(rows, todayCalendar(), 10).map((row) => ({
         sessionId: row.id,
         service: row.service.name,
         status: row.status,

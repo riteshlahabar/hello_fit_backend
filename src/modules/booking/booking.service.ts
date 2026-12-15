@@ -17,8 +17,6 @@ import {
   type CouponApplication,
 } from '../coupon/coupon.service';
 import {
-  addCalendarDays,
-  calendarWeekday,
   parseCalendarDate,
   todayCalendar,
 } from '../../common/dates/calendar';
@@ -27,6 +25,12 @@ import {
   splitSessionValues,
   type QuoteBreakup,
 } from './pricing.calculator';
+import {
+  packageWeekdays,
+  sessionDays,
+  type PackageShape,
+} from './package-days';
+import { PackageSlotsService } from './package-slots.service';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
 import { BookingNotifications } from './booking.notifications';
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
@@ -52,6 +56,7 @@ export class BookingService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly availability: AvailabilityService,
+    private readonly packageSlots: PackageSlotsService,
     private readonly assignment: AssignmentService,
     private readonly coupons: CouponService,
     private readonly pricing: PricingResolver,
@@ -267,6 +272,19 @@ export class BookingService {
           });
         }
       }
+    }
+
+    // Nobody else holds the times; now that the trainer published them, for
+    // the last session as much as the first (client, 15-12-2026).
+    if (dto.instructorId) {
+      await this.packageSlots.assertAvailable(
+        {
+          serviceId: service.id,
+          addressId: address.id,
+          instructorId: dto.instructorId,
+        },
+        occurrences,
+      );
     }
 
     const holdExpiresAt = new Date(
@@ -811,32 +829,20 @@ export class BookingService {
    */
   private buildOccurrences(
     dto: CreateBookingDto,
-    pkg: {
-      sessionCount: number;
-      freeSessionCount: number;
-      allowedWeekdays: number[];
-    } | null,
+    pkg: PackageShape | null,
     durationMin: number,
   ): Array<{ date: Date; fromMinute: number; toMinute: number }> {
     const toMinute = dto.toMinute ?? dto.fromMinute + durationMin;
     // Parsed as a calendar day so a client in any timezone gets the day it asked for.
     const first = parseCalendarDate(dto.sessionDate);
 
-    if (!pkg) {
-      return [{ date: first, fromMinute: dto.fromMinute, toMinute }];
-    }
-
-    const weekdays =
-      dto.weekdays && dto.weekdays.length > 0
-        ? dto.weekdays
-        : pkg.allowedWeekdays.length > 0
-          ? pkg.allowedWeekdays
-          : [calendarWeekday(first)];
-
     // A package restricted to certain weekdays cannot be booked on others.
     if (
+      pkg &&
       pkg.allowedWeekdays.length > 0 &&
-      weekdays.some((day) => !pkg.allowedWeekdays.includes(day))
+      packageWeekdays(first, pkg, dto.weekdays).some(
+        (day) => !pkg.allowedWeekdays.includes(day),
+      )
     ) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_FAILED,
@@ -844,31 +850,11 @@ export class BookingService {
       });
     }
 
-    const occurrences: Array<{
-      date: Date;
-      fromMinute: number;
-      toMinute: number;
-    }> = [];
-    let cursor = first;
-
-    // Paid sessions plus the free ones the package throws in — a free session
-    // is still delivered, so it needs a date like any other.
-    const total = pkg.sessionCount + pkg.freeSessionCount;
-
-    // Walk forward day by day, taking matching weekdays until the package is
-    // filled. Bounded so a bad weekday list cannot loop forever.
-    for (
-      let guard = 0;
-      occurrences.length < total && guard < 400;
-      guard += 1
-    ) {
-      if (weekdays.includes(calendarWeekday(cursor))) {
-        occurrences.push({ date: cursor, fromMinute: dto.fromMinute, toMinute });
-      }
-      cursor = addCalendarDays(cursor, 1);
-    }
-
-    return occurrences;
+    return sessionDays(first, pkg, dto.weekdays).map((date) => ({
+      date,
+      fromMinute: dto.fromMinute,
+      toMinute,
+    }));
   }
 
   /**

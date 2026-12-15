@@ -9,6 +9,7 @@ import { BookingController } from './booking.controller';
 import { BookingExpiryService } from './booking-expiry.service';
 import { BookingNotifications } from './booking.notifications';
 import { BookingService } from './booking.service';
+import { PackageSlotsService } from './package-slots.service';
 import { PricingResolver } from './pricing.resolver';
 
 @Module({
@@ -24,6 +25,7 @@ import { PricingResolver } from './pricing.resolver';
     BookingService,
     BookingExpiryService,
     PricingResolver,
+    PackageSlotsService,
     BookingNotifications,
   ],
   exports: [BookingService, BookingNotifications],

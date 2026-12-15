@@ -125,7 +125,18 @@ export const COMPLETABLE_STATUSES = [
   'NO_SHOW_TEACHER',
 ] as const;
 
-/** Whether page 32 offers the Completed button for a session in this status. */
-export function isCompletableByTrainer(status: string): boolean {
-  return (COMPLETABLE_STATUSES as readonly string[]).includes(status);
+/**
+ * Whether page 32 offers the Completed button: an open status, and the
+ * session's day has come (client, 15-12-2026) — a code read out early must
+ * not close, and pay for, a session nobody has taught yet.
+ */
+export function isCompletableByTrainer(
+  status: string,
+  sessionDate: Date,
+  today: Date,
+): boolean {
+  return (
+    (COMPLETABLE_STATUSES as readonly string[]).includes(status) &&
+    sessionDate.getTime() <= today.getTime()
+  );
 }

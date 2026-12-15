@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { todayCalendar } from '../../common/dates/calendar';
+import { formatDate } from '../../common/dates/format';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RefundService } from '../payment/refund.service';
@@ -46,10 +48,15 @@ export class SessionActionsService {
       sessionId,
     );
 
-    if (!isCompletableByTrainer(session.status)) {
+    const today = todayCalendar();
+
+    if (!isCompletableByTrainer(session.status, session.sessionDate, today)) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_FAILED,
-        message: `A ${session.status} session cannot be completed`,
+        message:
+          session.sessionDate.getTime() > today.getTime()
+            ? `This session is on ${formatDate(session.sessionDate)} and cannot be completed before that day`
+            : `A ${session.status} session cannot be completed`,
       });
     }
 
@@ -103,6 +110,7 @@ export class SessionActionsService {
         id: true,
         bookingId: true,
         status: true,
+        sessionDate: true,
         serviceId: true,
         sessionValue: true,
         checkInOtp: true,

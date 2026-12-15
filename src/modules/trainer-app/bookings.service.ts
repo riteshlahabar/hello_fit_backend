@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { todayCalendar } from '../../common/dates/calendar';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
@@ -64,6 +65,7 @@ export class TrainerBookingsService {
     const [rows, counts] = await Promise.all([
       this.prisma.bookingSession.findMany({
         where,
+        // Only which 200 are read; `toBookingGroups` sets the order shown.
         orderBy: [{ sessionDate: 'desc' }, { fromMinute: 'desc' }],
         take: 200,
         select: ROW,
@@ -75,7 +77,7 @@ export class TrainerBookingsService {
       }),
     ]);
 
-    const groups = toBookingGroups(rows);
+    const groups = toBookingGroups(rows, todayCalendar());
 
     // `count` is the number of cards, and `sessionCount` the number of rows
     // behind them (client, 27-11-2026: one card per booking). The summary
@@ -141,10 +143,13 @@ export class TrainerBookingsService {
       sessionCount: row.booking.sessionCount,
       notes: row.notesByInstructor,
       /**
-       * Page 32's two buttons. Both are a question about the status alone,
-       * answered here so the screen never has to hold a copy of the rule.
+       * Page 32's two buttons. Both are answered here so the screen never has to hold a copy of the rule.
        */
-      canComplete: isCompletableByTrainer(row.status),
+      canComplete: isCompletableByTrainer(
+        row.status,
+        row.sessionDate,
+        todayCalendar(),
+      ),
       canCancel: isCancellable(row.status),
       goal: row.booking.customer.goal,
       healthNotes: row.booking.customer.healthNotes,

@@ -32,34 +32,41 @@ const as = (method, path, body, expect = 200) =>
   s.call(method, path, body, expect, 'instructor');
 
 // sessionIds: 0,1 COMPLETED · 2 ASSIGNED today · 3 ASSIGNED +4d · 4 CONFIRMED +6d
-const [, , today, upcoming, confirmed] = made.sessionIds;
+const [, , today, later, confirmed] = made.sessionIds;
 
 s.section('page 32 offers both buttons on a live booking');
-const before = await as('GET', `/app/instructor/bookings/${upcoming}`);
+const before = await as('GET', `/app/instructor/bookings/${today}`);
 s.check('status is ASSIGNED', before?.data?.status, 'ASSIGNED');
 s.check('Completed is offered', before?.data?.canComplete, true);
 s.check('Cancel is offered', before?.data?.canCancel, true);
 
+s.section('a session cannot be completed before its day, even with its code');
+const early = await as('GET', `/app/instructor/bookings/${later}`);
+s.check('Completed is not offered', early?.data?.canComplete, false);
+s.check('Cancel still is', early?.data?.canCancel, true);
+await as('POST', `/app/instructor/bookings/${later}/complete`, { otp: '1234' }, 400);
+s.check('and it stays open', (await as('GET', `/app/instructor/bookings/${later}`))?.data?.status, 'ASSIGNED');
+
 s.section('the code is the proof — a wrong one does not complete');
 const wrong = await as(
   'POST',
-  `/app/instructor/bookings/${upcoming}/complete`,
+  `/app/instructor/bookings/${today}/complete`,
   { otp: '9999' },
   400,
 );
 s.check('rejected as a bad code', s.errorCode(wrong), 'OTP_INVALID');
-const stillOpen = await as('GET', `/app/instructor/bookings/${upcoming}`);
+const stillOpen = await as('GET', `/app/instructor/bookings/${today}`);
 s.check('status untouched by the failed attempt', stillOpen?.data?.status, 'ASSIGNED');
-await as('POST', `/app/instructor/bookings/${upcoming}/complete`, { otp: '12' }, 400);
+await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '12' }, 400);
 
 s.section('Completed — one tap writes COMPLETED and the earning');
 const done = await as(
   'POST',
-  `/app/instructor/bookings/${upcoming}/complete`,
+  `/app/instructor/bookings/${today}/complete`,
   { otp: '1234' },
   201,
 );
-s.check('session id echoed', done?.data?.sessionId, upcoming);
+s.check('session id echoed', done?.data?.sessionId, today);
 s.check('earning raised', typeof done?.data?.earning?.id, 'string');
 s.check('earning is the session value', done?.data?.earning?.sessionValue, 800);
 s.check('commission taken at 25%', done?.data?.earning?.commissionAmount, 200);
@@ -67,7 +74,7 @@ s.check('net to the trainer', done?.data?.earning?.netAmount, 600);
 s.check('earning waits out the dispute window', done?.data?.earning?.status, 'PENDING');
 
 s.section('and the status is COMPLETED everywhere the trainer looks');
-const after = await as('GET', `/app/instructor/bookings/${upcoming}`);
+const after = await as('GET', `/app/instructor/bookings/${today}`);
 s.check('detail says COMPLETED', after?.data?.status, 'COMPLETED');
 s.check('pill follows', after?.data?.statusLabel, 'COMPLETED');
 s.check('bucket follows', after?.data?.bucket, 'completed');
@@ -75,13 +82,13 @@ s.check('no second Completed', after?.data?.canComplete, false);
 s.check('and nothing left to cancel', after?.data?.canCancel, false);
 const list = await as('GET', '/app/instructor/bookings');
 s.check('summary counts three completed', list?.meta?.summary?.completed, 3);
-s.check('completed chip returns it', (await as('GET', '/app/instructor/bookings?status=completed'))?.data?.length, 3);
+s.check('completed chip returns it', (await as('GET', '/app/instructor/bookings?status=completed'))?.meta?.sessionCount, 3);
 
 s.section('a completed session cannot be completed or cancelled again');
-await as('POST', `/app/instructor/bookings/${upcoming}/complete`, { otp: '1234' }, 400);
+await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '1234' }, 400);
 await as(
   'POST',
-  `/app/instructor/bookings/${upcoming}/cancel`,
+  `/app/instructor/bookings/${today}/cancel`,
   { reason: 'Changed my mind' },
   400,
 );
@@ -104,7 +111,7 @@ s.check('and it reads as cancelled', absentRow?.data?.bucket, 'cancelled');
 s.section('Cancel, any other reason — CANCELLED_BY_TEACHER, full refund');
 const own = await as(
   'POST',
-  `/app/instructor/bookings/${today}/cancel`,
+  `/app/instructor/bookings/${later}/cancel`,
   { reason: 'Medical emergency' },
   201,
 );
@@ -116,16 +123,16 @@ s.check('credited to the wallet', own?.data?.refund?.mode, 'WALLET');
 s.check('wallet balance returned', String(own?.data?.walletBalance), '800');
 
 s.section('the reason is compulsory, and only the owner may close a booking');
-await as('POST', `/app/instructor/bookings/${today}/cancel`, {}, 400);
-await as('POST', `/app/instructor/bookings/${today}/cancel`, { reason: 'no' }, 400);
+await as('POST', `/app/instructor/bookings/${later}/cancel`, {}, 400);
+await as('POST', `/app/instructor/bookings/${later}/cancel`, { reason: 'no' }, 400);
 await as(
   'POST',
   '/app/instructor/bookings/11111111-1111-4111-8111-111111111111/complete',
   { otp: '1234' },
   404,
 );
-await s.noToken('POST', `/app/instructor/bookings/${upcoming}/complete`, { otp: '1234' });
-await s.noToken('POST', `/app/instructor/bookings/${upcoming}/cancel`, { reason: 'x' });
+await s.noToken('POST', `/app/instructor/bookings/${today}/complete`, { otp: '1234' });
+await s.noToken('POST', `/app/instructor/bookings/${today}/cancel`, { reason: 'x' });
 
 s.section('the audit trail carries every one of those transitions');
 await s.cleanup(async (db) => {
@@ -135,14 +142,14 @@ await s.cleanup(async (db) => {
   });
   const of = (id) => history.find((h) => h.sessionId === id);
   s.check('three rows written', history.length, 3);
-  s.check('completion logged', of(upcoming)?.toStatus, 'COMPLETED');
-  s.check('from its previous status', of(upcoming)?.fromStatus, 'ASSIGNED');
-  s.check('actor is the trainer', of(upcoming)?.actorType, 'INSTRUCTOR');
+  s.check('completion logged', of(today)?.toStatus, 'COMPLETED');
+  s.check('from its previous status', of(today)?.fromStatus, 'ASSIGNED');
+  s.check('actor is the trainer', of(today)?.actorType, 'INSTRUCTOR');
   s.check('no-show logged', of(confirmed)?.toStatus, 'NO_SHOW_CUSTOMER');
-  s.check('cancellation logged', of(today)?.toStatus, 'CANCELLED_BY_TEACHER');
+  s.check('cancellation logged', of(later)?.toStatus, 'CANCELLED_BY_TEACHER');
 
   const withheld = await db.earning.findFirst({
-    where: { sessionId: today },
+    where: { sessionId: later },
     select: { status: true },
   });
   s.check('no earning survives a trainer cancellation', withheld, null);

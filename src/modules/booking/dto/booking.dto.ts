@@ -155,12 +155,10 @@ export class CreateBookingDto extends QuoteBookingDto {
   answers?: AnswerDto[];
 }
 
-export class FindSlotsDto {
+/** `GET /slots/dates` — the days the calendar may offer. */
+export class FindSlotDatesDto {
   @IsUUID()
   serviceId!: string;
-
-  @IsDateString()
-  date!: string;
 
   @IsUUID()
   addressId!: string;
@@ -168,6 +166,16 @@ export class FindSlotsDto {
   @IsOptional()
   @IsUUID()
   instructorId?: string;
+
+  /** Sent, the answer fits every session of the package, not only the first. */
+  @IsOptional()
+  @IsUUID()
+  packageId?: string;
+}
+
+export class FindSlotsDto extends FindSlotDatesDto {
+  @IsDateString()
+  date!: string;
 }
 
 /**

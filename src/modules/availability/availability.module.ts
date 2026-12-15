@@ -6,10 +6,11 @@ import { AvailabilityService } from './availability.service';
 import { AdminAvailabilityReadService } from './admin-availability.reader';
 import { AvailabilityReadService } from './range.reader';
 import { AvailabilityRangeService } from './range.service';
+import { SlotDaysService } from './slot-days.service';
 
 /**
- * Four services over one table. `AvailabilityService` builds the **customer's**
- * slot grid from it; `AvailabilityReadService` and `AvailabilityRangeService`
+ * Five services over one table. `SlotDaysService` builds the **customer's**
+ * slot grid and open dates from it; `AvailabilityService` re-checks one slot; `AvailabilityReadService` and `AvailabilityRangeService`
  * are the **trainer's** own read and write, from page 67 (02-12-2026) — the
  * first thing in the project to write `availability_rules` at all; and
  * `AdminAvailabilityReadService` is the **admin** read-back on the Trainer View
@@ -31,7 +32,8 @@ import { AvailabilityRangeService } from './range.service';
     AvailabilityRangeService,
     AvailabilityReminderService,
     AdminAvailabilityReadService,
+    SlotDaysService,
   ],
-  exports: [AvailabilityService, AdminAvailabilityReadService],
+  exports: [AvailabilityService, SlotDaysService, AdminAvailabilityReadService],
 })
 export class AvailabilityModule {}

@@ -1,3 +1,4 @@
+import { byDate, byNextSession, nextSession } from './session-order';
 import {
   bucketOf,
   initialsOf,
@@ -81,17 +82,32 @@ export function summariseBuckets(
  * clocks and statuses under the arrow. **Each session keeps its `sessionId`**
  * because page 32 is keyed by the session, not the booking.
  *
- * Ordered by the group's own newest session, which is the order the rows
- * already arrive in, so the list does not reshuffle when it folds.
+ * Earliest session first inside a card, and the card that comes soonest on
+ * top (client, 15-12-2026) — see `session-order.ts`.
  */
-export function toBookingGroups(rows: BookingRowInput[]) {
-  const byBooking = new Map<string, BookingGroup>();
+export function toBookingGroups(rows: BookingRowInput[], today: Date) {
+  const byBooking = new Map<string, BookingRowInput[]>();
 
   for (const row of rows) {
-    const view = toBookingRow(row);
-    const group = byBooking.get(view.bookingId) ?? startGroup(view);
+    const slice = byBooking.get(row.booking.id);
+    if (slice) slice.push(row);
+    else byBooking.set(row.booking.id, [row]);
+  }
 
-    group.sessions.push({
+  return [...byBooking.values()]
+    .map((sessions) => ({ sessions, next: nextSession(sessions, today) }))
+    .sort((a, b) => byNextSession(today)(a.next, b.next))
+    .map(({ sessions, next }) => toGroup(sessions, next));
+}
+
+function toGroup(
+  rows: BookingRowInput[],
+  next: BookingRowInput,
+): BookingGroup {
+  const card = toBookingRow(next);
+  const sessions = [...rows].sort(byDate).map((row) => {
+    const view = toBookingRow(row);
+    return {
       sessionId: view.sessionId,
       status: view.status,
       bucket: view.bucket,
@@ -99,37 +115,30 @@ export function toBookingGroups(rows: BookingRowInput[]) {
       service: view.service,
       slot: view.slot,
       amount: view.amount,
-    });
-    group.sessionCount = group.sessions.length;
+    };
+  });
+
+  return {
+    bookingId: card.bookingId,
+    bookingCode: card.bookingCode,
+    client: card.client,
+    // The headline service, date and status are the next session's: the
+    // card's pill says where the booking has got to.
+    service: card.service,
+    status: card.status,
+    bucket: card.bucket,
+    statusLabel: card.statusLabel,
+    slot: card.slot,
+    area: card.area,
+    persons: card.persons,
     // The booking is worth the sum of the sessions the trainer is on, which
     // is not the booking's own `payable` — a cascade can split one booking
     // across two trainers, and this card is this trainer's share.
-    group.amount += view.amount;
-    byBooking.set(view.bookingId, group);
-  }
-
-  return [...byBooking.values()];
-}
-
-function startGroup(view: ReturnType<typeof toBookingRow>): BookingGroup {
-  return {
-    bookingId: view.bookingId,
-    bookingCode: view.bookingCode,
-    client: view.client,
-    // The headline service and status come from the newest session, which is
-    // the first one seen: a package is one service, and the card's pill says
-    // where the booking has got to rather than inventing a summary state.
-    service: view.service,
-    status: view.status,
-    bucket: view.bucket,
-    statusLabel: view.statusLabel,
-    area: view.area,
-    persons: view.persons,
-    amount: 0,
-    sessionCount: 0,
+    amount: sessions.reduce((sum, session) => sum + session.amount, 0),
+    sessionCount: sessions.length,
     /** The session a tap on the card head opens, when there is only one. */
-    sessionId: view.sessionId,
-    sessions: [],
+    sessionId: card.sessionId,
+    sessions,
   };
 }
 
@@ -151,6 +160,8 @@ export interface BookingGroup {
   status: string;
   bucket: string;
   statusLabel: string;
+  /** The next session's date and clock — what the card itself shows. */
+  slot: ReturnType<typeof toBookingRow>['slot'];
   area: string;
   persons: number;
   amount: number;
