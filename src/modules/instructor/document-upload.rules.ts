@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { assertPhotoMimeType } from './profile-photo';
+import { assertPhotoMimeType, isProfilePhoto } from './profile-photo';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { UploadedFileLike } from './instructor-actor';
 import type { OnboardingPolicy } from '../settings/settings.defaults';
@@ -65,7 +65,9 @@ export function assertUploadable(
 
   // A verified document is evidence; replacing it silently would let someone
   // swap a clean police verification for a different scan after approval.
-  if (current?.verifyStatus === 'VERIFIED') {
+  // The profile photo is not evidence: a trainer may change it any time, and
+  // the new one waits as PENDING for admin (client, 15-12-2026).
+  if (current?.verifyStatus === 'VERIFIED' && !isProfilePhoto(docType)) {
     throw new ConflictException({
       code: ErrorCode.DOCUMENT_LOCKED,
       message: 'This document is already verified. Ask support to replace it.',

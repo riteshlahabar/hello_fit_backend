@@ -99,13 +99,35 @@ s.check('three now', (await certs()).length, 3);
 s.section('but replacing a verified single type is still refused');
 await s.cleanup((db) =>
   db.document.updateMany({
-    where: { docType: 'PAN', deletedAt: null },
+    where: { id: pans[0]?.id },
     data: { verifyStatus: 'VERIFIED', verifiedAt: new Date() },
   }),
 );
 const lockedPan = await upload('PAN', { number: 'QQQQQ1111Q' }, { filename: 'pan3.png' });
 s.check('a verified PAN is locked', lockedPan.status, 409);
 s.check('and says so', s.errorCode(lockedPan.json), 'DOCUMENT_LOCKED');
+
+s.section('a verified photo can be replaced, and goes back to pending');
+const photos = async () => (await list()).filter((d) => d.docType === 'PHOTO');
+const photoUrl = async () =>
+  (await s.call('GET', '/app/instructor/profile', undefined, 200, 'instructor'))?.data?.photoUrl;
+await upload('PHOTO', {}, { filename: 'face1.png' });
+const [oldPhoto] = await photos();
+const oldUrl = await photoUrl();
+await s.cleanup((db) =>
+  db.document.updateMany({
+    where: { id: oldPhoto?.id },
+    data: { verifyStatus: 'VERIFIED', verifiedAt: new Date() },
+  }),
+);
+const newFace = await upload('PHOTO', {}, { filename: 'face2.png' });
+s.check('the new photo is accepted', newFace.status, 201);
+const faces = await photos();
+s.check('one photo on file', faces.length, 1);
+s.check('and it is the new one', faces[0]?.id !== oldPhoto?.id, true);
+s.check('waiting for admin', faces[0]?.verifyStatus, 'PENDING');
+const newUrl = await photoUrl();
+s.check('the profile shows the new photo', Boolean(newUrl) && newUrl !== oldUrl, true);
 
 s.section('the cap holds at ten');
 for (let n = 4; n <= 10; n += 1) {
