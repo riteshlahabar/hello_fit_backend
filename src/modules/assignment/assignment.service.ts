@@ -605,7 +605,6 @@ export class AssignmentService {
         ratingCount: true,
         reliabilityScore: true,
         travelRadiusKm: true,
-        travelBufferMin: true,
         dailySessionCap: true,
         homeBaseLat: true,
         homeBaseLng: true,
@@ -674,7 +673,7 @@ export class AssignmentService {
         : null;
 
     const candidates: Candidate[] = rows.map((row) => {
-      const buffer = row.travelBufferMin ?? scheduling.defaultTravelBufferMin;
+      const buffer = scheduling.defaultTravelBufferMin;
 
       const hasClash = row.bookingSessions.some(
         (busy) =>

@@ -52,7 +52,11 @@ export interface AssignmentPolicy {
 }
 
 export interface SchedulingPolicy {
-  /** Minutes blocked either side of a session for travel. */
+  /**
+   * Minutes blocked either side of a session for travel. 0 = none (client,
+   * 15-12-2026): back-to-back slots a trainer publishes are both bookable.
+   * The only source — the per-trainer `travel_buffer_min` column is not read.
+   */
   defaultTravelBufferMin: number;
   /** Granularity of the slot grid shown to the customer. */
   slotGranularityMin: number;
@@ -257,7 +261,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     maxDistanceKm: 25,
   },
   scheduling: {
-    defaultTravelBufferMin: 30,
+    defaultTravelBufferMin: 0,
     slotGranularityMin: 30,
     minLeadTimeMinutes: 120,
     maxAdvanceDays: 60,

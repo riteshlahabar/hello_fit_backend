@@ -133,7 +133,6 @@ export class AvailabilityService {
       },
       select: {
         id: true,
-        travelBufferMin: true,
         dailySessionCap: true,
         availabilityRules: {
           where: {
@@ -199,8 +198,7 @@ export class AvailabilityService {
             startMinute: session.fromMinute,
             endMinute: session.toMinute,
           })),
-          travelBufferMin:
-            candidate.travelBufferMin ?? scheduling.defaultTravelBufferMin,
+          travelBufferMin: scheduling.defaultTravelBufferMin,
           sessionsToday: candidate.bookingSessions.length,
           dailySessionCap: candidate.dailySessionCap,
           isBlockedDay: candidate.leaves.length > 0,
@@ -264,13 +262,12 @@ export class AvailabilityService {
 
     const instructor = await this.prisma.instructorProfile.findFirst({
       where: { id: params.instructorId, deletedAt: null, status: 'ACTIVE' },
-      select: { travelBufferMin: true, dailySessionCap: true },
+      select: { dailySessionCap: true },
     });
 
     if (!instructor) return false;
 
-    const buffer =
-      instructor.travelBufferMin ?? scheduling.defaultTravelBufferMin;
+    const buffer = scheduling.defaultTravelBufferMin;
 
     // One query: any session whose buffered window overlaps the requested
     // window means the teacher is unavailable.
