@@ -190,7 +190,7 @@ export class ReportsRepository {
   sessionsByStatus(fromDay: Date, toDay: Date) {
     return this.prisma.bookingSession.groupBy({
       by: ['status'],
-      where: { sessionDate: { gte: fromDay, lte: toDay } },
+      where: { deletedAt: null, sessionDate: { gte: fromDay, lte: toDay } },
       _count: { _all: true },
     });
   }

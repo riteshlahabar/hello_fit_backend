@@ -44,6 +44,13 @@ const MODULES = [
 
 const ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export'] as const;
 
+/** Deleting an account or a booking is Super Admin only (client, 16-12-2026). */
+const SUPER_ADMIN_ONLY = [
+  { module: 'customers', action: 'delete' },
+  { module: 'instructors', action: 'delete' },
+  { module: 'bookings', action: 'delete' },
+];
+
 /** Role to module mapping from spec 5.8. */
 const ROLES: Array<{
   name: string;
@@ -128,7 +135,11 @@ async function seedRoles() {
     const actions = definition.actions ?? [...ACTIONS];
 
     const permissions = await prisma.permission.findMany({
-      where: { module: { in: modules }, action: { in: actions } },
+      where: {
+        module: { in: modules },
+        action: { in: actions },
+        ...(definition.modules === 'ALL' ? {} : { NOT: SUPER_ADMIN_ONLY }),
+      },
       select: { id: true },
     });
 

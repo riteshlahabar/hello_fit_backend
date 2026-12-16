@@ -32,8 +32,7 @@ import {
  * There is no create route. A customer account is made by OTP signup
  * (`auth.verifyLoginOtp` writes the profile on first login), so an admin
  * "adding" one would be minting an account whose owner cannot sign into it.
- * There is no delete route either: removal is the deletion-request workflow
- * (spec 10.3), with retention rules a table action should not shortcut.
+ * Delete is in `modules/record-removal/` (client, 16-12-2026).
  *
  * Reads need `customers:view`; correcting a profile needs `customers:edit`;
  * suspending an account or blacklisting someone needs `customers:approve` —

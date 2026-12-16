@@ -343,8 +343,8 @@ export class CustomerService {
 
   /**
    * Suspends or reinstates the login. `DELETED` is refused here: removing a
-   * customer is a deletion-request workflow (spec 10.3) with its own retention
-   * rules, not a dropdown on the ops table.
+   * customer is `DELETE /admin/customers/:id` (`record-removal/`), which
+   * checks for open sessions and money first.
    */
   async changeStatusForAdmin(
     customerId: string,
@@ -357,7 +357,7 @@ export class CustomerService {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_FAILED,
         message:
-          'Deleting a customer goes through the data-deletion request, not a status change',
+          'Deleting a customer has its own action, not a status change',
       });
     }
 
@@ -439,7 +439,9 @@ export class CustomerService {
 
   private async requireProfileById(customerId: string) {
     const profile = await this.repo.findProfileById(customerId);
-    if (!profile) {
+    // The read includes deleted rows; none of the writes may touch one, or a
+    // status change would re-open an account whose mobile has been released.
+    if (!profile || profile.deletedAt) {
       throw new NotFoundException({
         code: ErrorCode.NOT_FOUND,
         message: 'Customer not found',

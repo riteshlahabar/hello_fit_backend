@@ -85,7 +85,7 @@ export class DashboardRepository {
   sessionsByStatus(day: Date) {
     return this.prisma.bookingSession.groupBy({
       by: ['status'],
-      where: { sessionDate: day },
+      where: { sessionDate: day, deletedAt: null },
       _count: { _all: true },
     });
   }
