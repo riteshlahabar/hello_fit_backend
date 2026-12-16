@@ -8,7 +8,6 @@ import { smoke, randomMobile } from './smoke-harness.mjs';
 
 const s = smoke();
 const tag = String(Date.now()).slice(-8);
-const reason = { reason: 'Smoke delete' };
 const solo = { mobile: randomMobile(), email: `del-${tag}@hellofit.test` };
 const dual = { mobile: randomMobile() };
 const ids = {};
@@ -69,12 +68,8 @@ await s.cleanup(async (db) => {
 
 try {
   await s.withAdmin(async () => {
-    const del = (what, id, expect = 200, body = reason) =>
-      s.call('DELETE', `/admin/${what}/${id}`, body, expect);
-
-    s.section('a reason is compulsory');
-    await del('customers', ids.customer, 400, {});
-    await del('bookings', ids.booking, 400, { reason: '   ' });
+    const del = (what, id, expect = 200) =>
+      s.call('DELETE', `/admin/${what}/${id}`, undefined, expect);
 
     s.section('bookings go first');
     const c = await del('customers', ids.customer, 409);
@@ -88,7 +83,7 @@ try {
     const open = await del('bookings', ids.booking, 409);
     s.check('says cancel first', open?.error?.message,
       'This booking has 1 open session(s). First cancel the booking, then delete it.');
-    await s.call('POST', `/admin/bookings/${ids.booking}/cancel`, reason);
+    await s.call('POST', `/admin/bookings/${ids.booking}/cancel`, { reason: 'Smoke cancel' });
     await del('bookings', ids.booking);
     await s.call('GET', `/admin/bookings/${ids.booking}`, undefined, 404);
     await del('bookings', ids.booking, 404);
@@ -132,7 +127,6 @@ try {
       where: { action: 'customer.deleted', entityId: ids.customer },
     });
     s.check('audit keeps the old mobile', log?.before?.mobile, solo.mobile);
-    s.check('audit keeps the reason', log?.reason, reason.reason);
 
     const grants = await db.rolePermission.count({
       where: {
@@ -144,7 +138,7 @@ try {
   });
 
   for (const what of ['customers', 'instructors', 'bookings']) {
-    await s.noToken('DELETE', `/admin/${what}/${ids.customer}`, reason);
+    await s.noToken('DELETE', `/admin/${what}/${ids.customer}`);
   }
 } finally {
   await s.cleanup(async (db) => {

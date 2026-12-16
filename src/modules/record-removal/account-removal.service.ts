@@ -30,7 +30,7 @@ const ACCOUNT = {
 export class AccountRemovalService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async removeCustomer(id: string, reason: string, actor: AdminActor) {
+  async removeCustomer(id: string, actor: AdminActor) {
     await this.prisma.$transaction(async (tx) => {
       const profile = await tx.customerProfile.findFirst({
         where: { id, deletedAt: null },
@@ -51,12 +51,12 @@ export class AccountRemovalService {
         where: { id },
         data: { deletedAt: new Date(), userId },
       });
-      await this.audit(tx, 'CustomerProfile', profile, reason, actor);
+      await this.audit(tx, 'CustomerProfile', profile, actor);
     });
     return { id };
   }
 
-  async removeInstructor(id: string, reason: string, actor: AdminActor) {
+  async removeInstructor(id: string, actor: AdminActor) {
     await this.prisma.$transaction(async (tx) => {
       const profile = await tx.instructorProfile.findFirst({
         where: { id, deletedAt: null },
@@ -77,7 +77,7 @@ export class AccountRemovalService {
         where: { id },
         data: { deletedAt: new Date(), userId, dutyStatus: 'OFF_DUTY' },
       });
-      await this.audit(tx, 'InstructorProfile', profile, reason, actor);
+      await this.audit(tx, 'InstructorProfile', profile, actor);
     });
     return { id };
   }
@@ -91,7 +91,6 @@ export class AccountRemovalService {
     tx: Prisma.TransactionClient,
     entityType: 'CustomerProfile' | 'InstructorProfile',
     profile: { id: string; name: string; user: RemovableUser },
-    reason: string,
     actor: AdminActor,
   ) {
     const { id: userId, mobile, email, roles } = profile.user;
@@ -106,7 +105,6 @@ export class AccountRemovalService {
         entityId: profile.id,
         before: { name: profile.name, userId, mobile, email, roles },
         after: { deleted: true },
-        reason,
         ipAddress: actor.ipAddress,
         requestId: actor.requestId,
       },

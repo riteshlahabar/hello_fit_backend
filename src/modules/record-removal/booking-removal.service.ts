@@ -16,7 +16,7 @@ import type { AdminActor } from '../instructor/instructor-actor';
 export class BookingRemovalService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async removeBooking(id: string, reason: string, actor: AdminActor) {
+  async removeBooking(id: string, actor: AdminActor) {
     await this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findFirst({
         where: { id, deletedAt: null },
@@ -45,7 +45,6 @@ export class BookingRemovalService {
           entityId: id,
           before: { ...booking, payable: booking.payable.toString() },
           after: { deleted: true },
-          reason,
           ipAddress: actor.ipAddress,
           requestId: actor.requestId,
         },
