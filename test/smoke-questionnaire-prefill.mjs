@@ -59,8 +59,13 @@ async function run() {
   const first = (await book({ instructorId: a.providerId, fromMinute: 540, answers: preSent }))?.data?.id;
   const detail = await s.call('GET', `/app/customer/bookings/${first}`, undefined, 200, 'customer');
   s.check('the booking detail names the category the app asks with', detail?.data?.service?.categoryId, a.categoryId);
+  const dueOn = async (id) => (await s.call('GET', '/app/customer/bookings', undefined, 200, 'customer'))?.data?.find((b) => b.id === id)?.afterBookingDue;
+  s.check('My Bookings: questions due until answered', await dueOn(first), true);
   s.check('after-booking still blank until it is answered', blank(await ask('AFTER_BOOKING', a.categoryId)), true);
   await s.call('POST', `/app/bookings/${first}/answers`, { answers: postSent }, 201, 'customer');
+  s.check('...and not due once they are', await dueOn(first), false);
+  const plain = (await book({ instructorId: a.providerId, fromMinute: 900, sessionDate: day(4) }))?.data?.id;
+  s.check('a booking that asked nothing is not due', await dueOn(plain), false);
 
   s.section('booking again in the category: filled in');
   const again = await ask('BEFORE_TRAINER', a.categoryId);

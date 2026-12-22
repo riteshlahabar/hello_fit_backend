@@ -77,6 +77,14 @@ export class AnswerRepository {
     });
   }
 
+  /** Which questions each of these bookings has answered, both stages. */
+  answeredIn(bookingIds: string[]) {
+    return this.prisma.bookingQuestionAnswer.findMany({
+      where: { bookingId: { in: bookingIds } },
+      select: { bookingId: true, questionId: true },
+    });
+  }
+
   listForBooking(bookingId: string, questionIds: string[]) {
     return this.prisma.bookingQuestionAnswer.findMany({
       where: { bookingId, questionId: { in: questionIds } },

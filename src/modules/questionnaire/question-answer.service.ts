@@ -12,6 +12,7 @@ import {
   type AnswerInput,
   type PreparedAnswer,
 } from './answer.rules';
+import { bookingsStillToAnswer } from './answers-due.rules';
 import { answersThatStillFit } from './previous-answer.rules';
 import { QuestionRepository } from './question.repository';
 import { toAnswerView, toAppQuestion } from './question.view';
@@ -112,7 +113,7 @@ export class QuestionAnswerService {
 
   /**
    * Every active AFTER_BOOKING question has an answer row for this booking —
-   * the app hides its "Complete health questionnaire" prompt on true. No
+   * the app hides its "Complete your questions" prompt on true. No
    * active question means nothing left to answer, so true.
    */
   async afterBookingAnswered(bookingId: string): Promise<boolean> {
@@ -123,6 +124,21 @@ export class QuestionAnswerService {
       active.map((q) => q.id),
     );
     return answered === active.length;
+  }
+
+  /**
+   * My Bookings' rows, each with `afterBookingDue`: true shows the "Complete
+   * your questions" box on that card (client, 22-12-2026). The caller has
+   * already scoped the rows to one customer.
+   */
+  async withAnswersDue<T extends { id: string }>(bookings: T[]) {
+    const active = await this.questions.activeForStage('AFTER_BOOKING');
+    const answered = await this.answers.answeredIn(bookings.map((b) => b.id));
+    const due = bookingsStillToAnswer(
+      active.map((q) => q.id),
+      answered,
+    );
+    return bookings.map((b) => ({ ...b, afterBookingDue: due.has(b.id) }));
   }
 
   /** First message on top, every field's message in `details` for the screen. */

@@ -548,7 +548,7 @@ export class BookingService {
       }
     })();
 
-    return this.prisma.booking.findMany({
+    const bookings = await this.prisma.booking.findMany({
       where: {
         customerId,
         deletedAt: null,
@@ -562,7 +562,9 @@ export class BookingService {
         payable: true,
         paymentStatus: true,
         createdAt: true,
-        service: { select: { id: true, name: true, durationMin: true } },
+        service: {
+          select: { id: true, name: true, durationMin: true, categoryId: true },
+        },
         // The customer's own list shows who the session is with and where —
         // the detail route already selected both; the list did not, which
         // left "My Bookings" unable to name the provider without an N+1.
@@ -590,6 +592,8 @@ export class BookingService {
         },
       },
     });
+
+    return this.questionnaire.withAnswersDue(bookings);
   }
 
   // ============================================================== admin side
