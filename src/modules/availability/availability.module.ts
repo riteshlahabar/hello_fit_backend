@@ -6,6 +6,7 @@ import { AvailabilityService } from './availability.service';
 import { AdminAvailabilityReadService } from './admin-availability.reader';
 import { AvailabilityReadService } from './range.reader';
 import { AvailabilityRangeService } from './range.service';
+import { SessionGapService } from './session-gap.service';
 import { SlotDaysService } from './slot-days.service';
 
 /**
@@ -15,6 +16,8 @@ import { SlotDaysService } from './slot-days.service';
  * first thing in the project to write `availability_rules` at all; and
  * `AdminAvailabilityReadService` is the **admin** read-back on the Trainer View
  * page (04-12-2026), exported because `InstructorModule` composes that payload.
+ * `SessionGapService` writes the trainer's break between sessions, on the
+ * profile row (22-12-2026).
  *
  * Imports nothing: `PrismaModule` and `SettingsModule` are both `@Global`, and
  * importing `TrainerAppModule` for its `InstructorContextService` would close a
@@ -30,6 +33,7 @@ import { SlotDaysService } from './slot-days.service';
     AvailabilityService,
     AvailabilityReadService,
     AvailabilityRangeService,
+    SessionGapService,
     AvailabilityReminderService,
     AdminAvailabilityReadService,
     SlotDaysService,

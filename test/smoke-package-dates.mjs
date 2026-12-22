@@ -80,7 +80,9 @@ try {
   s.check('two sessions made', ok?.data?.sessions?.length, 2);
 
   s.section('a time taken on the second day closes the first');
-  s.check('13:00 is all that is left', (await get(`slots?${two}&date=${day(1)}`))?.data?.map((x) => x.fromMinute), [780]);
+  s.check('the break of 15 closes 13:00 with it', (await get(`slots?${two}&date=${day(1)}`))?.data, []);
+  await s.cleanup((db) => db.instructorProfile.update({ where: { id: w.trainerId }, data: { sessionGapMin: 0 } }));
+  s.check('with no break, 13:00 is all that is left', (await get(`slots?${two}&date=${day(1)}`))?.data?.map((x) => x.fromMinute), [780]);
 
   s.section('guards');
   await get(`slots/dates?serviceId=${w.serviceId}`, 400);

@@ -7,6 +7,7 @@ import { rangeLimits, type RangeLimits } from './range.limits';
 import { resolveCaller } from './instructor-gate';
 import { monthBounds } from './month-bounds';
 import { RULE_SELECT } from './range-rows';
+import { sessionGapOf } from './session-gap';
 import {
   coveredDaysBetween,
   toRangeViews,
@@ -29,6 +30,8 @@ export interface AvailabilityMonthView {
    * what day it is here.
    */
   today: string;
+  /** Break between sessions in force, in minutes: the trainer's or the default. */
+  sessionGapMin: number;
   /** What a save is allowed to contain — `range.limits.ts`. */
   limits: RangeLimits;
 }
@@ -52,6 +55,7 @@ export class AvailabilityReadService {
   ): Promise<AvailabilityMonthView> {
     const caller = await resolveCaller(this.prisma, userId);
     const { monthStart, monthEnd, label } = monthBounds(month);
+    const policy = this.settings.get('scheduling');
 
     // Every range that *touches* the month, not only those starting in it: a
     // range saved in November and running to January must dot December too.
@@ -88,7 +92,8 @@ export class AvailabilityReadService {
       })),
       canEdit: caller.approved,
       today: formatDate(todayCalendar()),
-      limits: rangeLimits(this.settings.get('scheduling')),
+      sessionGapMin: sessionGapOf(caller.sessionGapMin, policy),
+      limits: rangeLimits(policy),
     };
   }
 }

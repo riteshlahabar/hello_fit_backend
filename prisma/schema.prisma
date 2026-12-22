@@ -275,8 +275,11 @@ model InstructorProfile {
   commissionPct            Decimal?         @map("commission_pct") @db.Decimal(5, 2)
   branchId                 String?          @map("branch_id") @db.Uuid
   dailySessionCap          Int              @default(4) @map("daily_session_cap")
-  /// Minutes blocked either side of a session so travel never double-books.
+  /// Legacy, not read: holds old defaults no trainer chose. See sessionGapMin.
   travelBufferMin          Int              @default(30) @map("travel_buffer_min")
+  /// Break the trainer keeps between two sessions, in minutes (client,
+  /// 22-12-2026). Null = never chosen, so the policy default applies; 0 = none.
+  sessionGapMin            Int?             @map("session_gap_min")
   kycStatus                KycStatus        @default(NOT_SUBMITTED) @map("kyc_status")
   onboardingStage          OnboardingStage  @default(APPLIED) @map("onboarding_stage")
   ratingAvg                Decimal          @default(0) @map("rating_avg") @db.Decimal(3, 2)

@@ -14,8 +14,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import type { CreateRangeDto } from './dto/availability.dto';
 import { requireApproved } from './instructor-gate';
-import { rangeErrors } from './range.validator';
+import { rangeErrors, type RangeInput } from './range.validator';
 import { RULE_SELECT, buildRangeRows, weekdaysOccur } from './range-rows';
+import { sessionGapError } from './session-gap';
 import { toRangeViews, type RangeView, type RuleRow } from './availability.view';
 
 export interface SavedRange {
@@ -55,20 +56,33 @@ export class AvailabilityRangeService {
       endMinute: slot.endMinute,
     }));
 
-    this.assertValid({ fromDate, toDate, weekdays: dto.weekdays, slots });
+    const gap = dto.sessionGapMin ?? null;
+    this.assertValid({ fromDate, toDate, weekdays: dto.weekdays, slots }, gap);
 
     const rangeId = randomUUID();
 
-    await this.prisma.availabilityRule.createMany({
-      data: buildRangeRows({
-        instructorId,
-        rangeId,
-        weekdays: dto.weekdays,
-        slots,
-        fromDate,
-        toDate,
+    // One press, one save: the hours and the break land together or not at all.
+    await this.prisma.$transaction([
+      this.prisma.availabilityRule.createMany({
+        data: buildRangeRows({
+          instructorId,
+          rangeId,
+          weekdays: dto.weekdays,
+          slots,
+          fromDate,
+          toDate,
+        }),
       }),
-    });
+      ...(gap === null
+        ? []
+        : [
+            this.prisma.instructorProfile.update({
+              where: { id: instructorId },
+              data: { sessionGapMin: gap },
+              select: { id: true },
+            }),
+          ]),
+    ]);
 
     const rows = (await this.prisma.availabilityRule.findMany({
       where: { instructorId, rangeId, deletedAt: null },
@@ -116,17 +130,13 @@ export class AvailabilityRangeService {
     }
   }
 
-  private assertValid(input: {
-    fromDate: Date;
-    toDate: Date;
-    weekdays: number[];
-    slots: { startMinute: number; endMinute: number }[];
-  }): void {
-    const errors = rangeErrors(
-      input,
-      this.settings.get('scheduling'),
-      todayCalendar(),
-    );
+  private assertValid(input: RangeInput, gap: number | null): void {
+    const policy = this.settings.get('scheduling');
+    const gapError = gap === null ? null : sessionGapError(gap, policy);
+    const errors = [
+      ...rangeErrors(input, policy, todayCalendar()),
+      ...(gapError ? [gapError] : []),
+    ];
 
     if (errors.length > 0) {
       throw new BadRequestException({

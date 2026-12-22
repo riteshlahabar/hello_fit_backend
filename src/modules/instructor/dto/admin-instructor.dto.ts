@@ -102,10 +102,10 @@ export class ChangeOnboardingStageDto {
  * deliver, and the commission override.
  *
  * **Travel buffer and travel radius are deliberately absent** (client,
- * 20-11-2026 — "remove travel buffer and travel radius"). The columns stay:
- * `travelBufferMin` falls back to `scheduling.defaultTravelBufferMin` and the
- * provider sets their own `travelRadiusKm` from the trainer app. Admin no
- * longer touches either, so there is no field here to touch them with.
+ * 20-11-2026 — "remove travel buffer and travel radius"). The provider sets
+ * both from the trainer app: their break between sessions on page 67
+ * (`sessionGapMin`, 22-12-2026) and their own `travelRadiusKm`. Admin touches
+ * neither, so there is no field here to touch them with.
  */
 export class AdminUpdateInstructorDto {
   @IsOptional()

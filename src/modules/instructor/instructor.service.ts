@@ -75,7 +75,6 @@ export class InstructorService {
       ...(dto.experienceYears !== undefined && {
         experienceYears: dto.experienceYears,
       }),
-      travelBufferMin: this.settings.get('scheduling').defaultTravelBufferMin,
     });
 
     this.logger.log(`Instructor application created profile=${profile.id}`);

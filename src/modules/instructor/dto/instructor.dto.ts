@@ -47,9 +47,10 @@ export class ApplyAsInstructorDto {
  * refuses until name, bio, languages, specialisations and the home base are
  * all filled.
  *
- * Ops-owned fields are **not** here on purpose: branch, daily cap, travel
- * buffer and status are set by admin, and a teacher who could raise their own
- * daily cap or shrink their own travel buffer would quietly break scheduling.
+ * Ops-owned fields are **not** here on purpose: branch, daily cap and status
+ * are set by admin, and a teacher who could raise their own daily cap would
+ * quietly break scheduling. The break between sessions is the teacher's own,
+ * but it is saved with their calendar (`app/instructor/availability`).
  */
 export class UpdateInstructorProfileDto extends InstructorContactDto {
   @IsOptional()

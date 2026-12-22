@@ -75,6 +75,7 @@ const refused = await as(
   403,
 );
 s.check('gate code', s.errorCode(refused), 'ONBOARDING_INCOMPLETE');
+await as('PATCH', MONTH, { sessionGapMin: 0 }, 403);
 
 // ------------------------------------------------------------- one save
 

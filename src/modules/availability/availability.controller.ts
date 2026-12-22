@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -13,9 +14,14 @@ import {
   CurrentUser,
   Roles,
 } from '../../common/decorators/auth.decorators';
-import { AvailabilityQueryDto, CreateRangeDto } from './dto/availability.dto';
+import {
+  AvailabilityQueryDto,
+  CreateRangeDto,
+  UpdateSessionGapDto,
+} from './dto/availability.dto';
 import { AvailabilityReadService } from './range.reader';
 import { AvailabilityRangeService } from './range.service';
+import { SessionGapService } from './session-gap.service';
 
 /**
  * Trainer app page 67 — Availability Management (PDF §4.6 / US-P07).
@@ -37,6 +43,7 @@ export class AvailabilityController {
   constructor(
     private readonly read: AvailabilityReadService,
     private readonly ranges: AvailabilityRangeService,
+    private readonly gaps: SessionGapService,
   ) {}
 
   /** The month's saved ranges, its covered days and its blocked dates. */
@@ -54,6 +61,18 @@ export class AvailabilityController {
         data.ranges.length === 0
           ? 'No availability set yet — customers cannot book you until you add a range'
           : null,
+    };
+  }
+
+  /** The break between sessions alone; the saved hours stay as they are. */
+  @Patch()
+  async saveGap(
+    @Body() dto: UpdateSessionGapDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    return {
+      data: await this.gaps.save(userId, dto.sessionGapMin),
+      message: 'Break between sessions saved',
     };
   }
 

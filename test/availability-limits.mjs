@@ -23,6 +23,11 @@ export function assertLimits(s, view, today) {
   s.check('limits step', view?.data?.limits?.stepMinutes, 30);
   s.check('limits max slots', view?.data?.limits?.maxSlots, 12);
   s.check('limits max range days', view?.data?.limits?.maxRangeDays, 730);
+  // The break between sessions (22-12-2026): default until the trainer sets one.
+  s.check('limits least break', view?.data?.limits?.minSessionGapMin, 0);
+  s.check('limits most break', view?.data?.limits?.maxSessionGapMin, 120);
+  s.check('limits default break', view?.data?.limits?.defaultSessionGapMin, 15);
+  s.check('break in force', view?.data?.sessionGapMin, 15);
   // Today per the server, in IST — a handset clock is not the authority on
   // what day it is here, and the From date is refused in the past against it.
   s.check('today is dd-mm-yyyy', view?.data?.today, today);

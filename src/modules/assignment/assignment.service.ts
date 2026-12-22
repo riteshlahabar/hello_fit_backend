@@ -12,6 +12,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { haversineKm } from '../../common/geo/distance';
 import { calendarWeekday } from '../../common/dates/calendar';
 import { AvailabilityService } from '../availability/availability.service';
+import { sessionGapOf } from '../availability/session-gap';
 import { AssignmentNotifications } from './assignment.notifications';
 import {
   rankCandidates,
@@ -606,6 +607,7 @@ export class AssignmentService {
         reliabilityScore: true,
         travelRadiusKm: true,
         dailySessionCap: true,
+        sessionGapMin: true,
         homeBaseLat: true,
         homeBaseLng: true,
         instructorServices: {
@@ -673,7 +675,7 @@ export class AssignmentService {
         : null;
 
     const candidates: Candidate[] = rows.map((row) => {
-      const buffer = scheduling.defaultTravelBufferMin;
+      const buffer = sessionGapOf(row.sessionGapMin, scheduling);
 
       const hasClash = row.bookingSessions.some(
         (busy) =>

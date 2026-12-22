@@ -10,8 +10,8 @@ import {
  *
  * A slot survives only if it clears every one of: the teacher weekly rule, any
  * date override, institute working hours, holidays, the lead time, the daily
- * session cap, and every existing assignment widened by the travel buffer on
- * both sides.
+ * session cap, and every existing assignment widened by the trainer's own
+ * break on both sides.
  */
 
 export interface TimeBand {
@@ -37,7 +37,8 @@ export interface SlotInput {
   blockedBands?: TimeBand[];
   /** Existing sessions for this teacher on this date. */
   busy: BusyBand[];
-  travelBufferMin: number;
+  /** This trainer's break between sessions — `session-gap.ts`. */
+  sessionGapMin: number;
   /** Sessions already booked on this date, against the cap. */
   sessionsToday: number;
   dailySessionCap: number;
@@ -136,10 +137,10 @@ export function computeSlots(
     }))
     .filter((band) => band.endMinute > band.startMinute);
 
-  // Existing sessions block their own time plus travel either side, so the
-  // teacher is never expected to be in two places at once.
+  // Existing sessions block their own time plus the trainer's break either
+  // side, so the next one starts only once the break is over.
   const busyWithBuffer: TimeBand[] = input.busy.map((band) => {
-    const buffer = band.bufferMin ?? input.travelBufferMin;
+    const buffer = band.bufferMin ?? input.sessionGapMin;
     return {
       startMinute: band.startMinute - buffer,
       endMinute: band.endMinute + buffer,
@@ -157,7 +158,7 @@ export function computeSlots(
 
   const length = input.serviceDurationMin;
 
-  return ownStarts(opened, length)
+  return ownStarts(opened, length, input.sessionGapMin)
     .filter(
       (start) =>
         start >= leadCutoff &&
@@ -172,18 +173,20 @@ export function computeSlots(
 /**
  * The start times the trainer's own slots give (client, 15-12-2026): 12-1 and
  * 1-2 offer 12:00 and 13:00, never 12:30. A slot longer than the session is
- * split by the session's length. One shorter than it offers its own start
- * only, which survives when the slot touching it is free too.
+ * split by the session's length plus the trainer's break: 12-3 with a break of
+ * 15 offers 12:00 and 13:15. One shorter than it offers its own start only,
+ * which survives when the slot touching it is free too.
  */
-function ownStarts(bands: TimeBand[], length: number): number[] {
+function ownStarts(bands: TimeBand[], length: number, gap: number): number[] {
   const starts = new Set<number>();
+  const step = length + gap;
 
   for (const band of bands) {
     starts.add(band.startMinute);
     for (
-      let start = band.startMinute + length;
+      let start = band.startMinute + step;
       start + length <= band.endMinute;
-      start += length
+      start += step
     ) {
       starts.add(start);
     }
@@ -219,7 +222,7 @@ function startMinuteCutoff(
   return minutesOfLocalDay(now) + policy.minLeadTimeMinutes;
 }
 
-/** True when two bands overlap once the travel buffer is applied. */
+/** True when two bands overlap once the break between sessions is applied. */
 export function clashesWithBuffer(
   a: TimeBand,
   b: TimeBand,

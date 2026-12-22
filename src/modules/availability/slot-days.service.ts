@@ -85,6 +85,7 @@ export class SlotDaysService {
         },
         select: {
           dailySessionCap: true,
+          sessionGapMin: true,
           availabilityRules: {
             where: {
               isActive: true,

@@ -1,6 +1,7 @@
 import { calendarWeekday } from '../../common/dates/calendar';
 import type { SchedulingPolicy } from '../settings/settings.defaults';
 import { openBandsFor } from './default-window';
+import { sessionGapOf } from './session-gap';
 import {
   computeSlots,
   formatMinute,
@@ -11,6 +12,7 @@ import {
 /** One teacher's rows over a date range, as `SlotDaysService` reads them. */
 export interface TeacherRows {
   dailySessionCap: number;
+  sessionGapMin: number | null;
   availabilityRules: Array<
     TimeBand & { weekday: number; effectiveFrom: Date; effectiveTo: Date | null }
   >;
@@ -107,7 +109,7 @@ function slotsOfDay(
         startMinute: row.fromMinute,
         endMinute: row.toMinute,
       })),
-      travelBufferMin: policy.defaultTravelBufferMin,
+      sessionGapMin: sessionGapOf(rows.sessionGapMin, policy),
       sessionsToday: sessions.length,
       dailySessionCap: rows.dailySessionCap,
       isBlockedDay: rows.leaves.some(

@@ -3,6 +3,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { calendarDayOf } from '../../common/dates/calendar';
 import { OCCUPYING_STATUSES } from './occupying-statuses';
+import { sessionGapOf } from './session-gap';
+
+interface SlotCheck {
+  instructorId: string;
+  date: Date;
+  fromMinute: number;
+  toMinute: number;
+  /** Exclude the session being accepted or moved from its own clash check. */
+  excludeSessionId?: string;
+}
 
 /** The slot grid itself is `SlotDaysService`; this is one teacher, one slot. */
 @Injectable()
@@ -33,25 +43,19 @@ export class AvailabilityService {
    * Re-checks one teacher against one slot. Called inside the booking
    * transaction, because the slot list the customer saw may be seconds stale.
    */
-  async isSlotStillFree(params: {
-    instructorId: string;
-    date: Date;
-    fromMinute: number;
-    toMinute: number;
-    /** Exclude a session being rescheduled from its own clash check. */
-    excludeSessionId?: string;
-  }): Promise<boolean> {
-    const scheduling = this.settings.get('scheduling');
+  async isSlotStillFree(params: SlotCheck): Promise<boolean> {
     const dayStart = calendarDayOf(params.date);
 
     const instructor = await this.prisma.instructorProfile.findFirst({
       where: { id: params.instructorId, deletedAt: null, status: 'ACTIVE' },
-      select: { dailySessionCap: true },
+      select: { dailySessionCap: true, sessionGapMin: true },
     });
 
     if (!instructor) return false;
 
-    const buffer = scheduling.defaultTravelBufferMin;
+    const buffer = (await this.isAlreadyTheirs(params, dayStart))
+      ? 0
+      : sessionGapOf(instructor.sessionGapMin, this.settings.get('scheduling'));
 
     // One query: any session whose buffered window overlaps the requested
     // window means the teacher is unavailable.
@@ -92,6 +96,32 @@ export class AvailabilityService {
     return sessionsToday < instructor.dailySessionCap;
   }
 
+  /**
+   * A session this teacher already holds at this very time is an existing
+   * booking — a customer's direct request waiting for Accept. The break was
+   * judged when it was booked and applies to new bookings only, so a break set
+   * or raised since must not leave a paid booking nobody can accept.
+   */
+  private async isAlreadyTheirs(
+    params: SlotCheck,
+    sessionDate: Date,
+  ): Promise<boolean> {
+    if (!params.excludeSessionId) return false;
+
+    const held = await this.prisma.bookingSession.count({
+      where: {
+        id: params.excludeSessionId,
+        instructorId: params.instructorId,
+        sessionDate,
+        fromMinute: params.fromMinute,
+        toMinute: params.toMinute,
+        deletedAt: null,
+        status: { in: [...OCCUPYING_STATUSES] },
+      },
+    });
+
+    return held > 0;
+  }
 }
 
 /** @deprecated Use the helpers in common/dates/calendar instead. */

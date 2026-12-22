@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -18,6 +19,19 @@ import { MAX_SLOTS_PER_RANGE } from '../range.limits';
 /** Minutes from midnight; 1440 is end-of-day, so an end may equal it. */
 const MINUTE_MIN = 0;
 const MINUTE_MAX = 24 * 60;
+
+/**
+ * The break in minutes, judged as it was sent: the global pipe's implicit
+ * conversion would otherwise read `""` as 0 and save "no break". The least and
+ * the most are `app_settings` policy — `session-gap.ts`.
+ */
+const SessionGapMinutes = () =>
+  applyDecorators(
+    Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]),
+    IsInt({
+      message: 'Break between sessions must be a whole number of minutes',
+    }),
+  );
 
 /** One time slot of the range — page 67's `[09:00] to [12:00]` row. */
 export class SlotBandDto {
@@ -71,6 +85,17 @@ export class CreateRangeDto {
   @ValidateNested({ each: true })
   @Type(() => SlotBandDto)
   slots!: SlotBandDto[];
+
+  /** Break between sessions, saved with the range. Left out = unchanged. */
+  @IsOptional()
+  @SessionGapMinutes()
+  sessionGapMin?: number;
+}
+
+/** The break alone, when the trainer's hours stay as they are. */
+export class UpdateSessionGapDto {
+  @SessionGapMinutes()
+  sessionGapMin!: number;
 }
 
 /** `?month=mm-yyyy` — the month whose ranges and covered days to read back. */

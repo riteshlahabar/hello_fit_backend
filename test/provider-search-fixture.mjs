@@ -66,6 +66,9 @@ export async function createProvider(db, stamp) {
       // A real provider finished registration; only approval is outstanding
       // (client, 02-12-2026) — an unregistered row is off the admin list.
       registeredAt: new Date(),
+      // No break between sessions, chosen: the suites book on the hour. The
+      // default of 15 is `smoke-session-gap.mjs`'s own.
+      sessionGapMin: 0,
       // Active but NOT approved: the suite's first assertion is that this
       // state is invisible, so approval has to be the administrator's doing.
       instructorServices: {

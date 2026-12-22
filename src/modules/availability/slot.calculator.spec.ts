@@ -21,7 +21,7 @@ const baseInput = {
   serviceDurationMin: 60,
   availability: [{ startMinute: at(6), endMinute: at(10) }],
   busy: [],
-  travelBufferMin: 30,
+  sessionGapMin: 30,
   sessionsToday: 0,
   dailySessionCap: 4,
 };
@@ -89,7 +89,7 @@ describe('subtractBands', () => {
 
 describe('computeSlots', () => {
   const startsOf = (over: Partial<Parameters<typeof computeSlots>[0]>) =>
-    computeSlots({ ...baseInput, travelBufferMin: 0, ...over }, policy).map(
+    computeSlots({ ...baseInput, sessionGapMin: 0, ...over }, policy).map(
       (slot) => slot.fromMinute,
     );
   const noonPair = [
@@ -129,7 +129,7 @@ describe('computeSlots', () => {
     expect(slots.every((slot) => slot.toMinute <= at(10))).toBe(true);
   });
 
-  it('blocks the travel buffer either side of an existing session', () => {
+  it('blocks the break either side of an existing session', () => {
     const slots = computeSlots(
       {
         ...baseInput,
@@ -138,8 +138,8 @@ describe('computeSlots', () => {
       policy,
     );
 
-    // 07:00 ends at 08:00 and 09:00 starts as the session ends — both inside
-    // the 30 minutes either side of it.
+    // 07:30 runs into the session and 09:00 starts as it ends — inside the
+    // 30 minutes either side of it.
     expect(slots.map((slot) => slot.fromMinute)).toEqual([at(6)]);
   });
 

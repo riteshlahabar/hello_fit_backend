@@ -53,11 +53,15 @@ export interface AssignmentPolicy {
 
 export interface SchedulingPolicy {
   /**
-   * Minutes blocked either side of a session for travel. 0 = none (client,
-   * 15-12-2026): back-to-back slots a trainer publishes are both bookable.
-   * The only source — the per-trainer `travel_buffer_min` column is not read.
+   * Break between two sessions of one trainer, in minutes, until that trainer
+   * sets their own on page 67 (client, 22-12-2026; replaces the 15-12-2026
+   * "no travel gap"). A new key on purpose: the saved `app_settings` row still
+   * pins the old `defaultTravelBufferMin` to 0.
    */
-  defaultTravelBufferMin: number;
+  defaultSessionGapMin: number;
+  /** The least and the most a trainer may set it to. */
+  minSessionGapMin: number;
+  maxSessionGapMin: number;
   /** Step a trainer's own slot times must fall on. */
   slotGranularityMin: number;
   /** A slot must start at least this far in the future. */
@@ -261,7 +265,9 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     maxDistanceKm: 25,
   },
   scheduling: {
-    defaultTravelBufferMin: 0,
+    defaultSessionGapMin: 15,
+    minSessionGapMin: 0,
+    maxSessionGapMin: 120,
     slotGranularityMin: 30,
     minLeadTimeMinutes: 120,
     maxAdvanceDays: 60,

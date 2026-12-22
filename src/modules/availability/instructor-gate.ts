@@ -6,6 +6,8 @@ export interface AvailabilityCaller {
   instructorId: string;
   /** Approved *and* active — the only state that may write availability. */
   approved: boolean;
+  /** Null until the trainer sets a break — `session-gap.ts`. */
+  sessionGapMin: number | null;
 }
 
 /**
@@ -23,7 +25,12 @@ export async function resolveCaller(
 ): Promise<AvailabilityCaller> {
   const profile = await prisma.instructorProfile.findFirst({
     where: { userId, deletedAt: null },
-    select: { id: true, status: true, onboardingStage: true },
+    select: {
+      id: true,
+      status: true,
+      onboardingStage: true,
+      sessionGapMin: true,
+    },
   });
 
   if (!profile) {
@@ -37,6 +44,7 @@ export async function resolveCaller(
     instructorId: profile.id,
     approved:
       profile.status === 'ACTIVE' && profile.onboardingStage === 'APPROVED',
+    sessionGapMin: profile.sessionGapMin,
   };
 }
 

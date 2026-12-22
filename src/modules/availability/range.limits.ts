@@ -33,6 +33,10 @@ export interface RangeLimits {
   stepMinutes: number;
   maxSlots: number;
   maxRangeDays: number;
+  /** The break between sessions: least, most, and what applies until set. */
+  minSessionGapMin: number;
+  maxSessionGapMin: number;
+  defaultSessionGapMin: number;
 }
 
 export function rangeLimits(policy: SchedulingPolicy): RangeLimits {
@@ -44,5 +48,8 @@ export function rangeLimits(policy: SchedulingPolicy): RangeLimits {
     stepMinutes: policy.slotGranularityMin,
     maxSlots: MAX_SLOTS_PER_RANGE,
     maxRangeDays: MAX_RANGE_DAYS,
+    minSessionGapMin: policy.minSessionGapMin,
+    maxSessionGapMin: policy.maxSessionGapMin,
+    defaultSessionGapMin: policy.defaultSessionGapMin,
   };
 }
