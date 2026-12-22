@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PUBLIC_OFFERING, PUBLIC_PROVIDER } from './provider-visibility';
+import { OFFERING_PRICE_ORDER } from '../catalog/service-order';
 import type { Prisma } from '../../generated/prisma/client';
 import type { SearchProvidersQueryDto } from './dto/provider-search.dto';
 
@@ -180,7 +181,7 @@ export class ProviderSearchRepository {
       where: { id, ...PUBLIC_PROVIDER },
       select: {
         ...CARD_SELECT,
-        instructorServices: { where: PUBLIC_OFFERING, select: OFFERING_SELECT },
+        instructorServices: { where: PUBLIC_OFFERING, orderBy: OFFERING_PRICE_ORDER, select: OFFERING_SELECT },
         instructorServiceAreas: {
           where: { area: { isActive: true, deletedAt: null } },
           select: {

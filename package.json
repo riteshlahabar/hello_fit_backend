@@ -62,6 +62,7 @@
     "smoke:web-checkout": "node -r dotenv/config test/smoke-web-checkout.mjs",
     "smoke:web-pages": "node -r dotenv/config test/smoke-web-pages.mjs",
     "smoke:provider-search": "node -r dotenv/config test/smoke-provider-search.mjs",
+    "smoke:service-price-order": "node -r dotenv/config test/smoke-service-price-order.mjs",
     "smoke:web-home-search": "node -r dotenv/config test/smoke-web-home-search.mjs",
     "smoke:web-logout": "node -r dotenv/config test/smoke-web-logout.mjs",
     "smoke:web-session-expiry": "node -r dotenv/config test/smoke-web-session-expiry.mjs",

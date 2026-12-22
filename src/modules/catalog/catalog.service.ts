@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { PricingOptionsService } from './pricing-options';
+import { SERVICE_PRICE_ORDER } from './service-order';
 
 /**
  * Read side of the service catalog. Admin CRUD lands in a separate
@@ -42,7 +43,7 @@ export class CatalogService {
           ? { name: { contains: params.search, mode: 'insensitive' } }
           : {}),
       },
-      orderBy: { name: 'asc' },
+      orderBy: SERVICE_PRICE_ORDER,
       select: {
         id: true,
         name: true,
