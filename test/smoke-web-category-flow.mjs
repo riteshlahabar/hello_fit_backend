@@ -13,7 +13,7 @@
 import { smoke, day } from './smoke-harness.mjs';
 import { createPair, removePair, TIER_4 } from './questionnaire-fixture.mjs';
 import {
-  allowedTiers, restricting, toAnswers, toggleOption, validateAnswers,
+  allowedTiers, previousValues, restricting, toAnswers, toggleOption, validateAnswers,
 } from '../../hellofit_customer_web/src/lib/answer-rules.ts';
 import { afterLoginPath, loginHref, packagesHref } from '../../hellofit_customer_web/src/lib/category-flow.ts';
 
@@ -62,9 +62,10 @@ for (const bad of ['https://evil.test', '//evil.test/packages?x', '/dashboard', 
 
 s.section('the questions form');
 await s.loginCustomer();
-const ask = async (stage) => (await s.call('GET', `/app/questions?stage=${stage}`, undefined, 200, 'customer'))?.data ?? [];
+const ask = async (stage) => (await s.call('GET', `/app/questions?stage=${stage}&categoryId=${categoryId}`, undefined, 200, 'customer'))?.data ?? [];
 const pre = await ask('BEFORE_TRAINER');
 const post = await ask('AFTER_BOOKING');
+s.check('first booking: the forms open blank', [previousValues(pre), previousValues(post)], [{}, {}]);
 s.check('nothing answered: every question named', Object.keys(validateAnswers(pre, {})).length, pre.length);
 const fill = (rows, choice) => Object.fromEntries(rows.map((q) => [q.id, { choice, text: 'Smoke', picked: q.options.slice(0, 2) }]));
 const no = fill(pre, 'No');
@@ -91,8 +92,20 @@ bookingIds.push(booked?.data?.id);
 s.section('after the booking');
 const answered = async () => (await s.call('GET', `/app/customer/bookings/${booked?.data?.id}`, undefined, 200, 'customer'))?.data?.afterBookingAnswered;
 s.check('still to answer', await answered(), false);
-await s.call('POST', `/app/bookings/${booked?.data?.id}/answers`, { answers: toAnswers(post, fill(post, 'Yes')) }, 201, 'customer');
+const postSent = toAnswers(post, fill(post, 'Yes'));
+await s.call('POST', `/app/bookings/${booked?.data?.id}/answers`, { answers: postSent }, 201, 'customer');
 s.check('answered', await answered(), true);
+
+s.section('booking the category again: the forms open filled in');
+const preAgain = await ask('BEFORE_TRAINER');
+const opened = previousValues(preAgain);
+s.check('complete as it opens', validateAnswers(preAgain, opened), {});
+s.check('unchanged, it sends the same answers', toAnswers(preAgain, opened), toAnswers(pre, yes));
+s.check('the earlier Yes narrows the trainers again', restricting(preAgain, opened).map((q) => q.id), held.map((q) => q.id));
+const edited = { ...opened, [limiting.id]: { ...opened[limiting.id], choice: 'No' } };
+s.check('edited to No, it does not', allowedTiers(restricting(preAgain, edited)), null);
+const postAgain = await ask('AFTER_BOOKING');
+s.check('after-booking questions too', toAnswers(postAgain, previousValues(postAgain)), postSent);
 
 await s.cleanup((db) => removePair(db, made, addressIds.filter(Boolean), bookingIds.filter(Boolean), []));
 s.done();

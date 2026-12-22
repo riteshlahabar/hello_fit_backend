@@ -76,6 +76,7 @@
     "smoke:web-trainer-profile": "node -r dotenv/config test/smoke-web-trainer-profile.mjs",
     "smoke:admin-cms": "node -r dotenv/config test/smoke-admin-cms.mjs",
     "smoke:questionnaire": "node -r dotenv/config test/smoke-questionnaire.mjs",
+    "smoke:questionnaire-prefill": "node -r dotenv/config test/smoke-questionnaire-prefill.mjs",
     "smoke:admin-reports": "node -r dotenv/config test/smoke-admin-reports.mjs",
     "smoke:pricing": "node -r dotenv/config test/smoke-pricing.mjs",
     "smoke:admin-packages": "node -r dotenv/config test/smoke-admin-packages.mjs",

@@ -53,11 +53,22 @@ function yesNo(value: string | string[]): string | null {
   return null;
 }
 
+/** The choices of a stored MULTI_CHOICE answer; null when it is plain text. */
+export function readChoices(stored: string): string[] | null {
+  if (!stored.startsWith('[')) return null;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Checks one answer against its question. Returns the stored form or a message.
  * MULTI_CHOICE is stored as a JSON array, so a choice holding a comma survives.
  */
-function prepareOne(
+export function prepareOne(
   q: QuestionForAnswer,
   input: AnswerInput,
 ): { answer: string; details: string | null } | { error: string; onDetails?: true } {

@@ -3,6 +3,7 @@ import type {
   QuestionAnswerType,
   QuestionStage,
 } from '../../generated/prisma/enums';
+import { readChoices } from './answer.rules';
 
 interface QuestionRow {
   id: string;
@@ -33,8 +34,27 @@ export function toAdminQuestion(row: QuestionRow) {
   };
 }
 
-/** What the app renders. No timestamps, no active flag — only active rows reach it. */
-export function toAppQuestion(row: QuestionRow) {
+interface StoredAnswer {
+  answer: string;
+  details: string | null;
+}
+
+/** MULTI_CHOICE is stored as JSON; `choices` hands it back as a list. */
+function toAnswerParts(row: StoredAnswer) {
+  const choices = readChoices(row.answer);
+  return {
+    answer: choices ? choices.join(', ') : row.answer,
+    choices,
+    details: row.details,
+  };
+}
+
+/**
+ * What the app renders. No timestamps, no active flag — only active rows reach
+ * it. `previousAnswer` is the customer's own last answer, null when there is
+ * none to show.
+ */
+export function toAppQuestion(row: QuestionRow, previous?: StoredAnswer) {
   return {
     id: row.id,
     question: row.question,
@@ -43,35 +63,22 @@ export function toAppQuestion(row: QuestionRow) {
     options: row.options,
     allowedExperienceOptions: row.allowedExperienceOptions,
     sortOrder: row.sortOrder,
+    previousAnswer: previous ? toAnswerParts(previous) : null,
   };
 }
 
-interface AnswerRow {
+interface AnswerRow extends StoredAnswer {
   questionId: string;
   questionText: string;
-  answer: string;
-  details: string | null;
   createdAt: Date;
 }
 
-/** A saved answer. MULTI_CHOICE is stored as JSON; `choices` hands it back as a list. */
+/** A saved answer. */
 export function toAnswerView(row: AnswerRow) {
-  let choices: string[] | null = null;
-  if (row.answer.startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(row.answer);
-      if (Array.isArray(parsed)) choices = parsed.map(String);
-    } catch {
-      choices = null;
-    }
-  }
-
   return {
     questionId: row.questionId,
     questionText: row.questionText,
-    answer: choices ? choices.join(', ') : row.answer,
-    choices,
-    details: row.details,
+    ...toAnswerParts(row),
     createdAt: formatDateTime(row.createdAt),
   };
 }

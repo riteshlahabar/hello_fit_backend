@@ -24,6 +24,31 @@ export class AnswerRepository {
     });
   }
 
+  /**
+   * This customer's answers to these questions, from their latest booking in
+   * the category that answered any of them. `customerId` comes from the token
+   * and is in the `where`, so no other customer's row can be reached.
+   */
+  async latestInCategory(customerId: string, categoryId: string, questionIds: string[]) {
+    const asked = { questionId: { in: questionIds } };
+    const booking = await this.prisma.booking.findFirst({
+      where: {
+        customerId,
+        deletedAt: null,
+        service: { categoryId },
+        questionAnswers: { some: asked },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        questionAnswers: {
+          where: asked,
+          select: { questionId: true, answer: true, details: true, createdAt: true },
+        },
+      },
+    });
+    return booking?.questionAnswers ?? [];
+  }
+
   /** Insert-or-replace, one row per question, in one transaction. */
   async upsertAll(bookingId: string, rows: PreparedAnswer[]): Promise<void> {
     await this.prisma.$transaction(

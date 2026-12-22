@@ -12,6 +12,7 @@ import {
   type AnswerInput,
   type PreparedAnswer,
 } from './answer.rules';
+import { answersThatStillFit } from './previous-answer.rules';
 import { QuestionRepository } from './question.repository';
 import { toAnswerView, toAppQuestion } from './question.view';
 
@@ -26,9 +27,24 @@ export class QuestionAnswerService {
     private readonly answers: AnswerRepository,
   ) {}
 
-  async appQuestions(stage: QuestionStage) {
+  /**
+   * One stage's questions. With a `categoryId`, each carries what the caller
+   * answered the last time they booked in that category, so a repeat booking
+   * opens filled in (client, 22-12-2026). Reads only: the edited answers are
+   * saved on the new booking.
+   */
+  async appQuestions(userId: string, stage: QuestionStage, categoryId?: string) {
     const rows = await this.questions.activeForStage(stage);
-    return rows.map(toAppQuestion);
+    const customerId = categoryId ? await this.answers.customerIdFor(userId) : null;
+    if (!categoryId || !customerId) return rows.map((row) => toAppQuestion(row));
+
+    const saved = await this.answers.latestInCategory(
+      customerId,
+      categoryId,
+      rows.map((row) => row.id),
+    );
+    const previous = answersThatStillFit(rows, saved);
+    return rows.map((row) => toAppQuestion(row, previous.get(row.id)));
   }
 
   /**

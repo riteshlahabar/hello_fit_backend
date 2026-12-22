@@ -27,8 +27,11 @@ export class QuestionnaireController {
   constructor(private readonly service: QuestionAnswerService) {}
 
   @Get('questions')
-  async list(@Query() query: AppQuestionsQueryDto) {
-    const rows = await this.service.appQuestions(query.stage);
+  async list(
+    @Query() query: AppQuestionsQueryDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    const rows = await this.service.appQuestions(userId, query.stage, query.categoryId);
     return { data: rows, meta: { count: rows.length, stage: query.stage } };
   }
 

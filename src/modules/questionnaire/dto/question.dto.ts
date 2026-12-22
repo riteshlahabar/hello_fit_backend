@@ -148,6 +148,11 @@ export class AppQuestionsQueryDto {
     message: `stage must be one of ${STAGES.join(', ')}`,
   })
   stage!: QuestionStage;
+
+  /** The category being booked — fills `previousAnswer` from the caller's last booking in it. */
+  @IsOptional()
+  @IsUUID('all', { message: 'categoryId must be a valid id' })
+  categoryId?: string;
 }
 
 /** `GET /admin/questions/export` — the list's filters plus the file format. */
