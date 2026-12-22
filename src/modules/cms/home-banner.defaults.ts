@@ -43,7 +43,7 @@ export const HOME_BANNER_DEFAULTS: HomeBannerCopy = {
     'your space. From personal training to yoga, make every session work for you.',
   primaryLabel: 'Find your trainer',
   primaryHref: '/find-a-trainer',
-  secondaryLabel: 'Explore fitness',
+  secondaryLabel: 'Explore services',
   secondaryHref: '#categories',
   reviewText: 'Built around your time and your place',
   reviewStars: 5,

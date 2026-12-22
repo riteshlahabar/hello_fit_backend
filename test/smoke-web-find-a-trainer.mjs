@@ -91,7 +91,7 @@ s.section('one menu on every marketing page (client, 13 Nov)');
 // are what stops that coming back.
 const MENU = [
   ['Home', '/'],
-  ['Explore Fitness', '/#categories'],
+  ['Explore Services', '/#categories'],
   ['Find a Trainer', '/find-a-trainer'],
   ['How It Works', '/how-it-works'],
   ['About Us', '/about-us'],

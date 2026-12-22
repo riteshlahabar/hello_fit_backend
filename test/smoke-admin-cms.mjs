@@ -28,7 +28,7 @@ const body = (overrides = {}) => ({
   description: 'A description long enough to pass the ten-character floor.',
   primaryLabel: 'Find your trainer',
   primaryHref: '/find-a-trainer',
-  secondaryLabel: 'Explore fitness',
+  secondaryLabel: 'Explore services',
   secondaryHref: '#categories',
   reviewText: 'Smoke review line',
   reviewStars: 4,

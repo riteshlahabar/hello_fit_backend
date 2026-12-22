@@ -30,7 +30,7 @@ const PAGES = [
 /** The one menu, in order. */
 const MENU = [
   ['Home', '/'],
-  ['Explore Fitness', '/#categories'],
+  ['Explore Services', '/#categories'],
   ['Packages', '/packages'],
   ['Find a Trainer', '/find-a-trainer'],
   ['How It Works', '/#how'],
