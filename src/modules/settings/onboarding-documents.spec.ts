@@ -16,6 +16,17 @@ describe('withOptionalDocuments', () => {
     ]);
   });
 
+  it('does not wait for an optional type to be verified either', () => {
+    const merged = {
+      ...base,
+      verificationRequired: ['ID_PROOF', 'POLICE_VERIFICATION'],
+      optionalDocuments: ['POLICE_VERIFICATION'],
+    };
+    expect(withOptionalDocuments(merged).verificationRequired).toEqual([
+      'ID_PROOF',
+    ]);
+  });
+
   it('leaves the list alone when nothing is optional', () => {
     const merged = {
       ...base,
