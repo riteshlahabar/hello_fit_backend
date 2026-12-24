@@ -20,7 +20,7 @@ export function assertLimits(s, view, today) {
   s.check('limits open minute', view?.data?.limits?.openMinute, 300);
   s.check('limits close minute', view?.data?.limits?.closeMinute, 1320);
   s.check('limits open time', view?.data?.limits?.openTime, '05:00 AM');
-  s.check('limits step', view?.data?.limits?.stepMinutes, 30);
+  s.check('limits step', view?.data?.limits?.stepMinutes, 15);
   s.check('limits max slots', view?.data?.limits?.maxSlots, 12);
   s.check('limits max range days', view?.data?.limits?.maxRangeDays, 730);
   // The break between sessions (22-12-2026): default until the trainer sets one.
