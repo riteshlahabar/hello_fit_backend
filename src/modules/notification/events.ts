@@ -154,6 +154,23 @@ export const NOTIFICATION_EVENTS = {
     instructor: PUSH,
     admin: PUSH_IN_APP,
   },
+  /**
+   * Every 30 minutes until the End OTP is entered (client, 24-12-2026). Push
+   * only: a row in the list each time would bury everything else in it.
+   */
+  'session.end_overdue': {
+    description: 'A started session is past its end and not ended yet',
+    priority: 'high',
+    variables: [
+      'sessionId',
+      'serviceName',
+      'sessionDate',
+      'fromTime',
+      'toTime',
+      'moreOpen',
+    ],
+    instructor: PUSH,
+  },
   'session.completed': {
     description: 'Session completed; the teacher also sees the earning',
     variables: ['sessionDate', 'serviceName', 'earning'],

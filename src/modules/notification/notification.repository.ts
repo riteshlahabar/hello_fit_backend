@@ -119,6 +119,31 @@ export class NotificationRepository {
     });
   }
 
+  /**
+   * Takes a due row for sending. False when another API process has it: the
+   * row is no longer as it was read. The try is counted here, so a row whose
+   * send was cut short shows one more try and no error.
+   */
+  async claimOutbox(
+    row: { id: string; attempts: number; nextAttemptAt: Date },
+    leaseUntil: Date,
+  ): Promise<boolean> {
+    const taken = await this.prisma.notificationOutbox.updateMany({
+      where: {
+        id: row.id,
+        status: 'QUEUED',
+        attempts: row.attempts,
+        nextAttemptAt: row.nextAttemptAt,
+      },
+      data: {
+        attempts: { increment: 1 },
+        nextAttemptAt: leaseUntil,
+        lastError: null,
+      },
+    });
+    return taken.count === 1;
+  }
+
   markOutbox(
     id: string,
     data: {

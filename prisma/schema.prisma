@@ -1369,6 +1369,7 @@ model BookingSession {
   earning            Earning?
   refunds            Refund[]
   codeTries          SessionCodeTry[]
+  endReminder        SessionEndReminder?
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -1394,6 +1395,18 @@ model SessionCodeTry {
 
   @@id([sessionId, code])
   @@map("session_code_tries")
+}
+
+/// When the trainer was last pushed that this started session is past its end
+/// and still open. No row, no push yet. `instructorId` is whom it was sent to.
+model SessionEndReminder {
+  sessionId    String   @id @map("session_id") @db.Uuid
+  instructorId String   @map("instructor_id") @db.Uuid
+  sentAt       DateTime @map("sent_at")
+
+  session BookingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("session_end_reminders")
 }
 
 /// One row per offer made. The accepted row is the live assignment; the rest
