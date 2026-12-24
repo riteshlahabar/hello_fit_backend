@@ -20,6 +20,7 @@
  */
 import { smoke } from './smoke-harness.mjs';
 import { createProvider, removeProvider } from './provider-search-fixture.mjs';
+import { googleAreaChecks } from './provider-place-checks.mjs';
 
 const s = smoke();
 const stamp = String(Date.now()).slice(-6);
@@ -93,6 +94,8 @@ s.check('price ceiling 900 keeps them', await listed('?maxPrice=900'), true);
 s.check('price ceiling 800 excludes them', await listed('?maxPrice=800'), false);
 s.check('name search matches', await listed(`?q=Smoke Provider ${stamp}`), true);
 s.check('a nonsense query does not', await listed('?q=zzzznotathing'), false);
+
+await googleAreaChecks(s, { made, stamp, listed });
 
 s.section('the price ceiling is per service, not per provider');
 
