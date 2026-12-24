@@ -9,11 +9,8 @@ import { SettingsService } from './settings.service';
  * this. Public, for the same reason the catalog is: someone who cannot sign
  * in is exactly the person who needs the helpline.
  *
- * **Contact only** (client, 27-11-2026). §3.11's second half — "provide an
- * inquiry entry point" — would need a `support_inquiries` table, a create
- * route, the booking picker and an admin screen to answer them; the client
- * declined a support module on 23-11 and chose contact-only on 27-11, so
- * nothing here writes anything.
+ * **Reads only.** §3.11's second half — "provide an inquiry entry point" — is
+ * `modules/support` (client, 24-12-2026).
  *
  * Blank fields are omitted rather than sent empty: the app hides a row it
  * has no value for, and deciding that here means one rule instead of one per

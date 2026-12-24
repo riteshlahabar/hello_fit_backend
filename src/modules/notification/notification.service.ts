@@ -32,8 +32,11 @@ export interface EmitInput {
   /** Who hears it, per audience. Omit an audience to skip it entirely. */
   customer?: EmitTarget;
   instructor?: EmitTarget;
-  /** `true` fans out to every active admin; the matrix decides the channels. */
-  admin?: boolean;
+  /**
+   * `true` fans out to every active admin; the matrix decides the channels.
+   * With a `permission` ("module:action"), only to the admins who hold it.
+   */
+  admin?: boolean | { permission: string };
 }
 
 /**
@@ -88,7 +91,13 @@ export class NotificationService {
       // enqueued against `adminUserId` and get a different recipient shape.
       const recipients =
         audience === 'ADMIN'
-          ? (await this.repo.findAdminRecipients()).map((a) => ({
+          ? (
+              await this.repo.findAdminRecipients(
+                typeof input.admin === 'object'
+                  ? input.admin.permission
+                  : undefined,
+              )
+            ).map((a) => ({
               adminUserId: a.id,
               userId: null,
               mobile: a.mobile,

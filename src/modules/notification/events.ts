@@ -283,6 +283,14 @@ export const NOTIFICATION_EVENTS = {
     instructor: PUSH_IN_APP,
   },
 
+  // ------------------------------------------------------------ support
+  /** The number and topic only: never the message or how to reach the sender. */
+  'support.message_received': {
+    description: 'A message was sent from the website Contact page',
+    variables: ['number', 'topic'],
+    admin: IN_APP,
+  },
+
   // ------------------------------------------------------------ growth
   'membership.expiring': {
     description: 'Membership expiring, renewed or renewal failed',

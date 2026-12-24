@@ -1252,6 +1252,7 @@ model Booking {
   invoices        Invoice[]
   refunds         Refund[]
   questionAnswers BookingQuestionAnswer[]
+  supportMessages SupportMessage[]
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -2390,4 +2391,48 @@ model BookingQuestionAnswer {
   @@unique([bookingId, questionId])
   @@index([questionId])
   @@map("booking_question_answers")
+}
+
+/// What a Contact page message is about: the design's list without Membership.
+enum SupportTopic {
+  BOOKING
+  PAYMENT
+  REFUND
+  TRAINER
+  ACCOUNT
+  TECHNICAL
+  OTHER
+}
+
+enum SupportMessageStatus {
+  NEW
+  SOLVED
+}
+
+/// One message from the website's Contact page (PDF 3.11). At least one of
+/// `mobile` and `email` is set.
+model SupportMessage {
+  id         String               @id @default(uuid()) @db.Uuid
+  /// Shown to the sender as `SUP-000123`.
+  number     Int                  @unique @default(autoincrement())
+  name       String               @db.VarChar(120)
+  mobile     String?              @db.VarChar(20)
+  email      String?              @db.VarChar(255)
+  topic      SupportTopic
+  /// Set only when the booking belongs to the signed-in customer who wrote.
+  bookingId  String?              @map("booking_id") @db.Uuid
+  /// What a visitor typed as their booking ID. Never looked up.
+  bookingRef String?              @map("booking_ref") @db.VarChar(40)
+  message    String               @db.Text
+  status     SupportMessageStatus @default(NEW)
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([bookingId])
+  @@map("support_messages")
 }
