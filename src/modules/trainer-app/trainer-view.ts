@@ -109,26 +109,36 @@ export function statusLabelOf(status: string): string {
 }
 
 /**
- * Page 32's **Completed** button (client, 23-11-2026). The trainer closes
- * the booking himself with the 4-digit code the customer reads off their own
- * app; the act and the reasoning are in `session-actions.service.ts`.
+ * Page 32's **Start session** button (client, 24-12-2026). The trainer types
+ * the customer's Start OTP; the act is in `session-actions.service.ts`.
  *
- * `NO_SHOW_TEACHER` is in the list because the auto no-show cron flags any
- * session that was never checked in, and under this flow a check-in never
- * happens — a valid customer code disproves the flag.
+ * `NO_SHOW_TEACHER` is in the list because the auto no-show cron flags a
+ * session nobody has started — a valid customer code on the same day
+ * disproves the flag.
  */
-export const COMPLETABLE_STATUSES = [
+export const STARTABLE_STATUSES = [
   'CONFIRMED',
   'ASSIGNED',
   'EN_ROUTE',
-  'IN_PROGRESS',
   'NO_SHOW_TEACHER',
 ] as const;
 
+/** Whether page 32 offers Start: an open status, on the session's own day. */
+export function isStartableByTrainer(
+  status: string,
+  sessionDate: Date,
+  today: Date,
+): boolean {
+  return (
+    (STARTABLE_STATUSES as readonly string[]).includes(status) &&
+    sessionDate.getTime() === today.getTime()
+  );
+}
+
 /**
- * Whether page 32 offers the Completed button: an open status, and the
- * session's day has come (client, 15-12-2026) — a code read out early must
- * not close, and pay for, a session nobody has taught yet.
+ * Whether page 32 offers **End session**: only a session that was started
+ * (client, 24-12-2026), and only once its day has come (client, 15-12-2026) —
+ * nothing may close, and pay for, a session nobody has taught yet.
  */
 export function isCompletableByTrainer(
   status: string,
@@ -136,7 +146,6 @@ export function isCompletableByTrainer(
   today: Date,
 ): boolean {
   return (
-    (COMPLETABLE_STATUSES as readonly string[]).includes(status) &&
-    sessionDate.getTime() <= today.getTime()
+    status === 'IN_PROGRESS' && sessionDate.getTime() <= today.getTime()
   );
 }

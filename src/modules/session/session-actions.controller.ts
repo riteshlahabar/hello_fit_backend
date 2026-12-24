@@ -1,10 +1,8 @@
 import { Body, Controller, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
   IsBoolean,
-  IsNumberString,
   IsOptional,
   IsString,
-  Length,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -15,13 +13,7 @@ import {
 } from '../../common/decorators/auth.decorators';
 import { InstructorContextService } from '../trainer-app/instructor-context.service';
 import { SessionActionsService } from './session-actions.service';
-
-/** The code the customer reads off their own app — four digits, no letters. */
-export class CompleteSessionDto {
-  @IsNumberString()
-  @Length(4, 4)
-  otp!: string;
-}
+import { SessionCodeDto, SessionCodeThrottle } from './session-code.input';
 
 /**
  * The reason is compulsory and free text, as on page 34 — the options the
@@ -41,10 +33,10 @@ export class CancelSessionByTrainerDto {
 }
 
 /**
- * Page 32's Completed and Cancel buttons. A controller of its own because
- * `InstructorController` is already the longest file in the module and these
- * two routes answer to the booking-detail screen, not the session-day
- * machine.
+ * Page 32's Start session, End session and Cancel buttons. A controller of
+ * its own because `InstructorController` is already the longest file in the
+ * module and these routes answer to the booking-detail screen, not the
+ * session-day machine.
  */
 @Controller('app/instructor')
 @AllowAudience('app')
@@ -55,11 +47,29 @@ export class SessionActionsController {
     private readonly actions: SessionActionsService,
   ) {}
 
+  /** Start session — the customer's Start OTP. */
+  @Post('bookings/:id/start')
+  @SessionCodeThrottle()
+  async start(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) sessionId: string,
+    @Body() dto: SessionCodeDto,
+  ) {
+    const instructorId = await this.context.require(userId);
+
+    return {
+      data: await this.actions.start(instructorId, sessionId, dto.otp),
+      message: 'Session started',
+    };
+  }
+
+  /** End session — the customer's End OTP. */
   @Post('bookings/:id/complete')
+  @SessionCodeThrottle()
   async complete(
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) sessionId: string,
-    @Body() dto: CompleteSessionDto,
+    @Body() dto: SessionCodeDto,
   ) {
     const instructorId = await this.context.require(userId);
 

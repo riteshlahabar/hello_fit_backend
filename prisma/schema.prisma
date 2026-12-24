@@ -1349,8 +1349,10 @@ model BookingSession {
   rescheduleCount   Int           @default(0) @map("reschedule_count")
   /// This session share of the booking total: the base for the earning row.
   sessionValue      Decimal       @map("session_value") @db.Decimal(10, 2)
-  /// 4-digit code the customer shows the teacher at the door (spec 3.4).
+  /// Start OTP: 4 digits the customer gives the teacher at the door (spec 3.4).
   checkInOtp        String?       @map("check_in_otp") @db.VarChar(10)
+  /// End OTP: a different 4 digits, shown to the customer once it has started.
+  checkOutOtp       String?       @map("check_out_otp") @db.VarChar(10)
   cancelReason      String?       @map("cancel_reason") @db.Text
   notesByInstructor String?       @map("notes_by_instructor") @db.Text
   completedAt       DateTime?     @map("completed_at")

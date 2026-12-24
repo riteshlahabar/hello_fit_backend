@@ -6,12 +6,18 @@ import { InstructorController } from './instructor.controller';
 import { SessionActionsController } from './session-actions.controller';
 import { SessionActionsService } from './session-actions.service';
 import { SessionAutoCompleteService } from './session-autocomplete.service';
+import { SessionStartService } from './session-start.service';
 import { SessionService } from './session.service';
 
 @Module({
   imports: [AssignmentModule, TrainerAppModule, PaymentModule],
   controllers: [InstructorController, SessionActionsController],
-  providers: [SessionService, SessionAutoCompleteService, SessionActionsService],
+  providers: [
+    SessionService,
+    SessionStartService,
+    SessionAutoCompleteService,
+    SessionActionsService,
+  ],
   exports: [SessionService],
 })
 export class SessionModule {}

@@ -35,13 +35,17 @@ s.check('status filter is accepted', Array.isArray(seeded?.data), true);
 await s.call('GET', '/app/customer/bookings?status=nonsense', undefined, 400, 'customer');
 
 
-s.section('the session code shows only while the session is still to finish');
+s.section('Start OTP before the session, End OTP while it runs, then neither');
 
-for (const status of ['CONFIRMED', 'ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS']) {
-  s.check(`${status} shows it`, sessionCode({ status, checkInOtp: '0042' }), '0042');
+const both = { checkInOtp: '0042', checkOutOtp: '0099' };
+for (const status of ['CONFIRMED', 'ASSIGNED', 'EN_ROUTE']) {
+  const due = sessionCode({ status, ...both });
+  s.check(`${status} shows the Start OTP`, [due?.label, due?.code], ['Start OTP', '0042']);
 }
+const running = sessionCode({ status: 'IN_PROGRESS', ...both });
+s.check('IN_PROGRESS shows the End OTP', [running?.label, running?.code], ['End OTP', '0099']);
 for (const status of ['COMPLETED', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_TEACHER', 'NO_SHOW_CUSTOMER']) {
-  s.check(`${status} hides it`, sessionCode({ status, checkInOtp: '0042' }), null);
+  s.check(`${status} hides both`, sessionCode({ status, ...both }), null);
 }
 s.check('no code, nothing shown', sessionCode({ status: 'ASSIGNED', checkInOtp: null }), null);
 

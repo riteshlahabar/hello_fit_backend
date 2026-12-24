@@ -5,7 +5,6 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { SettingsService } from '../settings/settings.service';
@@ -35,6 +34,11 @@ import { PackageSlotsService } from './package-slots.service';
 import { countSessions, fullyCompletedWhere } from './session-counts';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
 import { BookingNotifications } from './booking.notifications';
+import {
+  mintSessionCodes,
+  WITHOUT_SESSION_CODES,
+  withCustomerCodes,
+} from './session-codes';
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
 import type { CreateBookingDto, QuoteBookingDto } from './dto/booking.dto';
 import type { ListBookingsQueryDto } from './dto/admin-booking.dto';
@@ -319,9 +323,9 @@ export class BookingService {
               instructorId: dto.instructorId,
               status: 'PENDING_PAYMENT',
               sessionValue: sessionValues[index],
-              // Generated now so the confirmation screen can show it; the
-              // teacher only sees it after assignment.
-              checkInOtp: randomInt(0, 10_000).toString().padStart(4, '0'),
+              // Start OTP and End OTP. The customer's own; no trainer
+              // route ever returns either.
+              ...mintSessionCodes(),
             })),
           },
         },
@@ -570,14 +574,22 @@ export class BookingService {
             // booking. It is the customer's own secret and only ever reaches
             // the customer who owns the booking: `listForCustomer` is scoped
             // by `customerId`, which the controller resolves from the token.
+            // Which of the two leaves the server is `withCustomerCodes`'s
+            // decision, below.
             checkInOtp: true,
+            checkOutOtp: true,
             instructor: { select: { id: true, name: true } },
           },
         },
       },
     });
 
-    return this.questionnaire.withAnswersDue(bookings);
+    return this.questionnaire.withAnswersDue(
+      bookings.map((booking) => ({
+        ...booking,
+        sessions: booking.sessions.map(withCustomerCodes),
+      })),
+    );
   }
 
   // ============================================================== admin side
@@ -677,6 +689,7 @@ export class BookingService {
         },
         sessions: {
           orderBy: { sequence: 'asc' },
+          omit: WITHOUT_SESSION_CODES,
           include: {
             instructor: { select: { id: true, name: true, ratingAvg: true } },
           },
@@ -827,7 +840,11 @@ export class BookingService {
     const afterBookingAnswered =
       await this.questionnaire.afterBookingAnswered(booking.id);
 
-    return { ...booking, afterBookingAnswered };
+    return {
+      ...booking,
+      sessions: booking.sessions.map(withCustomerCodes),
+      afterBookingAnswered,
+    };
   }
 
   // -------------------------------------------------------------------------

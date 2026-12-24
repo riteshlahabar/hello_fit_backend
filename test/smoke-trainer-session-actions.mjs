@@ -1,5 +1,6 @@
 /**
- * Page 32's two buttons — Completed and Cancel (client, 23-11-2026).
+ * Page 32's buttons — Start session, End session (client, 24-12-2026) and
+ * Cancel (client, 23-11-2026). The codes themselves are `smoke:session-otp`.
  *
  * The OTP path, both cancel branches, and that the new status is what every
  * other surface reads: the bucket summary, the filter chips and the earning
@@ -34,36 +35,48 @@ const as = (method, path, body, expect = 200) =>
 // sessionIds: 0,1 COMPLETED · 2 ASSIGNED today · 3 ASSIGNED +4d · 4 CONFIRMED +6d
 const [, , today, later, confirmed] = made.sessionIds;
 
-s.section('page 32 offers both buttons on a live booking');
+s.section('page 32 offers Start and Cancel on a live booking');
 const before = await as('GET', `/app/instructor/bookings/${today}`);
 s.check('status is ASSIGNED', before?.data?.status, 'ASSIGNED');
-s.check('Completed is offered', before?.data?.canComplete, true);
+s.check('Start is offered', before?.data?.canStart, true);
+s.check('End is not, until it has started', before?.data?.canComplete, false);
 s.check('Cancel is offered', before?.data?.canCancel, true);
 
-s.section('a session cannot be completed before its day, even with its code');
+s.section('a session cannot be started or ended before its day, even with its code');
 const early = await as('GET', `/app/instructor/bookings/${later}`);
-s.check('Completed is not offered', early?.data?.canComplete, false);
+s.check('Start is not offered', early?.data?.canStart, false);
+s.check('End is not offered', early?.data?.canComplete, false);
 s.check('Cancel still is', early?.data?.canCancel, true);
-await as('POST', `/app/instructor/bookings/${later}/complete`, { otp: '1234' }, 400);
+await as('POST', `/app/instructor/bookings/${later}/start`, { otp: '1234' }, 400);
+await as('POST', `/app/instructor/bookings/${later}/complete`, { otp: '5678' }, 400);
 s.check('and it stays open', (await as('GET', `/app/instructor/bookings/${later}`))?.data?.status, 'ASSIGNED');
 
-s.section('the code is the proof — a wrong one does not complete');
+s.section('the code is the proof — a wrong one does not start');
 const wrong = await as(
   'POST',
-  `/app/instructor/bookings/${today}/complete`,
+  `/app/instructor/bookings/${today}/start`,
   { otp: '9999' },
   400,
 );
 s.check('rejected as a bad code', s.errorCode(wrong), 'OTP_INVALID');
 const stillOpen = await as('GET', `/app/instructor/bookings/${today}`);
 s.check('status untouched by the failed attempt', stillOpen?.data?.status, 'ASSIGNED');
-await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '12' }, 400);
+await as('POST', `/app/instructor/bookings/${today}/start`, { otp: '12' }, 400);
 
-s.section('Completed — one tap writes COMPLETED and the earning');
+s.section('Start session — IN_PROGRESS, and End session takes its place');
+await as('POST', `/app/instructor/bookings/${today}/start`, { otp: '1234' }, 201);
+const running = await as('GET', `/app/instructor/bookings/${today}`);
+s.check('status is IN_PROGRESS', running?.data?.status, 'IN_PROGRESS');
+s.check('the pill says so', running?.data?.statusLabel, 'IN PROGRESS');
+s.check('Start is gone', running?.data?.canStart, false);
+s.check('End is offered', running?.data?.canComplete, true);
+s.check('a started session cannot be cancelled', running?.data?.canCancel, false);
+
+s.section('End session — one tap writes COMPLETED and the earning');
 const done = await as(
   'POST',
   `/app/instructor/bookings/${today}/complete`,
-  { otp: '1234' },
+  { otp: '5678' },
   201,
 );
 s.check('session id echoed', done?.data?.sessionId, today);
@@ -86,7 +99,7 @@ s.check('the card counts it', list?.data?.[0]?.sessionCounts?.completed, 3);
 s.check('completed chip waits for the last session', (await as('GET', '/app/instructor/bookings?status=completed'))?.data?.length, 0);
 
 s.section('a completed session cannot be completed or cancelled again');
-await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '1234' }, 400);
+await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '5678' }, 400);
 await as(
   'POST',
   `/app/instructor/bookings/${today}/cancel`,
@@ -140,11 +153,13 @@ await s.cleanup(async (db) => {
   const history = await db.bookingStatusHistory.findMany({
     where: { bookingId: made.bookingId },
     select: { sessionId: true, fromStatus: true, toStatus: true, actorType: true },
+    orderBy: { createdAt: 'desc' },
   });
   const of = (id) => history.find((h) => h.sessionId === id);
-  s.check('three rows written', history.length, 3);
+  s.check('four rows written', history.length, 4);
   s.check('completion logged', of(today)?.toStatus, 'COMPLETED');
-  s.check('from its previous status', of(today)?.fromStatus, 'ASSIGNED');
+  s.check('from its previous status', of(today)?.fromStatus, 'IN_PROGRESS');
+  s.check('the start is logged too', history.some((h) => h.sessionId === today && h.toStatus === 'IN_PROGRESS' && h.fromStatus === 'ASSIGNED'), true);
   s.check('actor is the trainer', of(today)?.actorType, 'INSTRUCTOR');
   s.check('no-show logged', of(confirmed)?.toStatus, 'NO_SHOW_CUSTOMER');
   s.check('cancellation logged', of(later)?.toStatus, 'CANCELLED_BY_TEACHER');

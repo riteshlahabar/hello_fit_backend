@@ -1,81 +1,88 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { todayCalendar } from '../../common/dates/calendar';
-import { formatDate } from '../../common/dates/format';
+import { formatDateTime } from '../../common/dates/format';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RefundService } from '../payment/refund.service';
-import { isCompletableByTrainer } from '../trainer-app/trainer-view';
+import {
+  isCompletableByTrainer,
+  isStartableByTrainer,
+} from '../trainer-app/trainer-view';
+import { endRefusal, requireCode, startRefusal } from './session-code.rules';
+import { SessionStartService } from './session-start.service';
 import { SessionService } from './session.service';
 
 /**
- * Page 32's two buttons — **Completed** and **Cancel** (client, 23-11-2026).
- * The trainer closes the booking himself from the detail screen instead of
- * walking the `EN_ROUTE` → check-in → check-out path, which stays on
- * `InstructorController` for the apps that still drive a session day.
+ * Page 32's buttons — **Start session**, **End session** (client,
+ * 24-12-2026) and **Cancel** (client, 23-11-2026).
  *
- * **Completion is OTP-based, geo-fence free** (client, 23-11-2026): the
- * customer reads the 4-digit code off their own app and the trainer types it
- * here. The code is proof that the two of them met, which is what the
- * geo-fence was for, so there is nothing left for it to add.
- */
-
-/**
- * The completable set is `COMPLETABLE_STATUSES` in `trainer-view.ts`, next to
- * the bucket map the screen draws from, so the button's presence and the
- * route's guard can never disagree.
+ * Two codes, both the customer's: the Start OTP opens the session and only
+ * then is the customer shown the End OTP, which closes it and raises the
+ * earning. **No geo-fence on either** (client, 23-11-2026): a code is proof
+ * that the two of them met.
  *
- * `NO_SHOW_TEACHER` is in it on purpose. The auto no-show cron flags an
- * `ASSIGNED` or `EN_ROUTE` session whose check-in never happened
- * (`session-autocomplete.service.ts`) — and under this flow a check-in never
- * happens at all, so a trainer who taps Completed more than `noShowWaitMin`
- * after the end time would otherwise be locked out of his own session. A
- * valid customer code disproves the flag; the correction is written to
- * `booking_status_history` like every other transition. The cron raises no
- * refund when it flags, so nothing has to be unwound.
+ * The statuses each button accepts are in `trainer-view.ts`, next to the
+ * bucket map the screen draws from, so a button's presence and its route's
+ * guard can never disagree.
  */
 @Injectable()
 export class SessionActionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly starts: SessionStartService,
     private readonly refunds: RefundService,
   ) {}
 
-  /** The Completed button. Writes `COMPLETED` and the earning row. */
-  async complete(instructorId: string, sessionId: string, otp: string) {
-    const { checkInOtp, ...session } = await this.requireOwn(
-      instructorId,
-      sessionId,
-    );
+  /** Start session. Writes `IN_PROGRESS` and the start time. */
+  async start(instructorId: string, sessionId: string, otp: string) {
+    const session = await this.requireOwn(instructorId, sessionId);
+    const today = todayCalendar();
 
+    if (!isStartableByTrainer(session.status, session.sessionDate, today)) {
+      throw startRefusal(session, today);
+    }
+
+    requireCode('Start OTP', session.checkInOtp, otp);
+
+    const { checkIn } = await this.starts.begin({
+      session,
+      instructorId,
+      reason:
+        session.status === 'NO_SHOW_TEACHER'
+          ? 'Started with the Start OTP after an automatic no-show flag'
+          : 'Started with the Start OTP',
+    });
+
+    return {
+      sessionId: session.id,
+      status: 'IN_PROGRESS' as const,
+      startedAt: formatDateTime(checkIn.checkInAt),
+    };
+  }
+
+  /** End session. Writes `COMPLETED` and the earning row. */
+  async complete(instructorId: string, sessionId: string, otp: string) {
+    const session = await this.requireOwn(instructorId, sessionId);
     const today = todayCalendar();
 
     if (!isCompletableByTrainer(session.status, session.sessionDate, today)) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message:
-          session.sessionDate.getTime() > today.getTime()
-            ? `This session is on ${formatDate(session.sessionDate)} and cannot be completed before that day`
-            : `A ${session.status} session cannot be completed`,
-      });
+      throw endRefusal(session, today);
     }
 
-    if (!checkInOtp || checkInOtp !== otp) {
-      throw new BadRequestException({
-        code: ErrorCode.OTP_INVALID,
-        message: 'Incorrect session code',
-      });
-    }
+    requireCode('End OTP', session.checkOutOtp, otp);
+
+    const completedAt = new Date();
 
     return this.sessions.completeSession({
       session,
       instructorId,
-      completedAt: new Date(),
+      completedAt,
+      ...(session.checkIn && {
+        actualDurationMin: minutesBetween(session.checkIn.checkInAt, completedAt),
+      }),
       actorType: 'INSTRUCTOR',
-      reason:
-        session.status === 'NO_SHOW_TEACHER'
-          ? 'Completed with the customer code after an automatic no-show flag'
-          : 'Completed with the customer code',
+      reason: 'Completed with the End OTP',
     });
   }
 
@@ -113,7 +120,10 @@ export class SessionActionsService {
         sessionDate: true,
         serviceId: true,
         sessionValue: true,
+        fromMinute: true,
         checkInOtp: true,
+        checkOutOtp: true,
+        checkIn: { select: { checkInAt: true } },
       },
     });
 
@@ -126,4 +136,9 @@ export class SessionActionsService {
 
     return session;
   }
+}
+
+/** Whole minutes, never less than one. */
+function minutesBetween(from: Date, to: Date): number {
+  return Math.max(1, Math.round((to.getTime() - from.getTime()) / 60_000));
 }

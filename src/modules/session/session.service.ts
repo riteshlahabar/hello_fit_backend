@@ -10,15 +10,14 @@ import type { SessionStatus } from '../../generated/prisma/enums';
 import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { haversineKm } from '../../common/geo/distance';
-import {
-  calendarDayOf,
-  sessionStartsAt,
-  todayCalendar,
-} from '../../common/dates/calendar';
+import { calendarDayOf, todayCalendar } from '../../common/dates/calendar';
 import {
   computeEarning,
   resolveCommissionPercent,
 } from '../payout/commission.calculator';
+import { isStartableByTrainer } from '../trainer-app/trainer-view';
+import { requireCode, startRefusal } from './session-code.rules';
+import { SessionStartService } from './session-start.service';
 
 /** How close the teacher must be for the geo-fence to pass (spec 3.4). */
 const GEOFENCE_METRES = 300;
@@ -30,6 +29,7 @@ export class SessionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
+    private readonly starts: SessionStartService,
   ) {}
 
   /** Today's timeline for the teacher (spec 6.3, Today tab). */
@@ -129,6 +129,11 @@ export class SessionService {
       });
     }
 
+    const today = todayCalendar();
+    if (!isStartableByTrainer(session.status, session.sessionDate, today)) {
+      throw startRefusal(session, today);
+    }
+
     const existing = await this.prisma.checkIn.findUnique({
       where: { sessionId },
       select: { id: true },
@@ -141,12 +146,7 @@ export class SessionService {
       });
     }
 
-    if (!session.checkInOtp || session.checkInOtp !== input.otp) {
-      throw new BadRequestException({
-        code: ErrorCode.OTP_INVALID,
-        message: 'Incorrect check-in code',
-      });
-    }
+    requireCode('Start OTP', session.checkInOtp, input.otp);
 
     const address = (session as { address?: { lat: unknown; lng: unknown } })
       .address;
@@ -174,53 +174,19 @@ export class SessionService {
       });
     }
 
-    // Minutes late against the scheduled start, for the punctuality metric.
-    const now = new Date();
-    const scheduledStart = sessionStartsAt(
-      session.sessionDate,
-      session.fromMinute,
-    );
-    const lateMinutes = Math.max(
-      0,
-      Math.round((now.getTime() - scheduledStart.getTime()) / 60_000),
-    );
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const checkIn = await tx.checkIn.create({
-        data: {
-          sessionId,
-          instructorId,
-          checkInAt: now,
-          checkInLat: input.lat,
-          checkInLng: input.lng,
-          geoVerified,
-          otpUsed: true,
-          lateMinutes,
-          overrideReason: geoVerified ? null : input.overrideReason,
-        },
-      });
-
-      await tx.bookingSession.update({
-        where: { id: sessionId },
-        data: { status: 'IN_PROGRESS' },
-      });
-
-      await tx.bookingStatusHistory.create({
-        data: {
-          bookingId: session.bookingId,
-          sessionId,
-          fromStatus: session.status,
-          toStatus: 'IN_PROGRESS',
-          actorType: 'INSTRUCTOR',
-          actorId: instructorId,
-          reason: 'Checked in',
-          remark: geoVerified
-            ? null
-            : `Geo-fence mismatch (${distanceKm ?? 'no fix'} km): ${input.overrideReason}`,
-        },
-      });
-
-      return checkIn;
+    const { checkIn: result, lateMinutes } = await this.starts.begin({
+      session,
+      instructorId,
+      reason: 'Checked in',
+      remark: geoVerified
+        ? null
+        : `Geo-fence mismatch (${distanceKm ?? 'no fix'} km): ${input.overrideReason}`,
+      location: {
+        checkInLat: input.lat,
+        checkInLng: input.lng,
+        geoVerified,
+        overrideReason: geoVerified ? null : input.overrideReason,
+      },
     });
 
     if (!geoVerified) {
@@ -234,12 +200,13 @@ export class SessionService {
 
   /**
    * Check-out completes the session, which is the event that creates the
-   * earning row, so commission is resolved here (spec 3.7).
+   * earning row, so commission is resolved here (spec 3.7). It needs the
+   * customer's End OTP, like page 32's End session (client, 24-12-2026).
    */
   async checkOut(
     instructorId: string,
     sessionId: string,
-    input: { notes?: string },
+    input: { otp: string; notes?: string },
   ) {
     const session = await this.requireOwnSession(instructorId, sessionId);
 
@@ -249,6 +216,8 @@ export class SessionService {
         message: `Cannot check out from status ${session.status}`,
       });
     }
+
+    requireCode('End OTP', session.checkOutOtp, input.otp);
 
     const checkIn = await this.prisma.checkIn.findUnique({
       where: { sessionId },
