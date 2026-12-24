@@ -26,6 +26,7 @@ import { PLACES_PROVIDER } from './places/places.provider';
 import { AvailabilityModule } from '../availability/availability.module';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
+import { FieldEncryptionModule } from '../../common/crypto/field-encryption.module';
 import { SettingsModule } from '../settings/settings.module';
 import { StorageModule } from '../storage/storage.module';
 import { ConfigService } from '@nestjs/config';
@@ -55,6 +56,7 @@ const PLACES_PROVIDER_BINDING: Provider = {
  */
 @Module({
   imports: [
+    FieldEncryptionModule,
     SettingsModule,
     StorageModule,
     AuditModule,

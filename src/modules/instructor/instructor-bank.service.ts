@@ -3,6 +3,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { UpsertBankAccountDto } from './dto/instructor-bank.dto';
 import { formatDateTime } from '../../common/dates/format';
+import { encryptedField } from '../../common/crypto/field-cipher';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 
 /** What the provider's own app and the admin panel are allowed to read back. */
 export interface BankAccountView {
@@ -10,6 +12,10 @@ export interface BankAccountView {
   holderName: string | null;
   bankName: string | null;
   accountNumberMasked: string | null;
+  /** In full: the provider's own, or an admin's who may open the provider. */
+  accountNumber: string | null;
+  /** Why there is no number to show, when the server cannot decrypt it. */
+  accountNumberError?: string;
   ifsc: string | null;
   accountType: string | null;
   upiId: string | null;
@@ -20,6 +26,7 @@ export interface BankAccountView {
 
 /** The shape `view` reads — every column nullable, because only one side is set. */
 interface BankAccountRow {
+  instructorId: string;
   payoutMethod: string;
   holderName: string | null;
   bankName: string | null;
@@ -34,18 +41,28 @@ interface BankAccountRow {
 /**
  * The provider's payout destination. Kept out of `InstructorService`, which is
  * already long, and separate because this is the one table holding an account
- * number: everything that touches it lives here.
+ * number: everything that touches it lives here. The number is encrypted in the
+ * column and plain only in `BankAccountView` (client, 24-12-2026).
  */
 @Injectable()
 export class InstructorBankService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly encryption: FieldEncryptionService,
+  ) {}
 
   async getOwn(userId: string): Promise<BankAccountView | null> {
-    const instructorId = await this.requireInstructorId(userId);
+    return this.getForInstructor(await this.requireInstructorId(userId));
+  }
+
+  /** By id — for the admin detail route, which checks the permission. */
+  async getForInstructor(
+    instructorId: string,
+  ): Promise<BankAccountView | null> {
     const row = await this.prisma.instructorBankAccount.findUnique({
       where: { instructorId },
     });
-    return row ? InstructorBankService.view(row) : null;
+    return row ? this.view(row) : null;
   }
 
   /**
@@ -65,7 +82,12 @@ export class InstructorBankService {
       payoutMethod: dto.payoutMethod,
       holderName: bank ? dto.holderName : null,
       bankName: bank ? dto.bankName : null,
-      accountNumber: bank ? dto.accountNumber : null,
+      accountNumber: bank
+        ? this.encryption.encrypt(
+            dto.accountNumber,
+            encryptedField.bankAccountNumber(instructorId),
+          )
+        : null,
       ifsc: bank ? dto.ifsc : null,
       accountType: bank ? (dto.accountType ?? 'SAVINGS') : null,
       upiId: bank ? null : dto.upiId,
@@ -77,7 +99,7 @@ export class InstructorBankService {
       create: { instructorId, ...data },
       update: data,
     });
-    return InstructorBankService.view(row);
+    return this.view(row);
   }
 
   private async requireInstructorId(userId: string): Promise<string> {
@@ -94,15 +116,22 @@ export class InstructorBankService {
     return profile.id;
   }
 
-  /** Last four digits only — the same rule the app already uses for mobiles. */
-  private static view(row: BankAccountRow): BankAccountView {
+  /** `accountNumberMasked` stays for the apps already installed. */
+  private view(row: BankAccountRow): BankAccountView {
+    const number = this.encryption.reveal(
+      row.accountNumber,
+      encryptedField.bankAccountNumber(row.instructorId),
+    );
+
     return {
       payoutMethod: String(row.payoutMethod),
       holderName: row.holderName,
       bankName: row.bankName,
-      accountNumberMasked: row.accountNumber
-        ? `••••${row.accountNumber.slice(-4)}`
+      accountNumberMasked: number.value
+        ? `••••${number.value.slice(-4)}`
         : null,
+      accountNumber: number.value,
+      ...(number.error && { accountNumberError: number.error }),
       ifsc: row.ifsc,
       accountType: row.accountType === null ? null : String(row.accountType),
       upiId: row.upiId,

@@ -9,6 +9,7 @@ import { PayoutService } from './payout.service';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
 import { SettingsModule } from '../settings/settings.module';
+import { FieldEncryptionModule } from '../../common/crypto/field-encryption.module';
 
 /**
  * Picks the payout rail.
@@ -31,7 +32,12 @@ const gatewayProvider = {
 };
 
 @Module({
-  imports: [SettingsModule, AuditModule, NotificationModule],
+  imports: [
+    FieldEncryptionModule,
+    SettingsModule,
+    AuditModule,
+    NotificationModule,
+  ],
   controllers: [AdminPayoutController, InstructorPayoutController],
   providers: [
     PayoutService,
