@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { paymentsByShownState } from '../payment/shown-payment-state';
 import {
   InstructorStatus,
   KycStatus,
@@ -92,11 +93,8 @@ export class DashboardRepository {
 
   /** Gateway transactions raised in the window: count and total per state. */
   paymentsByState(from: Date, to: Date) {
-    return this.prisma.payment.groupBy({
-      by: ['status'],
-      where: { createdAt: { gte: from, lt: to } },
-      _count: { _all: true },
-      _sum: { amount: true },
+    return paymentsByShownState(this.prisma, {
+      createdAt: { gte: from, lt: to },
     });
   }
 }

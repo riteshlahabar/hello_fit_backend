@@ -2,7 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { Prisma } from '../../generated/prisma/client';
+import { PAYMENT_DETAIL, PAYMENT_ROW } from './admin-payment.select';
 import type { ListPaymentsQueryDto } from './dto/admin-payment.dto';
+import {
+  paymentsByShownState,
+  shownStateOf,
+  shownStateWhere,
+} from './shown-payment-state';
 
 /**
  * One search box over four things an operator might be holding: the booking
@@ -32,13 +38,14 @@ function searchClause(q: string): Prisma.PaymentWhereInput {
  * the booking each belongs to, failures, refund status, summaries. It then
  * says refund initiation "will depend on the selected payment gateway and the
  * agreed refund workflow" — so there is no refund action here, and no capture,
- * retry or adjustment either.
+ * retry or adjustment either. The status a row carries is the one it is shown
+ * with (`shown-payment-state.ts`), so a refunded transaction says so.
  *
  * **`rawPayload` never leaves the server.** It is the verbatim gateway
  * response, kept for reconciliation and disputes, and it can carry card and
  * payer detail. 6.7's own acceptance criteria require that sensitive payment
- * credentials are not exposed through the admin interface, so no select in
- * this file names that column.
+ * credentials are not exposed through the admin interface, so no select here
+ * or in `admin-payment.select.ts` names that column.
  */
 @Injectable()
 export class AdminPaymentService {
@@ -49,7 +56,7 @@ export class AdminPaymentService {
     const limit = query.limit ?? 20;
 
     const where: Prisma.PaymentWhereInput = {
-      ...(query.status && { status: query.status }),
+      ...(query.status && { AND: shownStateWhere(query.status) }),
       ...(query.hasGatewayRef !== undefined &&
         (query.hasGatewayRef
           ? { gatewayPaymentId: { not: null } }
@@ -63,49 +70,16 @@ export class AdminPaymentService {
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
-        select: {
-          id: true,
-          amount: true,
-          method: true,
-          status: true,
-          gateway: true,
-          gatewayOrderId: true,
-          gatewayPaymentId: true,
-          failureReason: true,
-          paidAt: true,
-          createdAt: true,
-          booking: {
-            select: {
-              id: true,
-              code: true,
-              paymentStatus: true,
-              customer: {
-                select: {
-                  id: true,
-                  name: true,
-                  user: { select: { mobile: true } },
-                },
-              },
-              // The provider, from the session rather than the booking: the
-              // customer may request one at booking time
-              // (`CreateBookingDto.instructorId`) or leave it to assignment,
-              // and either way it is the session that carries the answer.
-              sessions: {
-                orderBy: { sequence: 'asc' },
-                take: 1,
-                select: {
-                  instructor: { select: { id: true, name: true } },
-                },
-              },
-            },
-          },
-        },
+        select: PAYMENT_ROW,
       }),
       this.prisma.payment.count({ where }),
     ]);
 
     return {
-      rows,
+      rows: rows.map((row) => ({
+        ...row,
+        status: shownStateOf(row.status, row.booking.paymentStatus),
+      })),
       meta: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
     };
   }
@@ -118,45 +92,7 @@ export class AdminPaymentService {
   async detail(id: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id },
-      select: {
-        id: true,
-        amount: true,
-        method: true,
-        status: true,
-        gateway: true,
-        gatewayOrderId: true,
-        gatewayPaymentId: true,
-        failureReason: true,
-        paidAt: true,
-        createdAt: true,
-        bookingId: true,
-        booking: {
-          select: {
-            id: true,
-            code: true,
-            payable: true,
-            paymentStatus: true,
-            customer: {
-              select: {
-                id: true,
-                name: true,
-                user: { select: { mobile: true, email: true } },
-              },
-            },
-            service: { select: { name: true } },
-            sessions: {
-              orderBy: { sequence: 'asc' },
-              select: {
-                id: true,
-                sequence: true,
-                sessionDate: true,
-                status: true,
-                instructor: { select: { id: true, name: true } },
-              },
-            },
-          },
-        },
-      },
+      select: PAYMENT_DETAIL,
     });
 
     if (!payment) {
@@ -194,7 +130,12 @@ export class AdminPaymentService {
       }),
     ]);
 
-    return { ...payment, invoice, refunds };
+    return {
+      ...payment,
+      status: shownStateOf(payment.status, payment.booking.paymentStatus),
+      invoice,
+      refunds,
+    };
   }
 
   /**
@@ -206,16 +147,11 @@ export class AdminPaymentService {
    */
   async summary(query: ListPaymentsQueryDto) {
     const where: Prisma.PaymentWhereInput = {
-      ...(query.status && { status: query.status }),
+      ...(query.status && { AND: shownStateWhere(query.status) }),
       ...(query.q && searchClause(query.q)),
     };
 
-    const grouped = await this.prisma.payment.groupBy({
-      by: ['status'],
-      where,
-      _count: { _all: true },
-      _sum: { amount: true },
-    });
+    const grouped = await paymentsByShownState(this.prisma, where);
 
     return grouped.map((g) => ({
       status: g.status,

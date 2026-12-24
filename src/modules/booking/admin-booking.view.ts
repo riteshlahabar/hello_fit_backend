@@ -19,9 +19,8 @@
  *     `@db.Date` calendar day → `dd-mm-yyyy`
  *   * anything else is a `timestamptz` → `dd-mm-yyyy HH:mm:ss`
  *
- * **Boundary only.** `cancelForAdmin` calls `getForAdmin` for its own logic
- * and needs real `Date` objects, so this is applied in the controller, never
- * inside the service.
+ * **Boundary only.** Applied in the controller, never inside the service,
+ * whose callers need real `Date` objects.
  */
 import { formatDate, formatDateTime } from '../../common/dates/format';
 

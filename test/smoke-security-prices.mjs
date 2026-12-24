@@ -5,7 +5,7 @@
  *
  * `discount`, `walletApplied`, `distanceKm` and `toMinute` are still accepted
  * — installed apps send some of them — and change nothing. A refund is worked
- * out on what was paid, so a coupon's money never comes back.
+ * out on what was paid, so the GST comes back and a coupon's money never does.
  */
 import { PAYABLE, PRICE, securityWorld } from './security-world.mjs';
 
@@ -27,32 +27,32 @@ try {
   const early = await book({ toMinute: 601 });
   s.check('nor a shorter one', early?.sessions?.[0]?.toMinute, 660);
 
-  s.section('no coupon: the refund is the full session, as before');
+  s.section('no coupon: the refund is all that was paid, GST included');
   await settle(cheap.id);
-  s.check('preview', (await preview(cheap.sessions[0].id))?.refundAmount, PRICE);
-  s.check('refund', (await cancel(cheap.sessions[0].id)).data?.refund?.amount, PRICE);
+  s.check('preview', (await preview(cheap.sessions[0].id))?.refundAmount, PAYABLE);
+  s.check('refund', (await cancel(cheap.sessions[0].id)).data?.refund?.amount, PAYABLE);
 
   s.section('a coupon of 200 on one session');
   const one = await book({ couponCode: coupon.code, discount: 1 });
   s.check('the coupon is the discount', [Number(one?.payable), one?.breakup?.discount], [708, 200]);
   await settle(one.id);
   s.check('the trainer still earns on 800', Number((await session(one.sessions[0].id)).sessionValue), PRICE);
-  s.check('preview', (await preview(one.sessions[0].id))?.refundAmount, 600);
+  s.check('preview', (await preview(one.sessions[0].id))?.refundAmount, 708);
   const twice = await Promise.all([cancel(one.sessions[0].id), cancel(one.sessions[0].id, 'SOURCE'), cancel(one.sessions[0].id)]);
   s.check('one of three wins', twice.filter((r) => r.status === 201).length, 1);
-  s.check('and refunds 600 once', (await refunds(one.id)).map((r) => Number(r.amount)), [600]);
+  s.check('and refunds 708 once', (await refunds(one.id)).map((r) => Number(r.amount)), [708]);
 
   s.section('a coupon on a package of three');
   const three = await book({ packageId: pkg.id, couponCode: coupon.code, weekdays: [1, 3, 5] });
   s.check('three sessions', three?.sessions?.length, 3);
   await settle(three.id);
   const first = (await cancel(three.sessions[0].id)).data?.refund?.amount;
-  s.check('the first gives back its value less its share', first, 733.34);
+  s.check('the first gives back its share of what was paid', first, 865.34);
   s.check('two are still on', (await refunds(three.id)).length, 1);
   await Promise.all([cancel(three.sessions[1].id), cancel(three.sessions[2].id)]);
   const all = await refunds(three.id);
-  s.check('all three: 2400 less 200, to the paisa', all.reduce((sum, r) => sum + paise(r.amount), 0), 220_000);
-  s.check('never more than was paid', 220_000 <= paise(three.payable), true);
+  s.check('all three: 2400 less 200 with GST, to the paisa', all.reduce((sum, r) => sum + paise(r.amount), 0), 259_600);
+  s.check('which is what was paid', paise(three.payable), 259_600);
 
   s.section('a booking from before, with a price the customer had made up');
   const old = await book();

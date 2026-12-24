@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client';
 import type { RefundState, SessionStatus } from '../../generated/prisma/enums';
+import { owedToCustomer } from './owed-to-customer';
 
 /** Sessions that have not run their course, so somebody still expects them. */
 const LIVE_SESSIONS: SessionStatus[] = [
@@ -101,8 +102,10 @@ export async function bookingBlockers(
   const earnings = await tx.earning.count({
     where: { session: { bookingId }, status: { not: 'PAID' } },
   });
+  const owed = await owedToCustomer(tx, bookingId);
 
   return [
+    ...(owed > 0 ? [`₹${owed.toFixed(2)} to give back to the customer`] : []),
     ...(refunds > 0 ? [`${refunds} pending refund(s)`] : []),
     ...(earnings > 0 ? [`${earnings} unpaid trainer earning(s)`] : []),
   ];

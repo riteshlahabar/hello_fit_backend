@@ -1,4 +1,6 @@
 import { Logger, Module } from '@nestjs/common';
+import { AdminCancelController } from './admin-cancel.controller';
+import { AdminCancelService } from './admin-cancel.service';
 import { AdminPaymentController } from './admin-payment.controller';
 import { BillingController } from './billing.controller';
 import { BillingRepository } from './billing.repository';
@@ -6,6 +8,7 @@ import { BillingService } from './billing.service';
 import { AdminPaymentService } from './admin-payment.service';
 import { ConfigService } from '@nestjs/config';
 import { BookingModule } from '../booking/booking.module';
+import { CouponModule } from '../coupon/coupon.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { ManualGateway } from './gateway/manual.gateway';
 import { PAYMENT_GATEWAY } from './gateway/payment-gateway';
@@ -14,6 +17,8 @@ import { InvoiceService } from './invoice.service';
 import { PaymentController, WebhookController } from './payment.controller';
 import { PaymentService } from './payment.service';
 import { RefundService } from './refund.service';
+import { SessionCanceller } from './session-canceller';
+import { SourceRefundService } from './source-refund.service';
 import type { EnvVars } from '../../config/env.validation';
 
 /**
@@ -54,19 +59,23 @@ const gatewayProvider = {
 };
 
 @Module({
-  imports: [BookingModule, WalletModule],
+  imports: [BookingModule, CouponModule, WalletModule],
   controllers: [
+    AdminCancelController,
     AdminPaymentController,
     BillingController,
     PaymentController,
     WebhookController,
   ],
   providers: [
+    AdminCancelService,
     AdminPaymentService,
     BillingService,
     BillingRepository,
     PaymentService,
     RefundService,
+    SessionCanceller,
+    SourceRefundService,
     InvoiceService,
     RazorpayGateway,
     ManualGateway,
