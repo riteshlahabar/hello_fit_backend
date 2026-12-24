@@ -38,22 +38,27 @@ export class BookingExpiryService {
 
     if (expired.length === 0) return;
 
+    const released: typeof expired = [];
+
     for (const booking of expired) {
-      await this.prisma.$transaction(async (tx) => {
+      const isReleased = await this.prisma.$transaction(async (tx) => {
+        // Only while still unpaid: a payment can land after the list was
+        // read. The booking row first, the order a payment takes them in.
+        const { count } = await tx.booking.updateMany({
+          where: { id: booking.id, paymentStatus: 'UNPAID' },
+          data: {
+            paymentStatus: 'FAILED',
+            cancelReason: 'Payment not completed within the hold window',
+            holdExpiresAt: null,
+          },
+        });
+        if (count === 0) return false;
+
         await tx.bookingSession.updateMany({
           where: { bookingId: booking.id, status: 'PENDING_PAYMENT' },
           data: {
             status: 'CANCELLED_BY_ADMIN',
             cancelReason: 'Payment not completed within the hold window',
-          },
-        });
-
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: {
-            paymentStatus: 'FAILED',
-            cancelReason: 'Payment not completed within the hold window',
-            holdExpiresAt: null,
           },
         });
 
@@ -67,12 +72,18 @@ export class BookingExpiryService {
             reason: 'Hold expired before payment',
           })),
         });
+
+        return true;
       });
+
+      if (isReleased) released.push(booking);
     }
+
+    if (released.length === 0) return;
 
     // Sent after the slot is actually back, so the customer is told why the
     // booking they left half-paid has gone (PDF 3.9, payment messages).
-    for (const booking of expired) {
+    for (const booking of released) {
       await this.notifier.paymentFailed(
         booking.id,
         'Payment was not completed within the hold window.',
@@ -80,7 +91,7 @@ export class BookingExpiryService {
     }
 
     this.logger.log(
-      `Released ${expired.length} unpaid booking(s): ${expired
+      `Released ${released.length} unpaid booking(s): ${released
         .map((b) => b.code)
         .join(', ')}`,
     );

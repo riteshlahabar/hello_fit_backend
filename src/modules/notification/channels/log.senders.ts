@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  hideCodes,
+  maskEmail,
+  maskMobile,
+} from '../../../common/privacy/mask';
 import type {
   EmailMessage,
   EmailSender,
@@ -17,6 +22,8 @@ import type {
  * sent — not to simulate failure. A sender that always failed would leave every
  * row in `FAILED` and hide real bugs behind expected noise.
  *
+ * Addresses are masked and codes hidden: a log file outlives the message.
+ *
  * `NotificationModule` refuses to boot into any of these in production, so
  * "ok" can never mean "silently discarded" on a real deployment.
  */
@@ -32,7 +39,7 @@ export class LogPushSender implements PushSender {
   ): Promise<SendOutcome[]> {
     for (const token of tokens) {
       this.logger.log(
-        `[${message.priority}] -> ${token.slice(0, 12)}…  ${message.title} | ${message.body}` +
+        `[${message.priority}] -> ${token.slice(0, 12)}…  ${hideCodes(message.title)} | ${hideCodes(message.body)}` +
           (message.deepLink ? `  deepLink=${message.deepLink}` : ''),
       );
     }
@@ -48,7 +55,7 @@ export class LogSmsSender implements SmsSender {
   private readonly logger = new Logger('Sms:log');
 
   send(mobile: string, text: string): Promise<SendOutcome> {
-    this.logger.log(`-> ${mobile}  ${text}`);
+    this.logger.log(`-> ${maskMobile(mobile)}  ${hideCodes(text)}`);
     return Promise.resolve({ ok: true, messageId: randomUUID() });
   }
 }
@@ -59,7 +66,9 @@ export class LogEmailSender implements EmailSender {
   private readonly logger = new Logger('Email:log');
 
   send(address: string, message: EmailMessage): Promise<SendOutcome> {
-    this.logger.log(`-> ${address}  [${message.subject}] ${message.body}`);
+    this.logger.log(
+      `-> ${maskEmail(address)}  [${hideCodes(message.subject)}] ${hideCodes(message.body)}`,
+    );
     return Promise.resolve({ ok: true, messageId: randomUUID() });
   }
 }

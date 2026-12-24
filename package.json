@@ -84,6 +84,7 @@
     "smoke:commission": "node -r dotenv/config test/smoke-commission.mjs",
     "smoke:trainer-documents": "node -r dotenv/config test/smoke-trainer-documents.mjs",
     "smoke:trainer-registration": "node -r dotenv/config test/smoke-trainer-registration.mjs",
+    "smoke:trainer-rules-signature": "node -r dotenv/config test/smoke-trainer-rules-signature.mjs",
     "smoke:trainer-registration-gate": "node -r dotenv/config test/smoke-trainer-registration-gate.mjs",
     "smoke:trainer-personal": "node -r dotenv/config test/smoke-trainer-personal.mjs",
     "smoke:trainer-certifications": "node -r dotenv/config test/smoke-trainer-certifications.mjs",
@@ -99,6 +100,10 @@
     "smoke:web-booking-flow": "node -r dotenv/config test/smoke-web-booking-flow.mjs",
     "smoke:instructor-services": "node -r dotenv/config test/smoke-instructor-services.mjs",
     "smoke:trainer-publish": "node -r dotenv/config test/smoke-trainer-publish.mjs",
+    "smoke:security-prices": "node -r dotenv/config test/smoke-security-prices.mjs",
+    "smoke:security-races": "node -r dotenv/config test/smoke-security-races.mjs",
+    "smoke:security-access": "node -r dotenv/config test/smoke-security-access.mjs",
+    "smoke:security-admins": "node -r dotenv/config test/smoke-security-admins.mjs",
     "smoke:device-token": "node -r dotenv/config test/smoke-device-token.mjs",
     "smoke:firebase-auth": "node -r dotenv/config test/smoke-firebase-auth.mjs"
   },

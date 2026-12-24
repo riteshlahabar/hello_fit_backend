@@ -11,7 +11,7 @@ import type { Response } from 'express';
 import { Public } from '../../common/decorators/auth.decorators';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { LocalDiskStorage } from './local-disk.storage';
-import { isPublicKey } from './storage.port';
+import { isPublicKey, isSafeKey } from './storage.port';
 
 /**
  * Content type from the key's extension, which `extensionFor` put there.
@@ -63,8 +63,14 @@ export class FileDownloadController {
     // A profile photo is drawn on a public search card and cached by the
     // client; a 15-minute signature would break it. `public/` keys carry a
     // UUID and hold nothing but photos — see `PUBLIC_KEY_PREFIX`.
-    if (!isPublicKey(key) &&
-        !this.storage.verifySignature(key, Number(expires), sig ?? '')) {
+    //
+    // The router has already decoded the path, so `..%2F` is `../` by now: a
+    // key that is not plain names is refused before anything looks at it.
+    if (
+      !isSafeKey(key) ||
+      (!isPublicKey(key) &&
+        !this.storage.verifySignature(key, Number(expires), sig ?? ''))
+    ) {
       // One message for "expired", "tampered" and "never valid": a probing
       // caller should not learn which.
       throw new ForbiddenException({

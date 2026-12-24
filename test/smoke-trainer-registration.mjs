@@ -13,6 +13,7 @@
  */
 import { smoke, day } from './smoke-harness.mjs';
 import { uploadTo } from './multipart-upload.mjs';
+import { signRules } from './signature-fixture.mjs';
 
 const s = smoke();
 const { mobile } = await s.loginCustomer();
@@ -174,16 +175,17 @@ await s.call(
   'instructor',
 );
 
-s.section('submit is refused until the code of conduct is accepted');
+s.section('submit is refused until the code of conduct is accepted and the rules signed');
 const early = await s.call('POST', '/app/instructor/submit', undefined, 400, 'instructor');
 s.check('refusal is the onboarding code', s.errorCode(early), 'ONBOARDING_INCOMPLETE');
 const beforeTick = await onboarding();
-s.check('the code of conduct is the only thing left', beforeTick?.blockedBy,
-  ['Accept the code of conduct']);
+s.check('only the last page is left', beforeTick?.blockedBy,
+  ['Accept the code of conduct', 'Sign the Rules & Regulations']);
 
 const accepted = await s.call('POST', '/app/instructor/code-of-conduct', undefined, 200, 'instructor');
 s.check('acceptedAt is dd-mm-yyyy HH:mm:ss',
   /^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(accepted?.data?.acceptedAt ?? ''), true);
+s.check('the rules are signed', (await signRules(s, token)).status, 200);
 
 const ready = await onboarding();
 s.check('nothing blocks submission now', ready?.blockedBy, []);

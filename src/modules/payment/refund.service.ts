@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -10,12 +11,24 @@ import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { sessionStartsAt } from '../../common/dates/calendar';
 import { WalletService } from '../wallet/wallet.service';
+import { paidSessionValue } from '../booking/discount-share';
 import {
   computeRefund,
   isCancellable,
   type CancelledBy,
 } from '../booking/refund.calculator';
 import { PAYMENT_GATEWAY, type PaymentGateway } from './gateway/payment-gateway';
+import { lockBooking, refundableNow } from './refund-limit';
+
+/** Of a session's booking, what working out a refund needs. */
+const REFUND_BASIS = {
+  paymentStatus: true,
+  discount: true,
+  sessions: {
+    orderBy: { sequence: 'asc' },
+    select: { id: true, sessionValue: true },
+  },
+} as const;
 
 @Injectable()
 export class RefundService {
@@ -32,6 +45,10 @@ export class RefundService {
    * Cancels one session and raises the refund the policy slab produces
    * (spec 3.5). Refund to wallet is instant; refund to source goes out
    * through the gateway and settles in 5 to 7 working days.
+   *
+   * The slab applies to what the customer paid for the session, so a coupon's
+   * share is not refunded. The session is cancelled by a conditional update:
+   * of two requests for the same one, only the first gets any money.
    */
   async cancelSession(params: {
     sessionId: string;
@@ -53,7 +70,8 @@ export class RefundService {
             id: true,
             code: true,
             customerId: true,
-            paymentStatus: true,
+            payable: true,
+            ...REFUND_BASIS,
           },
         },
       },
@@ -77,7 +95,7 @@ export class RefundService {
 
     const outcome = computeRefund(
       {
-        sessionValue: Number(session.sessionValue),
+        sessionValue: paidSessionValue(session.id, session.booking),
         startsAt,
         now: new Date(),
         cancelledBy: params.cancelledBy,
@@ -91,14 +109,27 @@ export class RefundService {
     // Nothing was paid yet, so there is nothing to refund — the slot just
     // goes back.
     const unpaid = session.booking.paymentStatus !== 'PAID';
-    const refundable = !unpaid && outcome.amount > 0;
     const mode = params.mode ?? outcome.mode;
 
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.bookingSession.update({
-        where: { id: session.id },
+      // Before the session row, the order a payment takes them in.
+      await lockBooking(tx, session.booking.id);
+
+      const cancelled = await tx.bookingSession.updateMany({
+        where: { id: session.id, status: session.status },
         data: { status: toStatus, cancelReason: params.reason },
       });
+
+      if (cancelled.count === 0) {
+        throw new ConflictException({
+          code: ErrorCode.DUPLICATE_RESOURCE,
+          message: 'This session has just been updated. Refresh and check it.',
+        });
+      }
+
+      const amount = unpaid
+        ? 0
+        : await refundableNow(tx, session.id, session.booking, outcome.amount);
 
       await tx.bookingStatusHistory.create({
         data: {
@@ -109,7 +140,7 @@ export class RefundService {
           actorType: params.actorType,
           actorId: params.actorType === 'SYSTEM' ? null : params.actorId,
           reason: params.reason,
-          remark: `Slab ${outcome.slab} → ${outcome.percent}% (${outcome.amount})`,
+          remark: `Slab ${outcome.slab} → ${outcome.percent}% (${amount})`,
         },
       });
 
@@ -133,8 +164,8 @@ export class RefundService {
         });
       }
 
-      if (!refundable) {
-        return { refund: null, walletEntry: null };
+      if (amount <= 0) {
+        return { refund: null, walletEntry: null, amount };
       }
 
       const refund = await tx.refund.create({
@@ -142,7 +173,7 @@ export class RefundService {
           bookingId: session.booking.id,
           sessionId: session.id,
           slabApplied: outcome.slab,
-          amount: outcome.amount,
+          amount,
           mode,
           // Wallet credits complete immediately; a card refund waits on the
           // gateway and is marked PROCESSING below.
@@ -157,7 +188,7 @@ export class RefundService {
         walletEntry = await this.wallet.credit(
           {
             customerId: session.booking.customerId,
-            amount: outcome.amount,
+            amount,
             source: 'REFUND',
             referenceType: 'refund',
             referenceId: refund.id,
@@ -182,18 +213,18 @@ export class RefundService {
         );
       }
 
-      return { refund, walletEntry };
+      return { refund, walletEntry, amount };
     });
 
     // Gateway call sits outside the transaction: a slow provider must not
     // hold a database transaction open, and the refund row already records
     // the intent so a failure is recoverable.
     if (result.refund && mode === 'SOURCE') {
-      await this.sendToGateway(result.refund.id, session.booking.id, outcome.amount);
+      await this.sendToGateway(result.refund.id, session.booking.id, result.amount);
     }
 
     this.logger.log(
-      `Session ${session.id} → ${toStatus}; refund ${outcome.amount} (${outcome.slab}, ${mode})`,
+      `Session ${session.id} → ${toStatus}; refund ${result.amount} (${outcome.slab}, ${mode})`,
     );
 
     return {
@@ -202,7 +233,7 @@ export class RefundService {
       refund: {
         slab: outcome.slab,
         percent: outcome.percent,
-        amount: unpaid ? 0 : outcome.amount,
+        amount: result.amount,
         goodwillCredit: outcome.goodwillCredit,
         mode,
         applied: Boolean(result.refund),
@@ -226,7 +257,7 @@ export class RefundService {
       },
       include: {
         checkIn: { select: { id: true } },
-        booking: { select: { paymentStatus: true } },
+        booking: { select: REFUND_BASIS },
       },
     });
 
@@ -239,7 +270,7 @@ export class RefundService {
 
     const outcome = computeRefund(
       {
-        sessionValue: Number(session.sessionValue),
+        sessionValue: paidSessionValue(session.id, session.booking),
         startsAt: sessionStartsAt(session.sessionDate, session.fromMinute),
         now: new Date(),
         cancelledBy: 'CUSTOMER',

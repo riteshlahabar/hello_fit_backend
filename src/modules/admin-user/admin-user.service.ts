@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AdminUserRepository } from './admin-user.repository';
+import { assertMayTouchRoles } from './super-admin.rule';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type {
@@ -37,7 +38,7 @@ const SUPER_ADMIN_SLUG = 'super-admin';
  * there was no way to create an `AdminUser`, so every admin shared one login
  * and the audit trail could not attribute anything to a person.
  *
- * Four rules the whole module is built around:
+ * Five rules the whole module is built around:
  *
  * 1. **Nobody can lock everybody out.** Deleting, suspending or demoting the
  *    last active super admin is refused.
@@ -49,6 +50,8 @@ const SUPER_ADMIN_SLUG = 'super-admin';
  *    valid refresh token keeps renewing it.
  * 4. **Password hashes never leave the repository.** Every read goes through a
  *    select that omits `passwordHash` and `twoFactorSecret`.
+ * 5. **A super admin is managed by a super admin only**, and so is the
+ *    granting of that role — `super-admin.rule.ts`.
  */
 @Injectable()
 export class AdminUserService {
@@ -131,7 +134,8 @@ export class AdminUserService {
       });
     }
 
-    await this.requireRole(dto.roleId);
+    const role = await this.requireRole(dto.roleId);
+    await assertMayTouchRoles(this.repo, actor.adminUserId, [role.slug]);
     if (dto.branchId) await this.requireUsableBranch(dto.branchId);
 
     const admin = await this.repo.create({
@@ -160,12 +164,14 @@ export class AdminUserService {
 
   async update(id: string, dto: UpdateAdminUserDto, actor: AdminActor) {
     const before = await this.get(id);
+    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
 
     if (dto.roleId && dto.roleId !== before.roleId) {
       if (id === actor.adminUserId) {
         this.selfAction('You cannot change your own role');
       }
-      await this.requireRole(dto.roleId);
+      const role = await this.requireRole(dto.roleId);
+      await assertMayTouchRoles(this.repo, actor.adminUserId, [role.slug]);
       await this.assertNotLastSuperAdmin(before, 'change the role of');
     }
 
@@ -220,6 +226,7 @@ export class AdminUserService {
     actor: AdminActor,
   ) {
     const before = await this.get(id);
+    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
 
     if (id === actor.adminUserId) {
       this.selfAction('You cannot change your own account status');
@@ -253,6 +260,7 @@ export class AdminUserService {
 
   async remove(id: string, actor: AdminActor) {
     const before = await this.get(id);
+    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
 
     if (id === actor.adminUserId) {
       this.selfAction('You cannot delete your own account');
@@ -292,6 +300,7 @@ export class AdminUserService {
     actor: AdminActor,
   ) {
     const target = await this.get(id);
+    await assertMayTouchRoles(this.repo, actor.adminUserId, [target.role.slug]);
 
     await this.repo.update(id, {
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),

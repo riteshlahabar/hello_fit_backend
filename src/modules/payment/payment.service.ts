@@ -10,11 +10,21 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { BookingService } from '../booking/booking.service';
+import { markBookingPaid } from '../booking/mark-paid';
 import { WalletService } from '../wallet/wallet.service';
 import { InvoiceService } from './invoice.service';
 import { PAYMENT_GATEWAY, type PaymentGateway } from './gateway/payment-gateway';
 import { devSettlementFor } from './dev-settle';
+import { webhookEventId } from './webhook-event-id';
 import { BookingNotifications } from '../booking/booking.notifications';
+
+const BY_SYSTEM = { actorId: '', actorType: 'SYSTEM' } as const;
+
+const alreadyPaid = () =>
+  new ConflictException({
+    code: ErrorCode.DUPLICATE_RESOURCE,
+    message: 'This booking is already paid',
+  });
 
 @Injectable()
 export class PaymentService {
@@ -206,14 +216,22 @@ export class PaymentService {
   /**
    * Pays entirely from wallet balance — no gateway involved. Used when the
    * customer has enough credit, typically after a refund.
+   *
+   * One transaction, and the booking is claimed before the wallet is touched:
+   * whatever fails, nothing was taken and the booking is still unpaid.
    */
   async payFromWallet(customerId: string, bookingId: string) {
     const booking = await this.requireUnpaidBooking(customerId, bookingId);
     const amount = Number(booking.payable);
 
-    const payment = await this.prisma.$transaction(async (tx) => {
-      // Debit first: if the balance is short this throws and nothing else
-      // happens.
+    const paid = await this.prisma.$transaction(async (tx) => {
+      const sessions = await markBookingPaid(tx, booking.id, BY_SYSTEM, [
+        'PAID',
+        'FAILED',
+      ]);
+      if (!sessions) throw alreadyPaid();
+
+      // A short balance throws here and undoes the claim above.
       await this.wallet.debit(
         {
           customerId,
@@ -226,7 +244,7 @@ export class PaymentService {
         tx,
       );
 
-      return tx.payment.create({
+      const payment = await tx.payment.create({
         data: {
           bookingId: booking.id,
           gateway: 'WALLET',
@@ -236,31 +254,38 @@ export class PaymentService {
           paidAt: new Date(),
         },
       });
-    });
 
-    const invoice = await this.prisma.$transaction((tx) =>
-      this.invoices.createForBooking(tx, {
+      const invoice = await this.invoices.createForBooking(tx, {
         id: booking.id,
         taxableValue: Number(booking.payable) - Number(booking.tax),
         tax: Number(booking.tax),
         total: Number(booking.payable),
-      }),
+      });
+
+      return { sessions, payment, invoice };
+    });
+
+    const confirmed = await this.booking.offerPaidSessions(
+      booking,
+      paid.sessions,
+      paid.invoice.invoiceNo,
     );
 
-    const confirmed = await this.booking.confirmPayment(
-      booking.id,
-      customerId,
-      'SYSTEM',
-      invoice.invoiceNo,
-    );
-
-    return { paymentId: payment.id, status: 'CAPTURED', invoice, ...confirmed };
+    return {
+      paymentId: paid.payment.id,
+      status: 'CAPTURED',
+      invoice: paid.invoice,
+      ...confirmed,
+    };
   }
 
   /**
    * Shared settlement path for the client verify and the webhook: mark the
    * payment captured, raise the invoice, then confirm the booking (which
    * releases its sessions into the assignment queue).
+   *
+   * Payment and booking are each claimed by a conditional update, so the two
+   * callers arriving together settle once.
    */
   private async settle(input: {
     paymentId: string;
@@ -272,12 +297,12 @@ export class PaymentService {
   }) {
     const booking = await this.prisma.booking.findUniqueOrThrow({
       where: { id: input.bookingId },
-      select: { id: true, code: true, payable: true, tax: true, customerId: true },
+      select: { id: true, code: true, payable: true, tax: true },
     });
 
-    const { invoice } = await this.prisma.$transaction(async (tx) => {
-      await tx.payment.update({
-        where: { id: input.paymentId },
+    const settled = await this.prisma.$transaction(async (tx) => {
+      const captured = await tx.payment.updateMany({
+        where: { id: input.paymentId, status: { not: 'CAPTURED' } },
         data: {
           status: 'CAPTURED',
           gatewayPaymentId: input.gatewayPaymentId,
@@ -287,21 +312,42 @@ export class PaymentService {
           idempotencyKey: input.idempotencyKey,
         },
       });
+      if (captured.count === 0) return 'REPLAY' as const;
 
-      const created = await this.invoices.createForBooking(tx, {
+      // Paid another way meanwhile. The gateway has the money, so the capture
+      // above is kept as a record; there is no second invoice.
+      const sessions = await markBookingPaid(tx, booking.id, BY_SYSTEM);
+      if (!sessions) return 'PAID_TWICE' as const;
+
+      const invoice = await this.invoices.createForBooking(tx, {
         id: booking.id,
         taxableValue: Number(booking.payable) - Number(booking.tax),
         tax: Number(booking.tax),
         total: Number(booking.payable),
       });
 
-      return { invoice: created };
+      return { invoice, sessions };
     });
 
-    const confirmed = await this.booking.confirmPayment(
-      booking.id,
-      booking.customerId,
-      'SYSTEM',
+    if (settled === 'REPLAY') {
+      return {
+        paymentId: input.paymentId,
+        status: 'CAPTURED' as const,
+        replayed: true,
+      };
+    }
+
+    if (settled === 'PAID_TWICE') {
+      this.logger.error(
+        `Payment ${input.paymentId} was captured for ${booking.code}, which was already paid — it needs refunding by hand`,
+      );
+      throw alreadyPaid();
+    }
+
+    const { invoice } = settled;
+    const confirmed = await this.booking.offerPaidSessions(
+      booking,
+      settled.sessions,
       invoice.invoiceNo,
     );
 
@@ -322,7 +368,11 @@ export class PaymentService {
    * every event is recorded in `webhook_events` keyed on the provider's event
    * id — a replayed delivery is stored once and processed once (spec 8.1).
    */
-  async handleWebhook(rawBody: string, signature: string) {
+  async handleWebhook(
+    rawBody: string,
+    signature: string,
+    eventIdHeader?: string,
+  ) {
     if (!this.gateway.verifyWebhookSignature(rawBody, signature)) {
       this.logger.warn('Rejected webhook with an invalid signature');
       throw new BadRequestException({
@@ -337,10 +387,7 @@ export class PaymentService {
       id?: string;
     };
 
-    const eventId =
-      event.id ??
-      (event.payload?.payment?.entity?.id as string | undefined) ??
-      `unknown-${Date.now()}`;
+    const eventId = webhookEventId(eventIdHeader, event, rawBody);
 
     // Dedupe on (provider, eventId). A second delivery hits the unique index
     // and is acknowledged without being processed again.
@@ -449,12 +496,7 @@ export class PaymentService {
       });
     }
 
-    if (booking.paymentStatus === 'PAID') {
-      throw new ConflictException({
-        code: ErrorCode.DUPLICATE_RESOURCE,
-        message: 'This booking is already paid',
-      });
-    }
+    if (booking.paymentStatus === 'PAID') throw alreadyPaid();
 
     if (booking.paymentStatus === 'FAILED') {
       throw new BadRequestException({

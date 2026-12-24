@@ -24,9 +24,25 @@ export const STORAGE_PORT = Symbol('STORAGE_PORT');
  */
 export const PUBLIC_KEY_PREFIX = 'public/';
 
-/** True for keys the download route serves without checking a signature. */
+/** One folder or file name: what our own keys are made of, and nothing else. */
+const KEY_SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/**
+ * True for a key this code could have written: plain names joined by `/`.
+ * Refuses `..` and `.`, an empty segment, a backslash, a drive letter, and a
+ * `%` — which is what is left of a path that was encoded twice.
+ */
+export const isSafeKey = (key: string): boolean =>
+  key.split('/').every((segment) => KEY_SEGMENT.test(segment));
+
+/**
+ * True for keys the download route serves without checking a signature.
+ *
+ * The prefix alone is not proof: `public/../instructors/…` starts with it and
+ * lands on a private document.
+ */
 export const isPublicKey = (key: string): boolean =>
-  key.startsWith(PUBLIC_KEY_PREFIX);
+  key.startsWith(PUBLIC_KEY_PREFIX) && isSafeKey(key);
 
 export interface StoredObject {
   /**

@@ -4,7 +4,7 @@ import { dirname, join, normalize, resolve, sep } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvVars } from '../../config/env.validation';
-import { isPublicKey } from './storage.port';
+import { isPublicKey, PUBLIC_KEY_PREFIX } from './storage.port';
 import type {
   PutObjectInput,
   StoragePort,
@@ -95,7 +95,8 @@ export class LocalDiskStorage implements StoragePort {
 
   /** The permanent link for a `public/` object. See `StoragePort.publicUrl`. */
   publicUrl(key: string): string {
-    if (!isPublicKey(key)) {
+    // The bare prefix is asked for too, to turn a stored URL back into a key.
+    if (key !== PUBLIC_KEY_PREFIX && !isPublicKey(key)) {
       throw new Error(`Refusing to build an unsigned URL for ${key}`);
     }
     return `${this.baseUrl}/api/v1/files/${encodeURI(key)}`;
