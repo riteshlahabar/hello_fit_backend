@@ -19,6 +19,7 @@
 const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000/api/v1';
 const mobile = '9' + String(Date.now()).slice(-9);
 import { auditedActionCount, withTemporaryAdmin } from './admin-fixture.mjs';
+import { signRules } from './signature-fixture.mjs';
 
 let token = '';
 let adminToken = '';
@@ -210,9 +211,11 @@ check('a tampered signature is refused', tampered.status, 403);
 // ------------------------------------------------------------- 5. submit
 console.log('\n--- code of conduct, then submit ---');
 const stillBlocked = await call('POST', '/app/instructor/submit', null, 400);
-check('blocked only on the code of conduct now', stillBlocked?.error?.details?.length, 1);
+check('blocked on the code of conduct and the signature', stillBlocked?.error?.details?.length, 2);
 
 await call('POST', '/app/instructor/code-of-conduct', null, 200);
+const sign = await signRules({ call: (m, p) => call(m, p) }, token);
+check('the rules are signed', sign.status, 200);
 const submitted = await call('POST', '/app/instructor/submit', null, 200);
 check('stage advanced', submitted?.data?.onboarding?.stage, 'DOCUMENTS_SUBMITTED');
 check('kyc is pending review', submitted?.data?.kycStatus, 'PENDING');

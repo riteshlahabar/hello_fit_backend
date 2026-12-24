@@ -23,6 +23,10 @@ import { InstructorServiceLocationService } from './instructor-service-location.
 import { GooglePlacesClient } from './places/google-places.client';
 import { StubPlacesProvider } from './places/stub-places.provider';
 import { PLACES_PROVIDER } from './places/places.provider';
+import { AdminInstructorRulesController } from './rules/admin-instructor-rules.controller';
+import { InstructorRulesController } from './rules/instructor-rules.controller';
+import { RulesSignatureRepository } from './rules/rules-signature.repository';
+import { RulesSignatureService } from './rules/rules-signature.service';
 import { AvailabilityModule } from '../availability/availability.module';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -70,6 +74,8 @@ const PLACES_PROVIDER_BINDING: Provider = {
     InstructorServiceLocationController,
     AdminInstructorController,
     AdminInstructorDecisionsController,
+    InstructorRulesController,
+    AdminInstructorRulesController,
   ],
   providers: [
     InstructorService,
@@ -88,6 +94,8 @@ const PLACES_PROVIDER_BINDING: Provider = {
     ProfileCompletionService,
     InstructorDocumentRepository,
     DocumentExpiryService,
+    RulesSignatureService,
+    RulesSignatureRepository,
   ],
   exports: [InstructorService, ProfileCompletionService],
 })

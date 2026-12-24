@@ -84,6 +84,7 @@
     "smoke:commission": "node -r dotenv/config test/smoke-commission.mjs",
     "smoke:trainer-documents": "node -r dotenv/config test/smoke-trainer-documents.mjs",
     "smoke:trainer-registration": "node -r dotenv/config test/smoke-trainer-registration.mjs",
+    "smoke:trainer-rules-signature": "node -r dotenv/config test/smoke-trainer-rules-signature.mjs",
     "smoke:trainer-registration-gate": "node -r dotenv/config test/smoke-trainer-registration-gate.mjs",
     "smoke:trainer-personal": "node -r dotenv/config test/smoke-trainer-personal.mjs",
     "smoke:trainer-certifications": "node -r dotenv/config test/smoke-trainer-certifications.mjs",

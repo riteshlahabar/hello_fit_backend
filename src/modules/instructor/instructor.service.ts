@@ -13,6 +13,8 @@ import { canSubmitForReview, deriveKycStatus } from './onboarding';
 import { policyForProfile } from './onboarding-policy';
 import { assertExperienceOption } from './experience-option.rules';
 import { isRegistered } from './registration';
+import { withSignature, withSignatureView } from './rules/rules-signature.gate';
+import { RulesSignatureService } from './rules/rules-signature.service';
 import { pickProfileContactFields } from './profile-contact-fields';
 import { assertPersonalRules } from './profile-personal.rules';
 import { SettingsService } from '../settings/settings.service';
@@ -49,6 +51,7 @@ export class InstructorService {
     private readonly serviceLocations: InstructorServiceLocationRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
+    private readonly signatures: RulesSignatureService,
   ) {}
 
   /**
@@ -107,7 +110,7 @@ export class InstructorService {
     );
 
     return {
-      ...this.decorate(rest, documents, extras),
+      ...(await this.decorate(rest, documents, extras)),
       email: user?.email ?? null,
       serviceAreaCount,
     };
@@ -198,7 +201,10 @@ export class InstructorService {
 
     const policy = policyForProfile(this.settings, profile);
     const documents = await this.repo.listDocuments(profile.id);
-    const gate = canSubmitForReview(policy, profile, documents);
+    const gate = withSignature(
+      canSubmitForReview(policy, profile, documents),
+      await this.signatures.settled(profile),
+    );
 
     if (!gate.ok) {
       throw new BadRequestException({
@@ -222,16 +228,17 @@ export class InstructorService {
     return this.decorate(updated, documents);
   }
 
-  private decorate(
-    profile: Parameters<typeof decorateProfile>[1],
+  private async decorate(
+    profile: Parameters<typeof decorateProfile>[1] & { id: string },
     documents: Parameters<typeof decorateProfile>[2],
     extras?: Parameters<typeof decorateProfile>[3],
   ) {
-    return decorateProfile(
+    const view = decorateProfile(
       policyForProfile(this.settings, profile),
       profile,
       documents,
       extras,
     );
+    return withSignatureView(view, await this.signatures.settled(profile));
   }
 }
