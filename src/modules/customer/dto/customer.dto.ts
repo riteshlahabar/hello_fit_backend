@@ -13,6 +13,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { Gender } from '../../../generated/prisma/enums';
+import { IsNotFutureDate } from '../../../common/validation/birth-date';
 import {
   PINCODE_MESSAGE,
   PINCODE_RE,
@@ -56,6 +57,7 @@ export class UpdateCustomerProfileDto {
   /** Calendar date (YYYY-MM-DD). Stored on a @db.Date column. */
   @IsOptional()
   @IsISO8601({ strict: true })
+  @IsNotFutureDate()
   dob?: string;
 
   @IsOptional()

@@ -39,6 +39,7 @@
     "smoke:masters": "node -r dotenv/config test/smoke-masters.mjs",
     "smoke:admin-trainer-page": "node -r dotenv/config test/smoke-admin-trainer-page.mjs",
     "smoke:admin-customers": "node -r dotenv/config test/smoke-admin-customers.mjs",
+    "smoke:admin-clear-fields": "node -r dotenv/config test/smoke-admin-clear-fields.mjs",
     "smoke:admin-delete": "node -r dotenv/config test/smoke-admin-delete.mjs",
     "smoke:admin-bookings": "node -r dotenv/config test/smoke-admin-bookings.mjs",
     "smoke:admin-catalog": "node -r dotenv/config test/smoke-admin-catalog.mjs",

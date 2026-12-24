@@ -93,9 +93,11 @@ export class AdminLoginService {
 
 type AdminWithRole = {
   id: string;
+  name: string;
   branchId: string | null;
   role: {
     slug: string;
+    name: string;
     rolePermissions: { permission: { module: string; action: string } }[];
   };
 };
@@ -106,6 +108,8 @@ function claims(admin: AdminWithRole): AccessTokenPayload {
     aud: 'admin',
     roles: [],
     role: admin.role.slug,
+    name: admin.name,
+    roleName: admin.role.name,
     perms: admin.role.rolePermissions.map(
       (rp) => `${rp.permission.module}:${rp.permission.action}`,
     ),
