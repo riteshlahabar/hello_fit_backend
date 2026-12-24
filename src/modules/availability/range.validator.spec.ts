@@ -80,7 +80,20 @@ describe('rangeErrors — slots', () => {
     const errors = errorsFor({
       slots: [{ startMinute: at(9, 5), endMinute: at(12) }],
     });
-    expect(errors).toContain('Slot 1: times must fall on 30-minute steps');
+    expect(errors).toContain('Slot 1: times must fall on 15-minute steps');
+  });
+
+  it('accepts 12:00-13:00 with 13:15-14:15 after the gap, not 13:10', () => {
+    const noon = { startMinute: at(12), endMinute: at(13) };
+    const after = (minute: number) => ({
+      startMinute: at(13, minute),
+      endMinute: at(14, minute),
+    });
+
+    expect(errorsFor({ slots: [noon, after(15)] })).toEqual([]);
+    expect(errorsFor({ slots: [noon, after(10)] })).toEqual([
+      'Slot 2: times must fall on 15-minute steps',
+    ]);
   });
 
   it('refuses a slot outside the institute window', () => {
