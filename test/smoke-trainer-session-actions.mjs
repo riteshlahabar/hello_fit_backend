@@ -108,6 +108,18 @@ await as(
 );
 
 s.section('Cancel, client absent — NO_SHOW_CUSTOMER, charged per policy');
+// Its own day is six days off: nobody can be absent from it yet.
+await as(
+  'POST',
+  `/app/instructor/bookings/${confirmed}/cancel`,
+  { reason: 'Client was not available at the address', clientAbsent: true },
+  400,
+);
+await s.cleanup((db) =>
+  db.bookingSession.update({
+    where: { id: confirmed },
+    data: { sessionDate: new Date(Date.now() - 86_400_000) },
+  }));
 const absent = await as(
   'POST',
   `/app/instructor/bookings/${confirmed}/cancel`,

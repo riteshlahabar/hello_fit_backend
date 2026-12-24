@@ -13,7 +13,7 @@ import {
 } from '../../common/decorators/auth.decorators';
 import { InstructorContextService } from '../trainer-app/instructor-context.service';
 import { SessionActionsService } from './session-actions.service';
-import { SessionCodeDto, SessionCodeThrottle } from './session-code.input';
+import { SessionCodeDto } from './session-code.input';
 
 /**
  * The reason is compulsory and free text, as on page 34 — the options the
@@ -49,7 +49,6 @@ export class SessionActionsController {
 
   /** Start session — the customer's Start OTP. */
   @Post('bookings/:id/start')
-  @SessionCodeThrottle()
   async start(
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) sessionId: string,
@@ -65,7 +64,6 @@ export class SessionActionsController {
 
   /** End session — the customer's End OTP. */
   @Post('bookings/:id/complete')
-  @SessionCodeThrottle()
   async complete(
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) sessionId: string,

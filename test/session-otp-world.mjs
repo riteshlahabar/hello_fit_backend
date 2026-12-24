@@ -2,7 +2,7 @@
  * Two trainer-app worlds — a trainer and a customer each — for
  * `smoke-session-otp.mjs`, plus extra sessions on the first one's booking:
  * the states a deploy can meet, each on its own row because a session takes
- * only ten codes in fifteen minutes.
+ * only five wrong codes before it is locked.
  */
 import { createWorld, removeWorld } from './trainer-app-fixture.mjs';
 
