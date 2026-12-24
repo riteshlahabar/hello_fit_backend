@@ -56,6 +56,7 @@
     "smoke:serviceability": "node -r dotenv/config test/smoke-serviceability.mjs",
     "smoke:favourites": "node -r dotenv/config test/smoke-favourites.mjs",
     "smoke:billing": "node -r dotenv/config test/smoke-billing.mjs",
+    "smoke:receipt": "node -r dotenv/config test/smoke-receipt.mjs",
     "backfill:address-areas": "node -r dotenv/config test/backfill-address-areas.mjs",
     "otp:clear": "node -r dotenv/config test/clear-otp-window.mjs",
     "smoke:web-bookings": "node -r dotenv/config test/smoke-web-bookings.mjs",
@@ -127,6 +128,7 @@
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.9",
     "exceljs": "^4.4.0",
+    "pdfkit": "0.21.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
@@ -140,6 +142,7 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
+    "@types/pdfkit": "0.17.7",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
     "jest": "^30.0.0",
