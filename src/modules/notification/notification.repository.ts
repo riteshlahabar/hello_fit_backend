@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SUPER_ADMIN_SLUG } from '../../common/guards/permissions.guard';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type {
@@ -338,10 +339,25 @@ export class NotificationRepository {
    * `AdminUser` is a standalone table. An earlier version of this filtered
    * `user.roles has 'ADMIN'`, which Prisma rejected at runtime and took the
    * whole document-rejection request down with it.
+   *
+   * With a `permission` ("module:action"), only the admins whose role holds
+   * it; Super Admin always does, as in `PermissionsGuard`.
    */
-  findAdminRecipients() {
+  findAdminRecipients(permission?: string) {
+    const [module, action] = permission?.split(':') ?? [];
     return this.prisma.adminUser.findMany({
-      where: { status: 'ACTIVE', deletedAt: null },
+      where: {
+        status: 'ACTIVE',
+        deletedAt: null,
+        ...(permission && {
+          role: {
+            OR: [
+              { slug: SUPER_ADMIN_SLUG },
+              { rolePermissions: { some: { permission: { module, action } } } },
+            ],
+          },
+        }),
+      },
       select: { id: true, email: true, mobile: true },
     });
   }

@@ -107,6 +107,21 @@ s.section('search leads somewhere real');
 s.check('no "will be built next" toast copy', html.includes('will be built next'), false);
 s.check('Find your trainer links to the page', html.includes('href="/find-a-trainer"'), true);
 
+// The search opens Find a Trainer with ids for filters. Until 24-12-2026 it
+// opened /booking with the typed place, which nothing read.
+const places = await s.call('GET', '/serviceability/areas', undefined, 200, 'none');
+const area = places?.data?.[0];
+s.check('"Where?" suggests the served areas', html.includes('id="placeOptions"') && html.includes(`${escape(area.name)}, ${escape(area.cityName)}`), true);
+
+const service = svcs.data[0];
+const results = await fetch(`${SITE}/find-a-trainer?serviceId=${service.id}&cityId=${area.cityId}&areaId=${area.id}`).then((r) => r.text());
+s.check('the place is set on the results page', results.includes(`value="${area.id}" selected=""`), true);
+s.check('and so is the service', results.includes(`value="${service.id}" selected=""`), true);
+s.check('a filter does not start a booking', results.includes('You are booking'), false);
+
+const gone = await fetch(`${SITE}/find-a-trainer?areaId=${crypto.randomUUID()}`).then((r) => r.text());
+s.check('a place we do not serve is said', gone.includes('is not one we serve now'), true);
+
 s.section('cleanup');
 
 await s.cleanup((db) => db.serviceCategory.deleteMany({ where: { id: made.categoryId } }));

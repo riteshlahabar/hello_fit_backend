@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { servesPlace } from './provider-place';
 import { PUBLIC_OFFERING, PUBLIC_PROVIDER } from './provider-visibility';
 import { OFFERING_PRICE_ORDER } from '../catalog/service-order';
 import type { Prisma } from '../../generated/prisma/client';
@@ -53,8 +54,10 @@ export class ProviderSearchRepository {
   private where(
     query: SearchProvidersQueryDto,
     experienceIn?: string[],
+    cityName?: string | null,
   ): Prisma.InstructorProfileWhereInput {
     const offering = this.offeringWhere(query, { withPrice: true });
+    const place = servesPlace({ areaId: query.areaId, cityId: query.cityId, cityName });
 
     return {
       ...PUBLIC_PROVIDER,
@@ -63,20 +66,8 @@ export class ProviderSearchRepository {
 
       ...(query.minRating ? { ratingAvg: { gte: query.minRating } } : {}),
 
-      ...(query.areaId || query.cityId
-        ? {
-            instructorServiceAreas: {
-              some: {
-                ...(query.areaId ? { areaId: query.areaId } : {}),
-                area: {
-                  isActive: true,
-                  deletedAt: null,
-                  ...(query.cityId ? { cityId: query.cityId } : {}),
-                },
-              },
-            },
-          }
-        : {}),
+      // Under `AND`, because the text search below owns the top-level `OR`.
+      ...(place ? { AND: [place] } : {}),
 
       ...(query.q
         ? {
@@ -112,7 +103,14 @@ export class ProviderSearchRepository {
     take: number,
     experienceIn?: string[],
   ) {
-    const where = this.where(query, experienceIn);
+    const city =
+      query.cityId && !query.areaId
+        ? await this.prisma.city.findFirst({
+            where: { id: query.cityId, isActive: true, deletedAt: null },
+            select: { name: true },
+          })
+        : null;
+    const where = this.where(query, experienceIn, city?.name);
 
     const [rows, total] = await Promise.all([
       this.prisma.instructorProfile.findMany({
