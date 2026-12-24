@@ -23,6 +23,8 @@ import {
 } from './review.calculator';
 import type { SubmitReviewDto } from './dto/review.dto';
 import type { ListReviewsQueryDto } from './dto/admin-review.dto';
+import { adminReviewOrder, adminReviewWhere } from './review-admin.query';
+import { OFF_HOME_PAGE, homeBlockedReason } from './review-home.rules';
 
 type Tx = Prisma.TransactionClient;
 
@@ -321,6 +323,8 @@ export class ReviewService {
           : {}),
         state: flags.length > 0 ? 'FLAGGED' : review.state,
         flagReason: flags.length > 0 ? flags.join(', ') : null,
+        // The admin approved the old words, not these.
+        ...OFF_HOME_PAGE,
       },
     });
 
@@ -598,23 +602,12 @@ export class ReviewService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const where: Prisma.ReviewWhereInput = {
-      deletedAt: null,
-      // The two admin screens are this filter. Without it the internal
-      // instructor-to-customer review, and its confidential note, would
-      // surface on the customer-review screen.
-      ...(query.direction && { direction: query.direction }),
-      ...(query.state && { state: query.state }),
-      ...(query.rating && { overallRating: query.rating }),
-      ...(query.q && {
-        booking: { code: { contains: query.q, mode: 'insensitive' } },
-      }),
-    };
+    const where = adminReviewWhere(query);
 
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.review.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: adminReviewOrder(query),
         skip: (page - 1) * limit,
         take: limit,
         select: {
@@ -635,8 +628,16 @@ export class ReviewService {
           reply: true,
           publishedAt: true,
           createdAt: true,
+          updatedAt: true,
+          homeApprovedAt: true,
           booking: { select: { id: true, code: true } },
-          session: { select: { id: true, sessionDate: true } },
+          session: {
+            select: {
+              id: true,
+              sessionDate: true,
+              service: { select: { name: true } },
+            },
+          },
           reports: {
             where: { state: 'OPEN' },
             select: { id: true, reason: true },
@@ -664,13 +665,20 @@ export class ReviewService {
     const instructorById = new Map(instructors.map((i) => [i.id, i.name]));
 
     return {
-      rows: rows.map((r) => {
+      rows: rows.map(({ homeApprovedAt, ...r }) => {
         const customerId =
           r.direction === 'CUSTOMER_TO_INSTRUCTOR' ? r.authorId : r.subjectId;
         const instructorId =
           r.direction === 'CUSTOMER_TO_INSTRUCTOR' ? r.subjectId : r.authorId;
+        const blocked = homeBlockedReason({
+          ...r,
+          openReports: r.reports.length,
+        });
         return {
           ...r,
+          serviceName: r.session.service.name,
+          onHomePage: homeApprovedAt !== null && !blocked,
+          homeBlockedReason: blocked,
           customerName: customerById.get(customerId) ?? null,
           instructorName: instructorById.get(instructorId) ?? null,
         };
@@ -749,6 +757,7 @@ export class ReviewService {
           state: 'HIDDEN',
           hiddenReason: reason,
           hiddenById: adminUserId,
+          ...OFF_HOME_PAGE,
         },
       });
 

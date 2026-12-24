@@ -48,6 +48,7 @@
     "smoke:admin-service-edit": "node -r dotenv/config test/smoke-admin-service-edit.mjs",
     "smoke:admin-catalog-delete": "node -r dotenv/config test/smoke-admin-catalog-delete.mjs",
     "smoke:admin-reviews": "node -r dotenv/config test/smoke-admin-reviews.mjs",
+    "smoke:home-reviews": "node -r dotenv/config test/smoke-home-reviews.mjs",
     "smoke:admin-payments": "node -r dotenv/config test/smoke-admin-payments.mjs",
     "smoke:admin-earnings": "node -r dotenv/config test/smoke-admin-earnings.mjs",
     "smoke:admin-dashboard": "node -r dotenv/config test/smoke-admin-dashboard.mjs",
