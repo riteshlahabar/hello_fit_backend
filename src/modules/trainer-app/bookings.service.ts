@@ -12,6 +12,7 @@ import {
 import {
   BOOKING_BUCKETS,
   isCompletableByTrainer,
+  isStartableByTrainer,
   type BookingBucket,
 } from './trainer-view';
 
@@ -137,19 +138,18 @@ export class TrainerBookingsService {
     }
 
     const offer = row.assignments[0];
+    const today = todayCalendar();
 
     return {
       ...toBookingRow(row),
       sessionCount: row.booking.sessionCount,
       notes: row.notesByInstructor,
       /**
-       * Page 32's two buttons. Both are answered here so the screen never has to hold a copy of the rule.
+       * Page 32's buttons: Start session, End session and Cancel. All are
+       * answered here so the screen never has to hold a copy of the rule.
        */
-      canComplete: isCompletableByTrainer(
-        row.status,
-        row.sessionDate,
-        todayCalendar(),
-      ),
+      canStart: isStartableByTrainer(row.status, row.sessionDate, today),
+      canComplete: isCompletableByTrainer(row.status, row.sessionDate, today),
       canCancel: isCancellable(row.status),
       goal: row.booking.customer.goal,
       healthNotes: row.booking.customer.healthNotes,

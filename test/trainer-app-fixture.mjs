@@ -134,6 +134,7 @@ export async function createWorld(db, stamp, mobile) {
           status: row.status,
           sessionValue: 800,
           checkInOtp: '1234',
+          checkOutOtp: '5678',
         },
       }),
     );

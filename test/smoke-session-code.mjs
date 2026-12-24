@@ -1,8 +1,10 @@
 /**
- * Smoke test for the session code on the customer's side (client,
- * 27-11-2026): `checkInOtp` must reach `GET /app/customer/bookings` as well
- * as `GET /app/customer/bookings/:id`, because "My Bookings" shows the next
- * session's code on the card and the detail screen shows all of them.
+ * Smoke test for the session codes on the customer's side (client,
+ * 27-11-2026 and 24-12-2026): the one that is due — Start OTP before the
+ * session, End OTP while it runs — must reach `GET /app/customer/bookings`
+ * as well as `GET /app/customer/bookings/:id`, because "My Bookings" shows
+ * the next session's code on the card and the detail screen shows all of
+ * them. The start-to-end flow is `smoke:session-otp`.
  *
  * A green build proves nothing about a Prisma `select` — this drives one.
  * It reads the DB for a customer who already owns a booking rather than
@@ -21,7 +23,10 @@ const CODE = /^\d{4}$/;
 /** A customer with at least one session, and their login mobile. */
 const owner = await s.cleanup(async (db) => {
   const session = await db.bookingSession.findFirst({
-    where: { booking: { deletedAt: null } },
+    where: {
+      booking: { deletedAt: null },
+      status: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'ASSIGNED', 'EN_ROUTE'] },
+    },
     orderBy: { createdAt: 'desc' },
     select: {
       bookingId: true,
@@ -56,14 +61,29 @@ const list = await s.call(
 );
 s.check('rows is an array', Array.isArray(list?.data), true);
 
-const booking = (list?.data ?? []).find((b) => b.sessions?.length);
+const booking = (list?.data ?? []).find((b) => b.id === owner.bookingId);
 s.check('this customer owns a booking with sessions', !!booking, true);
 
-for (const session of booking?.sessions ?? []) {
+const WAITING = ['PENDING_PAYMENT', 'CONFIRMED', 'ASSIGNED', 'EN_ROUTE'];
+
+/** What the customer may hold in each state: [Start OTP, End OTP]. */
+const due = (session) => [
+  WAITING.includes(session.status),
+  session.status === 'IN_PROGRESS',
+];
+const held = (session) => [
+  CODE.test(String(session?.checkInOtp ?? '')),
+  CODE.test(String(session?.checkOutOtp ?? '')),
+];
+const known = (booking?.sessions ?? []).filter(
+  (session) => !['REASSIGNMENT_NEEDED', 'RESCHEDULE_REQUESTED', 'NO_SHOW_TEACHER'].includes(session.status),
+);
+
+for (const session of known) {
   s.check(
-    `list session ${session.sequence} carries a four-digit code`,
-    CODE.test(String(session.checkInOtp ?? '')),
-    true,
+    `list session ${session.sequence} (${session.status}) carries only the code that is due`,
+    held(session),
+    due(session),
   );
 }
 
@@ -76,12 +96,11 @@ const detail = await s.call(
   200,
   'customer',
 );
-const first = detail?.data?.sessions?.[0];
-s.check('detail session has a code', CODE.test(String(first?.checkInOtp)), true);
+const codes = (sessions) => (sessions ?? []).map((x) => [x.checkInOtp, x.checkOutOtp]);
 s.check(
-  'list and detail agree on the code',
-  first?.checkInOtp,
-  booking.sessions[0].checkInOtp,
+  'list and detail agree on every code',
+  codes(detail?.data?.sessions),
+  codes(booking?.sessions),
 );
 
 s.section('it is the owner’s code and nobody else’s');
