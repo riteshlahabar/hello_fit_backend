@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { SessionStatus } from '../../generated/prisma/enums';
 import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { haversineKm } from '../../common/geo/distance';
@@ -328,14 +329,26 @@ export class SessionService {
     );
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.bookingSession.update({
-        where: { id: params.session.id },
+      // Only from the status the caller checked, so a double tap, or a
+      // cancellation that got there first, cannot complete it twice.
+      const claimed = await tx.bookingSession.updateMany({
+        where: {
+          id: params.session.id,
+          status: params.session.status as SessionStatus,
+        },
         data: {
           status: 'COMPLETED',
           completedAt: params.completedAt,
           ...(params.notes ? { notesByInstructor: params.notes } : {}),
         },
       });
+
+      if (claimed.count === 0) {
+        throw new ConflictException({
+          code: ErrorCode.DUPLICATE_RESOURCE,
+          message: 'This session has just been updated. Refresh and check it.',
+        });
+      }
 
       if (params.actualDurationMin !== undefined) {
         await tx.checkIn.updateMany({

@@ -15,6 +15,9 @@ type Tx = Prisma.TransactionClient;
  * The balance and the ledger row are always written in the same transaction,
  * and the row carries the resulting `runningBalance` — so finance can replay
  * the ledger and prove the balance, which is the whole point of keeping one.
+ *
+ * The balance is moved by **one conditional update**, never read, worked out
+ * and written back: two payments that both read 944 would both succeed.
  */
 @Injectable()
 export class WalletService {
@@ -122,23 +125,29 @@ export class WalletService {
         select: { id: true, balance: true },
       });
 
-      const current = Number(account.balance);
-      const delta =
-        params.direction === 'CREDIT' ? params.amount : -params.amount;
-      const next = round2(current + delta);
+      const amount = round2(params.amount);
+      const isDebit = params.direction === 'DEBIT';
+      const [moved] = await tx.walletAccount.updateManyAndReturn({
+        where: {
+          id: account.id,
+          ...(isDebit ? { balance: { gte: amount } } : {}),
+        },
+        data: { balance: { increment: isDebit ? -amount : amount } },
+        select: { balance: true },
+      });
 
-      if (next < 0) {
+      if (!moved) {
         throw new BadRequestException({
           code: ErrorCode.VALIDATION_FAILED,
           message: 'Insufficient wallet balance',
-          details: { balance: current, requested: params.amount },
+          details: {
+            balance: Number(account.balance),
+            requested: params.amount,
+          },
         });
       }
 
-      await tx.walletAccount.update({
-        where: { id: account.id },
-        data: { balance: next },
-      });
+      const next = Number(moved.balance);
 
       const entry = await tx.walletTransaction.create({
         data: {

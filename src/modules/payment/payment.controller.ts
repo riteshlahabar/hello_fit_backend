@@ -254,6 +254,7 @@ export class WebhookController {
   async razorpay(
     @Req() request: Request & { rawBody?: Buffer },
     @Headers('x-razorpay-signature') signature?: string,
+    @Headers('x-razorpay-event-id') eventId?: string,
   ) {
     if (!signature) {
       throw new BadRequestException({
@@ -271,6 +272,6 @@ export class WebhookController {
       });
     }
 
-    return { data: await this.payments.handleWebhook(raw, signature) };
+    return { data: await this.payments.handleWebhook(raw, signature, eventId) };
   }
 }

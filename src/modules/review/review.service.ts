@@ -542,7 +542,7 @@ export class ReviewService {
   ) {
     const review = await this.prisma.review.findFirst({
       where: { id: reviewId, deletedAt: null },
-      select: { id: true, state: true, subjectId: true, subjectType: true },
+      select: { id: true, state: true },
     });
 
     if (!review) {
@@ -562,20 +562,18 @@ export class ReviewService {
         },
       });
 
-      // Hidden pending moderation, and its contribution removed from the
-      // aggregate immediately — a reported review should not keep affecting
-      // someone's ranking while it is being looked at.
+      // The state stays as it is until an admin decides. Anyone signed in can
+      // send a report, so hiding on receipt let one stranger take down any
+      // review. The open report is what puts it in the moderation queue.
       await tx.review.update({
         where: { id: reviewId },
-        data: { state: 'FLAGGED', flagReason: `Reported: ${reason}` },
+        data: { flagReason: `Reported: ${reason}` },
       });
 
       return created;
     });
 
-    await this.recomputeAggregate(review.subjectType, review.subjectId);
-
-    return { reportId: report.id, state: 'FLAGGED' as const };
+    return { reportId: report.id, state: review.state };
   }
 
   // --- moderation ----------------------------------------------------------
@@ -681,9 +679,13 @@ export class ReviewService {
     };
   }
 
+  /** What waits for a decision: auto-flagged, or reported and still open. */
   async moderationQueue() {
     return this.prisma.review.findMany({
-      where: { state: 'FLAGGED', deletedAt: null },
+      where: {
+        deletedAt: null,
+        OR: [{ state: 'FLAGGED' }, { reports: { some: { state: 'OPEN' } } }],
+      },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true,
@@ -703,14 +705,19 @@ export class ReviewService {
     });
   }
 
-  /** Approve a flagged review: it publishes if the blind rule allows. */
+  /**
+   * Approve a flagged review: it publishes if the blind rule allows. One that
+   * was reported while published simply stays so — publishing it again would
+   * move its date and count its trust points twice.
+   */
   async approve(adminUserId: string, reviewId: string, note?: string) {
     const review = await this.requireReview(reviewId);
+    const isLive = review.state === 'PUBLISHED';
 
     await this.prisma.$transaction(async (tx) => {
       await tx.review.update({
         where: { id: reviewId },
-        data: { state: 'SUBMITTED', flagReason: null },
+        data: { ...(isLive ? {} : { state: 'SUBMITTED' }), flagReason: null },
       });
 
       await tx.reviewReport.updateMany({
@@ -724,7 +731,9 @@ export class ReviewService {
       });
     });
 
-    const result = await this.tryPublish(review.sessionId);
+    const result = isLive
+      ? { published: true }
+      : await this.tryPublish(review.sessionId);
 
     return { id: reviewId, approved: true, published: result.published };
   }
