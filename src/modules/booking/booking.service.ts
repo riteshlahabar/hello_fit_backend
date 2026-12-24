@@ -31,6 +31,7 @@ import {
   type PackageShape,
 } from './package-days';
 import { PackageSlotsService } from './package-slots.service';
+import { countSessions, fullyCompletedWhere } from './session-counts';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
 import { BookingNotifications } from './booking.notifications';
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
@@ -610,7 +611,12 @@ export class BookingService {
     const where: Prisma.BookingWhereInput = {
       deletedAt: null,
       ...(query.paymentStatus && { paymentStatus: query.paymentStatus }),
-      ...(query.status && { sessions: { some: { status: query.status } } }),
+      // Completed is said of the booking, so one with a session left is not
+      // listed (client, 24-12-2026). Any other status matches on one session.
+      ...(query.status &&
+        (query.status === 'COMPLETED'
+          ? fullyCompletedWhere()
+          : { sessions: { some: { status: query.status } } })),
       ...(query.q && {
         OR: [
           { code: { contains: query.q, mode: 'insensitive' } },
@@ -660,7 +666,10 @@ export class BookingService {
     ]);
 
     return {
-      rows,
+      rows: rows.map((row) => ({
+        ...row,
+        sessionCounts: countSessions(row.sessions),
+      })),
       meta: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
     };
   }

@@ -19,7 +19,8 @@ import {
  *
  * `status` matches a booking with **any** session in that state, because a
  * package booking has many sessions and the operator is looking for the
- * booking, not the occurrence.
+ * booking, not the occurrence. `COMPLETED` is the exception: it is said of the
+ * whole booking, so none with a session left matches (client, 24-12-2026).
  */
 export class ListBookingsQueryDto {
   /** Booking code, or the customer's name or mobile. */
