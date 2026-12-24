@@ -140,7 +140,7 @@ export class UpdateCouponDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  description?: string;
+  description?: string | null;
 
   @IsOptional()
   @IsEnum(DiscountTypeDto)
@@ -154,7 +154,7 @@ export class UpdateCouponDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  maxDiscount?: number;
+  maxDiscount?: number | null;
 
   @IsOptional()
   @IsNumber()
@@ -172,12 +172,12 @@ export class UpdateCouponDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  usageLimit?: number;
+  usageLimit?: number | null;
 
   @IsOptional()
   @IsInt()
   @Min(1)
-  perCustomerLimit?: number;
+  perCustomerLimit?: number | null;
 
   @IsOptional()
   @IsBoolean()

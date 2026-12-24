@@ -161,7 +161,11 @@ export class MastersService {
       ...(dto.state !== undefined ? { state: dto.state } : {}),
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       ...(dto.launchDate !== undefined
-        ? { launchDate: parseCalendarDate(dto.launchDate) }
+        ? {
+            launchDate: dto.launchDate
+              ? parseCalendarDate(dto.launchDate)
+              : null,
+          }
         : {}),
     });
 
@@ -308,11 +312,19 @@ export class MastersService {
     const area = await this.repo.updateArea(id, {
       ...(dto.name !== undefined ? { name: dto.name } : {}),
       ...(dto.branchId !== undefined
-        ? { branch: { connect: { id: dto.branchId } } }
+        ? {
+            branch: dto.branchId
+              ? { connect: { id: dto.branchId } }
+              : { disconnect: true },
+          }
         : {}),
       ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       ...(dto.launchDate !== undefined
-        ? { launchDate: parseCalendarDate(dto.launchDate) }
+        ? {
+            launchDate: dto.launchDate
+              ? parseCalendarDate(dto.launchDate)
+              : null,
+          }
         : {}),
     });
 

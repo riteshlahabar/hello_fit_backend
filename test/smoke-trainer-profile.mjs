@@ -97,7 +97,8 @@ s.check('number is masked on the way out', put?.data?.accountNumberMasked, 'â€¢â
 s.check('ifsc upper-cased', put?.data?.ifsc, 'HDFC0001234');
 s.check('method recorded', put?.data?.payoutMethod, 'BANK');
 s.check('a fresh account is unverified', put?.data?.verified, false);
-s.check('full number never leaves the server', put?.data?.accountNumber, undefined);
+// The trainer reads their own number in full (client, 24-12-2026).
+s.check('the owner gets the full number', put?.data?.accountNumber, '50100123456789');
 // Hard rule 4: every date on the wire reads dd-mm-yyyy.
 s.check(
   'updatedAt is dd-mm-yyyy HH:mm:ss',

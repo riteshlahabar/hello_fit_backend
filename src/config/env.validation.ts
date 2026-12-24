@@ -144,6 +144,18 @@ export class EnvVars {
     message: 'OTP_TEST_NUMBERS must be comma-separated mobile numbers',
   })
   OTP_TEST_NUMBERS?: string;
+
+  /**
+   * Encrypts bank account and identity document numbers in the database
+   * (client, 24-12-2026). Empty still boots, but those numbers can then be
+   * neither saved nor shown. **Never change or lose it once numbers are
+   * stored**: nothing else can read them back.
+   */
+  @IsOptional()
+  @Matches(/^([A-Za-z0-9+/]{43}=)?$/, {
+    message: 'FIELD_ENCRYPTION_KEY must be 32 bytes, base64 encoded',
+  })
+  FIELD_ENCRYPTION_KEY?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvVars {

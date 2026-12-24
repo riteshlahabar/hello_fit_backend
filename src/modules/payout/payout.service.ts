@@ -12,8 +12,10 @@ import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
 import { PAYOUT_GATEWAY, type PayoutGateway } from './gateway/payout-gateway';
 import { ErrorCode } from '../../common/errors/error-codes';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import { parseCalendarDate, todayCalendar } from '../../common/dates/calendar';
 import { buildPayoutBatch } from './commission.calculator';
+import { payoutBeneficiary } from './payout-beneficiary';
 import {
   allowedPayoutTransitions,
   buildStatement,
@@ -73,6 +75,7 @@ export class PayoutService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
     @Inject(PAYOUT_GATEWAY) private readonly gateway: PayoutGateway,
+    private readonly encryption: FieldEncryptionService,
   ) {}
 
   // ======================================================= batch generation
@@ -372,12 +375,11 @@ export class PayoutService {
       reference: payout.id,
       amount: Number(payout.net),
       currency: 'INR',
-      beneficiary: {
-        name: payout.instructor.name,
-        // `Document.number` holds the masked/encrypted reference; the rail
-        // resolves the real account from it. Never logged.
-        accountNumber: beneficiary.number ?? undefined,
-      },
+      beneficiary: payoutBeneficiary(
+        payout.instructor.name,
+        beneficiary,
+        this.encryption,
+      ),
       narration: `HelloFit payout ${payout.cycleFrom.toISOString().slice(0, 10)}`,
     });
 

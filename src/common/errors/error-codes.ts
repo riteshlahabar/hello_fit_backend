@@ -34,6 +34,9 @@ export const ErrorCode = {
   DUPLICATE_RESOURCE: 'DUPLICATE_RESOURCE',
   FOREIGN_KEY_VIOLATION: 'FOREIGN_KEY_VIOLATION',
 
+  /** The customer changed a review after the admin's list was loaded. */
+  REVIEW_CHANGED: 'REVIEW_CHANGED',
+
   // Profile and addresses
   PROFILE_EXISTS: 'PROFILE_EXISTS',
   PROFILE_REQUIRED: 'PROFILE_REQUIRED',
@@ -127,6 +130,9 @@ export const ErrorCode = {
   ROLE_IS_SYSTEM: 'ROLE_IS_SYSTEM',
   /** Admin users are still assigned to this role. */
   ROLE_IN_USE: 'ROLE_IN_USE',
+
+  /** The server has no usable key for bank and document numbers. */
+  FIELD_ENCRYPTION_UNAVAILABLE: 'FIELD_ENCRYPTION_UNAVAILABLE',
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];

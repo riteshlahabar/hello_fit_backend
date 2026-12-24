@@ -22,6 +22,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { AdminActor } from './instructor-actor';
 import type {
@@ -48,6 +49,7 @@ export class AdminInstructorReviewService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationService,
     private readonly prisma: PrismaService,
+    private readonly encryption: FieldEncryptionService,
   ) {}
 
   /**
@@ -123,7 +125,7 @@ export class AdminInstructorReviewService {
       },
     );
 
-    return documentView(updated);
+    return documentView(updated, this.encryption);
   }
 
   /**

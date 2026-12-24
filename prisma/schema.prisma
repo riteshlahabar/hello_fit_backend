@@ -356,8 +356,8 @@ model InstructorRulesSignature {
 /// a bank account, so it is the only one that needs the tighter handling, and
 /// the profile is read on every search while this is read at payout time.
 ///
-/// `accountNumber` is stored as given. Masking for display happens in the
-/// service, the way mobile masking already does elsewhere.
+/// `accountNumber` is stored encrypted (client, 24-12-2026) — see
+/// `common/crypto/`. Older rows stay plain until `npm run kyc:encrypt`.
 model InstructorBankAccount {
   id            String           @id @default(uuid()) @db.Uuid
   instructorId  String           @unique @map("instructor_id") @db.Uuid
@@ -367,7 +367,7 @@ model InstructorBankAccount {
   payoutMethod  PayoutMethod     @default(BANK) @map("payout_method")
   holderName    String?          @map("holder_name") @db.VarChar(160)
   bankName      String?          @map("bank_name") @db.VarChar(160)
-  accountNumber String?          @map("account_number") @db.VarChar(34)
+  accountNumber String?          @map("account_number") @db.Text
   ifsc          String?          @db.VarChar(11)
   accountType   BankAccountType? @map("account_type")
   upiId         String?          @map("upi_id") @db.VarChar(120)
@@ -391,7 +391,8 @@ model Document {
   ownerType    DocumentOwnerType @map("owner_type")
   ownerId      String            @map("owner_id") @db.Uuid
   docType      DocumentType      @map("doc_type")
-  number       String?           @db.VarChar(100)
+  /// Encrypted like `InstructorBankAccount.accountNumber`.
+  number       String?           @db.Text
   fileUrl      String            @map("file_url") @db.Text
   issueDate    DateTime?         @map("issue_date") @db.Date
   expiryDate   DateTime?         @map("expiry_date") @db.Date
@@ -567,7 +568,8 @@ model AdminUser {
   assignments   Assignment[]
   refunds       Refund[]
   payouts       Payout[]
-  reviews       Review[]
+  reviews       Review[]       @relation("ReviewHiddenBy")
+  homeReviews   Review[]       @relation("ReviewHomeApprovedBy")
   reviewReports ReviewReport[]
 
   @@index([roleId])
@@ -1956,10 +1958,16 @@ model Review {
   /// The teacher may reply once to a published customer review (spec 6.3).
   reply            String?           @db.Text
   repliedAt        DateTime?         @map("replied_at")
+  /// Ticked by an admin for the website home page. Separate from `state`;
+  /// cleared when the review is hidden or the customer edits it.
+  homeApprovedAt   DateTime?         @map("home_approved_at")
+  homeApprovedById String?           @map("home_approved_by_id") @db.Uuid
 
   session  BookingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   booking  Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  hiddenBy AdminUser?     @relation(fields: [hiddenById], references: [id], onDelete: SetNull)
+  hiddenBy AdminUser?     @relation("ReviewHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
+
+  homeApprovedBy AdminUser? @relation("ReviewHomeApprovedBy", fields: [homeApprovedById], references: [id], onDelete: SetNull)
 
   criteriaScores ReviewCriteriaScore[]
   reports        ReviewReport[]

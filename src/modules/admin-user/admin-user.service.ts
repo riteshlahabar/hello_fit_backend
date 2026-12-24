@@ -183,8 +183,13 @@ export class AdminUserService {
       ...(dto.roleId !== undefined
         ? { role: { connect: { id: dto.roleId } } }
         : {}),
+      // Null is every branch — head office.
       ...(dto.branchId !== undefined
-        ? { branch: { connect: { id: dto.branchId } } }
+        ? {
+            branch: dto.branchId
+              ? { connect: { id: dto.branchId } }
+              : { disconnect: true },
+          }
         : {}),
     });
 

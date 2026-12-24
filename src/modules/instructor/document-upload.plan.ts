@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { isMultiUpload } from './document-upload.rules';
 import { deriveKycStatus, type DocumentLike } from './onboarding';
 import { parseCalendarDate } from '../../common/dates/calendar';
+import { encryptedField } from '../../common/crypto/field-cipher';
+import type { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import type { OnboardingPolicy } from '../settings/settings.defaults';
 import type { DocumentType } from '../../generated/prisma/enums';
 import type { UploadDocumentDto } from './dto/instructor-document.dto';
@@ -58,17 +61,35 @@ export function kycStatusAfterUpload(
   return deriveKycStatus(policy, next);
 }
 
+/**
+ * The new row's id and its number, encrypted. The id is made here rather than by
+ * the database because the encrypted number is tied to it.
+ */
+export function identifyDocument(
+  dto: UploadDocumentDto,
+  encryption: Pick<FieldEncryptionService, 'encrypt'>,
+) {
+  const id = randomUUID();
+  return {
+    id,
+    ...(dto.number && {
+      number: encryption.encrypt(dto.number, encryptedField.documentNumber(id)),
+    }),
+  };
+}
+
 /** The document row to create, with only the metadata the caller sent. */
 export function documentCreateData(
   dto: UploadDocumentDto,
+  identity: ReturnType<typeof identifyDocument>,
   storageKey: string,
   expiryDate: Date | null,
 ) {
   return {
+    ...identity,
     docType: dto.docType,
     fileUrl: storageKey,
     verifyStatus: 'PENDING' as const,
-    ...(dto.number !== undefined && { number: dto.number }),
     ...(dto.issueDate !== undefined && {
       issueDate: parseCalendarDate(dto.issueDate),
     }),

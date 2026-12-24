@@ -3,6 +3,7 @@ import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile, documentView } from './instructor-view';
 import { signedUrlFor } from './instructor-files';
+import { InstructorBankService } from './instructor-bank.service';
 import { InstructorServiceLocationRepository } from './instructor-service-location.repository';
 import { AdminAvailabilityReadService } from '../availability/admin-availability.reader';
 import { toServiceLocationView } from './service-location-view';
@@ -12,6 +13,7 @@ import { adminExperienceOptions, adminExperienceView } from './experience-view';
 import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PORT, type StoragePort } from '../storage/storage.port';
 import { ErrorCode } from '../../common/errors/error-codes';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import type { ListInstructorsQueryDto } from './dto/admin-instructor.dto';
 
 /**
@@ -31,6 +33,8 @@ export class AdminInstructorService {
     private readonly settings: SettingsService,
     private readonly serviceLocations: InstructorServiceLocationRepository,
     private readonly availability: AdminAvailabilityReadService,
+    private readonly bank: InstructorBankService,
+    private readonly encryption: FieldEncryptionService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
@@ -69,7 +73,10 @@ export class AdminInstructorService {
       ...decorateProfile(policy, profile, documents),
       // The review screen lists every document and asks for a signed URL per
       // row; `documentView` drops the private storage key.
-      documents: documents.map(documentView),
+      documents: documents.map((d) => documentView(d, this.encryption)),
+      // The full account number, on this one permission-checked route only
+      // (client, 24-12-2026) — never on the list above.
+      bankAccount: await this.bank.getForInstructor(profile.id),
       approval: canApprove(policy, profile, documents),
       // The page-16 pick, its mandatory certificates and the commission it
       // suggests (client, 02-12-2026) -> state/pricing-rules.md.

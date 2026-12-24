@@ -114,7 +114,7 @@ export class UpdateAdminUserDto {
   @IsOptional()
   @IsString()
   @Matches(/^[0-9+\-\s]{7,20}$/, { message: 'mobile must be a phone number' })
-  mobile?: string;
+  mobile?: string | null;
 
   @IsOptional()
   @IsUUID()
@@ -122,7 +122,7 @@ export class UpdateAdminUserDto {
 
   @IsOptional()
   @IsUUID()
-  branchId?: string;
+  branchId?: string | null;
 }
 
 export class ChangeAdminStatusDto {
@@ -193,7 +193,7 @@ export class UpdateRoleDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  description?: string;
+  description?: string | null;
 }
 
 /** Replaces the role's permission set wholesale. */

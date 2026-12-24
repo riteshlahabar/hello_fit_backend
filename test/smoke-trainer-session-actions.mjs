@@ -95,7 +95,8 @@ s.check('no second Completed', after?.data?.canComplete, false);
 s.check('and nothing left to cancel', after?.data?.canCancel, false);
 const list = await as('GET', '/app/instructor/bookings');
 s.check('summary counts three completed', list?.meta?.summary?.completed, 3);
-s.check('completed chip returns it', (await as('GET', '/app/instructor/bookings?status=completed'))?.meta?.sessionCount, 3);
+s.check('the card counts it', list?.data?.[0]?.sessionCounts?.completed, 3);
+s.check('completed chip waits for the last session', (await as('GET', '/app/instructor/bookings?status=completed'))?.data?.length, 0);
 
 s.section('a completed session cannot be completed or cancelled again');
 await as('POST', `/app/instructor/bookings/${today}/complete`, { otp: '5678' }, 400);
