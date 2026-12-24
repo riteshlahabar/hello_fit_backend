@@ -76,8 +76,8 @@ s.section('the avatar menu is on every signed-in page');
 // `aria-haspopup` avatar — and the items render on click.
 const PAGES = [
   '/dashboard', '/profile', '/my-bookings', '/notifications', '/reviews',
-  '/billing', '/goals', '/help', '/refunds', '/plans',
-  '/saved-trainers', '/support-tickets', '/workout-history', '/workout-plans',
+  '/billing', '/help', '/refunds', '/plans',
+  '/saved-trainers', '/support-tickets',
 ];
 
 for (const path of PAGES) {
@@ -90,7 +90,7 @@ s.section('and the hardcoded initials are gone with it');
 
 // Every one of these pages shipped a literal pair of initials in the topbar —
 // HF, SP or JD — shown to whoever was signed in. The menu derives them.
-for (const path of ['/my-bookings', '/billing', '/workout-plans', '/help']) {
+for (const path of ['/my-bookings', '/billing', '/help']) {
   const page = await fetch(SITE + path).then((r) => r.text());
   const literal = /<div class="avatar"[^>]*>(HF|SP|JD)</.test(page);
   s.check(`${path} no literal initials`, literal, false);

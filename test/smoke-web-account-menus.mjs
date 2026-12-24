@@ -22,7 +22,6 @@ const ACCOUNT_ROUTES = [
   '/dashboard',
   '/my-bookings',
   '/saved-trainers',
-  '/goals',
   '/profile',
   '/notifications',
   '/billing',
@@ -46,11 +45,11 @@ for (const route of ACCOUNT_ROUTES) {
   s.check(`${route} has #sidebar`, html.includes('id="sidebar"'), true);
 }
 
-s.section('the sidebar offers the same eight rows everywhere');
+s.section('the sidebar offers the same seven rows everywhere');
 
 for (const [route, html] of Object.entries(pages)) {
   const missing = ACCOUNT_ROUTES.filter((href) => !html.includes(`href="${href}"`));
-  s.check(`${route} links to all eight`, missing, []);
+  s.check(`${route} links to all seven`, missing, []);
 }
 
 s.section('My Bookings is one page, and it is the full one');

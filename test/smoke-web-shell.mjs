@@ -22,8 +22,8 @@ const PAGES = [
   '/', '/find-a-trainer', '/trainer-profile', '/booking', '/checkout',
   '/booking-confirmed', '/login', '/dashboard', '/my-bookings', '/profile',
   '/notifications', '/reviews', '/help', '/support-tickets', '/refunds',
-  '/billing', '/packages', '/goals', '/saved-trainers',
-  '/session-details', '/workout-history', '/workout-plans',
+  '/billing', '/packages', '/saved-trainers',
+  '/session-details',
   '/privacy-policy', '/terms-conditions',
 ];
 

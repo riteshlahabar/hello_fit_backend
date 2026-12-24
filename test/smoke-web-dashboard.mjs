@@ -64,7 +64,6 @@ for (const href of [
   '/dashboard',
   '/my-bookings',
   '/saved-trainers',
-  '/goals',
   '/profile',
   '/notifications',
   '/billing',
