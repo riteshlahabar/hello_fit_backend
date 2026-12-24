@@ -1,19 +1,24 @@
 import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { hardenHttp } from './common/http/harden-http';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 import type { EnvVars } from './config/env.validation';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     // Webhook signatures are computed over the exact bytes received, so the
     // raw body must survive JSON parsing.
     rawBody: true,
   });
   const config = app.get(ConfigService<EnvVars, true>);
+
+  // Proxy trust and security headers, ahead of every route.
+  hardenHttp(app);
 
   // REST under /api/v1 — the spec splits audiences by path below this
   // (/app/customer/*, /app/instructor/*, /admin/*), not by version.

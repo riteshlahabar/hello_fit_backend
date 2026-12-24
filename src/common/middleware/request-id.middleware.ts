@@ -1,6 +1,7 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { pathOnly } from '../privacy/mask';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -29,7 +30,7 @@ export class RequestIdMiddleware implements NestMiddleware {
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
       this.logger.log(
-        `${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(1)}ms [${requestId}]`,
+        `${req.method} ${pathOnly(req.originalUrl)} ${res.statusCode} ${ms.toFixed(1)}ms [${requestId}]`,
       );
     });
 

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ErrorCode, type ErrorCodeValue } from '../errors/error-codes';
+import { pathOnly } from '../privacy/mask';
 
 interface ErrorBody {
   success: false;
@@ -67,13 +68,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const { status, code, message, details } = this.describe(exception);
 
+    // Never the query: it can hold a mobile number or a file signature.
+    const line = `${request.method} ${pathOnly(request.url)} -> ${status} ${code}`;
+
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
-        `${request.method} ${request.url} -> ${status} ${code}`,
+        line,
         exception instanceof Error ? exception.stack : String(exception),
       );
     } else {
-      this.logger.warn(`${request.method} ${request.url} -> ${status} ${code}`);
+      this.logger.warn(line);
     }
 
     const body: ErrorBody = {

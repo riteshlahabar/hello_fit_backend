@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
+import { maskMobile } from '../../common/privacy/mask';
 import type {
   AccessTokenPayload,
   Audience,
@@ -79,11 +80,9 @@ export class AuthService {
       });
     }
 
-    // TODO(notification module): dispatch via MSG91/Twilio. Until that exists
-    // the code is logged in development only, never in production.
-    if (process.env.NODE_ENV !== 'production') {
-      this.logger.debug(`OTP for ${dto.mobile}: ${issued.code}`);
-    }
+    // TODO(notification module): dispatch via MSG91/Twilio. The code is never
+    // logged, in any environment: development reads `devCode` below.
+    this.logger.debug(`OTP issued for ${maskMobile(dto.mobile)}`);
 
     return {
       sent: true,
