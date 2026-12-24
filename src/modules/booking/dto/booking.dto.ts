@@ -55,7 +55,7 @@ export class QuoteBookingDto {
   @IsUUID('4', { each: true })
   addonIds?: string[];
 
-  /** Distance to the address, for the travel-charge slabs. */
+  /** Accepted because installed apps may send it, and ignored. */
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -64,23 +64,21 @@ export class QuoteBookingDto {
 
   /**
    * A promotional code (PDF 6.9). When present the server validates it and
-   * computes the discount itself, ignoring `discount` below — the figure the
-   * customer is charged is never one the client sent.
+   * computes the discount itself — the figure the customer is charged is
+   * never one the client sent.
    */
   @IsOptional()
   @IsString()
   @MaxLength(32)
   couponCode?: string;
 
-  /**
-   * Membership or manually agreed discount, in rupees. Capped by the pricing
-   * calculator. Superseded by `couponCode` when both are sent.
-   */
+  /** Accepted and ignored: only `couponCode` lowers a price. */
   @IsOptional()
   @IsNumber()
   @Min(0)
   discount?: number;
 
+  /** Accepted and ignored: `POST payments/wallet` is how a wallet pays. */
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -100,7 +98,7 @@ export class CreateBookingDto extends QuoteBookingDto {
   @Max(MINUTE_MAX)
   fromMinute!: number;
 
-  /** Defaults to fromMinute + the service duration. */
+  /** Accepted and ignored: always fromMinute + the service duration. */
   @IsOptional()
   @IsInt()
   @Min(MINUTE_MIN)

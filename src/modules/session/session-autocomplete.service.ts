@@ -117,13 +117,16 @@ export class SessionAutoCompleteService {
 
     for (const session of candidates) {
       await this.prisma.$transaction(async (tx) => {
-        await tx.bookingSession.update({
-          where: { id: session.id },
+        // Only if it is still waiting: a cancellation that landed since the
+        // list was read has been refunded and must keep its own status.
+        const flagged = await tx.bookingSession.updateMany({
+          where: { id: session.id, status: session.status },
           data: {
             status: 'NO_SHOW_TEACHER',
             cancelReason: 'Teacher did not check in',
           },
         });
+        if (flagged.count === 0) return;
 
         await tx.bookingStatusHistory.create({
           data: {

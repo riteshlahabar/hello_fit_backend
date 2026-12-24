@@ -30,6 +30,7 @@ import {
   sessionDays,
   type PackageShape,
 } from './package-days';
+import { markBookingPaid, type PaidSession } from './mark-paid';
 import { PackageSlotsService } from './package-slots.service';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
 import { BookingNotifications } from './booking.notifications';
@@ -72,8 +73,9 @@ export class BookingService {
    * discount, and `minBookingAmount` reads as a floor on what was booked
    * rather than on how far the teacher had to ride.
    *
-   * Returns the client's advisory `discount` untouched when no code was sent,
-   * so a membership discount still works.
+   * Without a code there is no discount. `dto.discount` is a figure the
+   * client chose and is ignored — it was once taken at its word, which let
+   * anybody name their own price.
    */
   private async resolveDiscount(
     customerId: string,
@@ -81,7 +83,7 @@ export class BookingService {
     base: number,
   ): Promise<{ discount?: number; applied: CouponApplication | null }> {
     if (!dto.couponCode) {
-      return { discount: dto.discount, applied: null };
+      return { applied: null };
     }
 
     const applied = await this.coupons.validate(
@@ -96,15 +98,19 @@ export class BookingService {
   /**
    * The resolved pricing basis in the shape the calculator takes. Free
    * sessions are excluded: they are delivered, never charged.
+   *
+   * Nothing here comes from the request. A quote names neither the address
+   * nor the trainer, so the server has no distance to charge travel on, and
+   * the wallet pays through `PaymentService.payFromWallet`, which takes the
+   * money. `distanceKm` and `walletApplied` are accepted and ignored.
    */
-  private quoteInput(basis: PricingBasis, dto: QuoteBookingDto) {
+  private quoteInput(basis: PricingBasis) {
     return {
       unitPrice: basis.unitPrice,
       sessionCount: basis.paidSessionCount,
       participantCount: basis.participantCount,
       percentAdjust: basis.percentAdjust,
       addons: basis.addons,
-      distanceKm: dto.distanceKm,
     };
   }
 
@@ -129,13 +135,7 @@ export class BookingService {
 
     // Priced once with no discount, to get the base the coupon applies to;
     // then again with the discount the server computed from it.
-    const undiscounted = computeQuote(
-      {
-        ...this.quoteInput(basis, dto),
-        walletApplied: dto.walletApplied,
-      },
-      payment,
-    );
+    const undiscounted = computeQuote(this.quoteInput(basis), payment);
 
     const { discount, applied } = await this.resolveDiscount(
       customerId,
@@ -144,11 +144,7 @@ export class BookingService {
     );
 
     const breakup = computeQuote(
-      {
-        ...this.quoteInput(basis, dto),
-        discount,
-        walletApplied: dto.walletApplied,
-      },
+      { ...this.quoteInput(basis), discount },
       payment,
     );
 
@@ -214,11 +210,7 @@ export class BookingService {
     const sessionCount = occurrences.length - freeSessionCount;
 
     const undiscounted = computeQuote(
-      {
-        ...this.quoteInput(basis, dto),
-        sessionCount,
-        walletApplied: dto.walletApplied,
-      },
+      { ...this.quoteInput(basis), sessionCount },
       payment,
     );
 
@@ -231,18 +223,14 @@ export class BookingService {
     );
 
     const breakup = computeQuote(
-      {
-        ...this.quoteInput(basis, dto),
-        sessionCount,
-        discount,
-        walletApplied: dto.walletApplied,
-      },
+      { ...this.quoteInput(basis), sessionCount, discount },
       payment,
     );
 
-    // Values that sum back exactly to the gross, so the earning rows can
-    // never total more than the customer paid. The free sessions carry zero:
-    // the customer is not charged and the provider is not paid for them.
+    // Values that sum back exactly to the gross. The trainer earns on these,
+    // so a coupon does not lower them, and only the refund takes its share off
+    // (`discount-share.ts`). The free sessions carry zero: the customer is not
+    // charged and the provider is not paid for them.
     const sessionValues = splitSessionValues(
       breakup.grossAmount,
       sessionCount,
@@ -432,7 +420,7 @@ export class BookingService {
   ) {
     const booking = await this.prisma.booking.findFirst({
       where: { id: bookingId, deletedAt: null },
-      include: { sessions: { where: { status: 'PENDING_PAYMENT' } } },
+      select: { id: true, code: true },
     });
 
     if (!booking) {
@@ -442,36 +430,31 @@ export class BookingService {
       });
     }
 
-    if (booking.paymentStatus === 'PAID') {
+    const sessions = await this.prisma.$transaction((tx) =>
+      markBookingPaid(tx, bookingId, { actorId, actorType }),
+    );
+
+    if (!sessions) {
       throw new BadRequestException({
         code: ErrorCode.DUPLICATE_RESOURCE,
         message: 'This booking is already paid',
       });
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { paymentStatus: 'PAID', holdExpiresAt: null },
-      });
+    return this.offerPaidSessions(booking, sessions, invoiceNo);
+  }
 
-      await tx.bookingSession.updateMany({
-        where: { bookingId, status: 'PENDING_PAYMENT' },
-        data: { status: 'CONFIRMED' },
-      });
-
-      await tx.bookingStatusHistory.createMany({
-        data: booking.sessions.map((session) => ({
-          bookingId,
-          sessionId: session.id,
-          fromStatus: 'PENDING_PAYMENT' as const,
-          toStatus: 'CONFIRMED' as const,
-          actorType,
-          actorId: actorType === 'ADMIN' ? actorId : null,
-          reason: 'Payment confirmed',
-        })),
-      });
-    });
+  /**
+   * What follows once a booking has been marked paid: its sessions are
+   * offered and the customer is told. Outside the payment's transaction, so
+   * that neither can undo a payment.
+   */
+  async offerPaidSessions(
+    booking: { id: string; code: string },
+    sessions: PaidSession[],
+    invoiceNo?: string,
+  ) {
+    const bookingId = booking.id;
 
     // Offer each session. Two paths, and which one runs is decided by whether
     // the customer picked a provider:
@@ -487,7 +470,7 @@ export class BookingService {
     // booking is valid, so an unoffered session belongs in the admin queue,
     // not in a failed HTTP response.
     const offers = [];
-    for (const session of booking.sessions) {
+    for (const session of sessions) {
       const chosen = session.instructorId;
 
       const offer = await (
@@ -744,10 +727,28 @@ export class BookingService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.bookingSession.updateMany({
-        where: { id: { in: cancellable.map((s) => s.id) } },
+      // The booking row first, the order a payment and a refund take them in.
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: { cancelReason: reason },
+      });
+
+      // Each session only from the status read above: one the customer has
+      // cancelled since was refunded and keeps its own status, and of two
+      // admins pressing Cancel together only one gives the coupon use back.
+      const cancelled = await tx.bookingSession.updateMany({
+        where: {
+          OR: cancellable.map((s) => ({ id: s.id, status: s.status })),
+        },
         data: { status: 'CANCELLED_BY_ADMIN', cancelReason: reason },
       });
+
+      if (cancelled.count !== cancellable.length) {
+        throw new ConflictException({
+          code: ErrorCode.DUPLICATE_RESOURCE,
+          message: 'This booking has just been updated. Refresh and check it.',
+        });
+      }
 
       await tx.bookingStatusHistory.createMany({
         data: cancellable.map((s) => ({
@@ -759,11 +760,6 @@ export class BookingService {
           actorId: adminUserId,
           reason,
         })),
-      });
-
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { cancelReason: reason },
       });
 
       // The redemption goes back only when the *whole* booking is cancelled
@@ -836,7 +832,9 @@ export class BookingService {
     pkg: PackageShape | null,
     durationMin: number,
   ): Array<{ date: Date; fromMinute: number; toMinute: number }> {
-    const toMinute = dto.toMinute ?? dto.fromMinute + durationMin;
+    // Always the service's own length. `dto.toMinute` is accepted and ignored:
+    // it let a customer hold a trainer all day for the price of one hour.
+    const toMinute = dto.fromMinute + durationMin;
     // Parsed as a calendar day so a client in any timezone gets the day it asked for.
     const first = parseCalendarDate(dto.sessionDate);
 
