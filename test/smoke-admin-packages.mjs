@@ -1,13 +1,11 @@
 /**
  * Admin Package menu — list, create, edit, activate/deactivate.
- *
- * A package holds a percent, never a price. Since 18 Nov 2026 it also names
- * the services it is sold on and carries its own `persons` — the pair that
- * replaced Group Slabs. **Since 19 Nov 2026 `serviceIds` is compulsory with
- * at least one id**, so every create below ticks a service and the old "empty
- * list unsells it everywhere" case is now a refusal. Delete refusals live in
- * smoke-admin-catalog-delete; the teardown still goes through Prisma.
+ * A package holds a percent, never a price, names the services it is sold on
+ * and carries its own `persons`. **`serviceIds` is compulsory with at least
+ * one id** (19 Nov 2026), so every create below ticks a service. Delete refusals
+ * live in smoke-admin-catalog-delete, the filters in package-filter-checks.
  */
+import { packageFilterChecks } from './package-filter-checks.mjs';
 import { smoke } from './smoke-harness.mjs';
 
 const s = smoke();
@@ -181,6 +179,8 @@ await s.withAdmin(async () => {
   await s.call('DELETE', `/admin/packages/${created.id}`, undefined, 200);
   await s.call('DELETE', `/admin/packages/${created.id}`, undefined, 404);
 });
+
+await packageFilterChecks(s, tag);
 
 await s.noToken('GET', '/admin/packages');
 await s.noToken('POST', '/admin/packages', {

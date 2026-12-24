@@ -7,6 +7,7 @@ import {
   assertPackageNameFree,
   assertServicesExist,
   PACKAGE_SERVICES,
+  packageSoldOn,
   packageUpdateData,
   packageView,
   requirePackage,
@@ -43,6 +44,7 @@ export class AdminPackageService {
       deletedAt: null,
       ...(query.includeInactive ? {} : { isActive: true }),
       ...(query.q && { name: { contains: query.q, mode: 'insensitive' } }),
+      ...packageSoldOn(query),
     };
 
     const [rows, total] = await this.prisma.$transaction([

@@ -30,6 +30,16 @@ export class ListPackagesQueryDto {
   @IsBoolean()
   includeInactive?: boolean = false;
 
+  /** Only packages sold on a service in this category. */
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
+  /** Only packages sold on this service. */
+  @IsOptional()
+  @IsUUID()
+  serviceId?: string;
+
   @IsOptional()
   @IsInt()
   @Min(1)
