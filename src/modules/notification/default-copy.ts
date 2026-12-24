@@ -414,6 +414,14 @@ export const DEFAULT_COPY: Record<
     },
   },
 
+  'support.message_received': {
+    ADMIN: {
+      title: 'New support message',
+      body: '{{number}}: {{topic}}. Open Support Messages to read it.',
+      deepLink: '/management/support-messages',
+    },
+  },
+
   'membership.expiring': {
     CUSTOMER: {
       title: 'Membership {{outcome}}',

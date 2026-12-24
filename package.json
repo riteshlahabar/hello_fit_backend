@@ -25,6 +25,7 @@
     "db:studio": "prisma studio",
     "kyc:encrypt": "node dist/database/encrypt-kyc-numbers.js",
     "smoke:support": "node -r dotenv/config test/smoke-support.mjs",
+    "smoke:support-messages": "node -r dotenv/config test/smoke-support-messages.mjs",
     "smoke:session-code": "node -r dotenv/config test/smoke-session-code.mjs",
     "smoke:customer": "node test/smoke-customer.mjs",
     "smoke:customer-photo": "node test/smoke-customer-photo.mjs",

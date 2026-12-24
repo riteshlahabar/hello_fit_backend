@@ -195,8 +195,8 @@ export interface TrainerAppPolicy {
 
 /**
  * §3.11 / §5.11 support contact details, for the customer app's Support tab
- * and the website's contact page (client, 27-11-2026: contact-only — there is
- * no inquiry module, and the client has not asked for one).
+ * and the website's contact page. The messages sent from that page are
+ * `modules/support` (client, 24-12-2026).
  *
  * Every value is a setting rather than a constant for the usual reason: a
  * helpline that changes must not need a release. The defaults below are
