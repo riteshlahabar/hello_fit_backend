@@ -72,6 +72,12 @@ export const ErrorCode = {
   /** A verified document cannot be replaced or deleted by the teacher. */
   DOCUMENT_LOCKED: 'DOCUMENT_LOCKED',
 
+  // Trainer training
+  /** Approved, but the training questions are not passed yet. */
+  TRAINING_INCOMPLETE: 'TRAINING_INCOMPLETE',
+  /** The answers do not match today's active questions; reload them. */
+  TRAINING_QUESTIONS_CHANGED: 'TRAINING_QUESTIONS_CHANGED',
+
   // Files
   /** A signed download link that is expired, tampered with or never valid. */
   FILE_LINK_INVALID: 'FILE_LINK_INVALID',

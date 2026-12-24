@@ -15,6 +15,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DeviceModule } from './modules/device/device.module';
 import { AssignmentModule } from './modules/assignment/assignment.module';
 import { AvailabilityModule } from './modules/availability/availability.module';
+import { TrainingModule } from './modules/training/training.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CmsModule } from './modules/cms/cms.module';
@@ -64,6 +65,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CmsModule,
     QuestionnaireModule,
     AvailabilityModule,
+    TrainingModule,
     BookingModule,
     AssignmentModule,
     SessionModule,
