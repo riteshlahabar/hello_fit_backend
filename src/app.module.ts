@@ -39,6 +39,7 @@ import { ReviewModule } from './modules/review/review.module';
 import { SessionModule } from './modules/session/session.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { SupportModule } from './modules/support/support.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -83,6 +84,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ServiceabilityModule,
     ProviderSearchModule,
     TrainerAppModule,
+    SupportModule,
   ],
   controllers: [AppController],
   providers: [

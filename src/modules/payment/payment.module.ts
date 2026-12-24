@@ -13,6 +13,9 @@ import { RazorpayGateway } from './gateway/razorpay.gateway';
 import { InvoiceService } from './invoice.service';
 import { PaymentController, WebhookController } from './payment.controller';
 import { PaymentService } from './payment.service';
+import { ReceiptController } from './receipt/receipt.controller';
+import { ReceiptRepository } from './receipt/receipt.repository';
+import { ReceiptService } from './receipt/receipt.service';
 import { RefundService } from './refund.service';
 import type { EnvVars } from '../../config/env.validation';
 
@@ -58,6 +61,7 @@ const gatewayProvider = {
   controllers: [
     AdminPaymentController,
     BillingController,
+    ReceiptController,
     PaymentController,
     WebhookController,
   ],
@@ -65,6 +69,8 @@ const gatewayProvider = {
     AdminPaymentService,
     BillingService,
     BillingRepository,
+    ReceiptService,
+    ReceiptRepository,
     PaymentService,
     RefundService,
     InvoiceService,
