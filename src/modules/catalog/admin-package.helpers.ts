@@ -2,7 +2,10 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { Prisma } from '../../generated/prisma/client';
-import type { UpdatePackageDto } from './dto/admin-package.dto';
+import type {
+  ListPackagesQueryDto,
+  UpdatePackageDto,
+} from './dto/admin-package.dto';
 
 /** The services a package is sold on, as the panel's multi-select wants them. */
 export const PACKAGE_SERVICES = {
@@ -23,6 +26,30 @@ export function packageView<T extends { percentAdjust: Prisma.Decimal }>(
     ...row,
     percentAdjust: Number(row.percentAdjust),
     ...(row.services && { services: row.services.map((l) => l.service) }),
+  };
+}
+
+/**
+ * The list's category and service filters. Both sit in **one** `some`, so the
+ * same link has to satisfy both: a service from another category matches
+ * nothing. A link to a deleted service never counts.
+ */
+export function packageSoldOn({
+  categoryId,
+  serviceId,
+}: Pick<
+  ListPackagesQueryDto,
+  'categoryId' | 'serviceId'
+>): Prisma.PackageWhereInput {
+  if (!categoryId && !serviceId) return {};
+
+  return {
+    services: {
+      some: {
+        ...(serviceId && { serviceId }),
+        service: { deletedAt: null, ...(categoryId && { categoryId }) },
+      },
+    },
   };
 }
 
