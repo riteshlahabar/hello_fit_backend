@@ -17,6 +17,11 @@ import { PHOTO_MIME_TYPES } from './profile-photo';
 import type { OnboardingStage } from '../../generated/prisma/enums';
 import type { OnboardingPolicy } from '../settings/settings.defaults';
 import { fileKindFor } from './instructor-files';
+import {
+  documentNumberView,
+  type DocumentForView,
+  type NumberReader,
+} from './document-number';
 import { registrationView, type RegistrationColumns } from './registration';
 
 /**
@@ -56,16 +61,6 @@ export interface ProfileForView extends AddressColumns, RegistrationColumns {
   emergencyContactName?: string | null;
   emergencyContactRelation?: string | null;
   emergencyContactMobile?: string | null;
-}
-
-/** A document row as it comes back from Prisma. */
-export interface DocumentForView extends DocumentLike {
-  id?: string;
-  fileUrl?: string;
-  issueDate?: Date | null;
-  verifiedAt?: Date | null;
-  createdAt?: Date;
-  updatedAt?: Date;
 }
 
 /**
@@ -176,11 +171,15 @@ export function profileDates(profile: ProfileForView) {
  * `fileUrl` is an object key in the private bucket and must never leave the
  * server — the caller gets a short-lived signed URL from a separate route.
  */
-export function documentView<T extends DocumentForView>(document: T) {
+export function documentView<T extends DocumentForView>(
+  document: T,
+  encryption: NumberReader,
+) {
   const { fileUrl: _fileUrl, ...rest } = document;
 
   return {
     ...rest,
+    ...documentNumberView(document, encryption),
     // Image or PDF, from the key's extension — the admin review page shows a
     // thumbnail for one and a file tile for the other, and the key itself
     // never leaves the server.

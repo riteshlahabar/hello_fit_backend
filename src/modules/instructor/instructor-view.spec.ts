@@ -34,9 +34,9 @@ describe('profileDates', () => {
   });
 
   it('keeps a null column null rather than inventing a day', () => {
-    expect(profileDates({ ...profile, dob: null, joinedAt: null })).toMatchObject(
-      { dob: null, joinedAt: null },
-    );
+    expect(
+      profileDates({ ...profile, dob: null, joinedAt: null }),
+    ).toMatchObject({ dob: null, joinedAt: null });
   });
 });
 
@@ -53,6 +53,12 @@ describe('decorateProfile', () => {
 });
 
 describe('documentView', () => {
+  const encryption = {
+    reveal: (stored: string | null | undefined) => ({
+      value: stored ?? null,
+      error: null,
+    }),
+  };
   const row = {
     id: 'doc-1',
     docType: 'PAN' as const,
@@ -66,11 +72,11 @@ describe('documentView', () => {
   };
 
   it('never leaks the private storage key', () => {
-    expect(documentView(row)).not.toHaveProperty('fileUrl');
+    expect(documentView(row, encryption)).not.toHaveProperty('fileUrl');
   });
 
   it('formats every date it carries', () => {
-    const view = documentView(row);
+    const view = documentView(row, encryption);
 
     expect(view.issueDate).toBe('31-01-2020');
     expect(view.expiryDate).toBe('01-06-2030');
@@ -80,15 +86,28 @@ describe('documentView', () => {
   });
 
   it('leaves an unverified document with a null verifiedAt', () => {
-    const view = documentView({
-      ...row,
-      verifyStatus: 'PENDING',
-      verifiedAt: null,
-      issueDate: null,
-      expiryDate: null,
-    });
+    const view = documentView(
+      {
+        ...row,
+        verifyStatus: 'PENDING',
+        verifiedAt: null,
+        issueDate: null,
+        expiryDate: null,
+      },
+      encryption,
+    );
 
     expect(view.verifiedAt).toBeNull();
     expect(view.expiryDate).toBeNull();
+  });
+
+  it('shows why there is no number, never the stored ciphertext', () => {
+    const view = documentView(
+      { ...row, number: 'enc:v1:abc' },
+      { reveal: () => ({ value: null, error: 'no key' }) },
+    );
+
+    expect(view).toMatchObject({ number: null, numberError: 'no key' });
+    expect(JSON.stringify(view)).not.toContain('enc:v1:');
   });
 });

@@ -12,6 +12,7 @@ import { assertUploadable } from './document-upload.rules';
 import {
   classifyUpload,
   documentCreateData,
+  identifyDocument,
   kycStatusAfterUpload,
 } from './document-upload.plan';
 import { documentView } from './instructor-view';
@@ -23,6 +24,7 @@ import { SettingsService } from '../settings/settings.service';
 import { STORAGE_PORT, type StoragePort } from '../storage/storage.port';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { parseCalendarDate } from '../../common/dates/calendar';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import type { UploadedFileLike } from './instructor-actor';
 import type { UploadDocumentDto } from './dto/instructor-document.dto';
 
@@ -46,13 +48,14 @@ export class InstructorDocumentService {
     private readonly writes: InstructorDocumentRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
+    private readonly encryption: FieldEncryptionService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
   ) {}
 
   async listOwnDocuments(userId: string) {
     const profile = await this.lookup.requireOwn(userId);
     const documents = await this.repo.listDocuments(profile.id);
-    return documents.map(documentView);
+    return documents.map((d) => documentView(d, this.encryption));
   }
 
   /**
@@ -86,6 +89,8 @@ export class InstructorDocumentService {
     );
     assertUploadable(policy, dto.docType, file, superseded, sameType.length);
 
+    // Before the file is stored: a refused number must leave nothing behind.
+    const identity = identifyDocument(dto, this.encryption);
     const key = storageKeyFor(
       profile.id,
       dto.docType,
@@ -100,7 +105,7 @@ export class InstructorDocumentService {
     const expiryDate = dto.expiryDate
       ? parseCalendarDate(dto.expiryDate)
       : null;
-    const data = documentCreateData(dto, stored.key, expiryDate);
+    const data = documentCreateData(dto, identity, stored.key, expiryDate);
     const kycStatus = kycStatusAfterUpload(
       policy,
       dto.docType,
@@ -135,7 +140,7 @@ export class InstructorDocumentService {
       `Document ${dto.docType} uploaded instructor=${profile.id} size=${stored.size}`,
     );
 
-    return documentView(document);
+    return documentView(document, this.encryption);
   }
 
   /** A short-lived link to the teacher's own document. */
