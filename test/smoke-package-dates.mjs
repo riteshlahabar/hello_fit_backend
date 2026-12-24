@@ -79,6 +79,14 @@ try {
   made.push(ok?.data?.id);
   s.check('two sessions made', ok?.data?.sessions?.length, 2);
 
+  s.section('each new session gets a Start OTP and a different End OTP');
+  s.check('the create answer carries neither', /checkInOtp|checkOutOtp/.test(JSON.stringify(ok)), false);
+  const rows = await s.cleanup((db) => db.bookingSession.findMany({ where: { bookingId: ok?.data?.id } }));
+  for (const row of rows) {
+    s.check('both four digits', [row.checkInOtp, row.checkOutOtp].every((x) => /^\d{4}$/.test(x ?? '')), true);
+    s.check('not the same code', row.checkInOtp === row.checkOutOtp, false);
+  }
+
   s.section('a time taken on the second day closes the first');
   s.check('the break of 15 closes 13:00 with it', (await get(`slots?${two}&date=${day(1)}`))?.data, []);
   await s.cleanup((db) => db.instructorProfile.update({ where: { id: w.trainerId }, data: { sessionGapMin: 0 } }));
