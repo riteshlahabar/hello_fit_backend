@@ -34,6 +34,9 @@ export const ErrorCode = {
   DUPLICATE_RESOURCE: 'DUPLICATE_RESOURCE',
   FOREIGN_KEY_VIOLATION: 'FOREIGN_KEY_VIOLATION',
 
+  /** The customer changed a review after the admin's list was loaded. */
+  REVIEW_CHANGED: 'REVIEW_CHANGED',
+
   // Profile and addresses
   PROFILE_EXISTS: 'PROFILE_EXISTS',
   PROFILE_REQUIRED: 'PROFILE_REQUIRED',
