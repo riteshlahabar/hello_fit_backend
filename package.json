@@ -87,6 +87,7 @@
     "smoke:trainer-registration-gate": "node -r dotenv/config test/smoke-trainer-registration-gate.mjs",
     "smoke:trainer-personal": "node -r dotenv/config test/smoke-trainer-personal.mjs",
     "smoke:trainer-certifications": "node -r dotenv/config test/smoke-trainer-certifications.mjs",
+    "smoke:trainer-training": "node -r dotenv/config test/smoke-trainer-training.mjs",
     "smoke:trainer-availability": "node -r dotenv/config test/smoke-trainer-availability.mjs",
     "smoke:trainer-tabs": "node -r dotenv/config test/smoke-trainer-tabs.mjs",
     "smoke:trainer-home-requests": "node -r dotenv/config test/smoke-trainer-home-requests.mjs",

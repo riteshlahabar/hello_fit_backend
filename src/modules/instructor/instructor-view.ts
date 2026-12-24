@@ -46,6 +46,7 @@ export interface ProfileForView extends AddressColumns, RegistrationColumns {
   codeOfConductAt?: Date | null;
   dob?: Date | null;
   joinedAt?: Date | null;
+  trainingCompletedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
   onboardingStage: OnboardingStage;
@@ -153,6 +154,7 @@ function uploadRules(policy: OnboardingPolicy) {
 export function profileDates(profile: ProfileForView) {
   return {
     dob: formatDateOrNull(profile.dob),
+    trainingCompletedAt: formatDateOrNull(profile.trainingCompletedAt),
     ...('joinedAt' in profile && {
       joinedAt: formatDateOrNull(profile.joinedAt),
     }),
@@ -172,9 +174,7 @@ export function profileDates(profile: ProfileForView) {
  * A document row for a response: dates formatted and `fileUrl` gone.
  *
  * `fileUrl` is an object key in the private bucket and must never leave the
- * server — the caller gets a short-lived signed URL from a separate route. The
- * strip is here, in one place, rather than repeated at each of the five call
- * sites that return a document.
+ * server — the caller gets a short-lived signed URL from a separate route.
  */
 export function documentView<T extends DocumentForView>(document: T) {
   const { fileUrl: _fileUrl, ...rest } = document;
