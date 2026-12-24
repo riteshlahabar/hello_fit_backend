@@ -27,7 +27,7 @@ export async function assertRefusals(s, as, paths, dates) {
   // End at or before the start.
   await bad({ ...base, slots: [{ startMinute: 720, endMinute: 540 }] });
   await bad({ ...base, slots: [{ startMinute: 540, endMinute: 540 }] });
-  // 09:05 is not on a 30-minute step.
+  // 09:05 is not on a 15-minute step.
   await bad({ ...base, slots: [{ startMinute: 545, endMinute: 720 }] });
   // 02:00-04:00 is outside the 05:00-22:00 institute window.
   await bad({ ...base, slots: [{ startMinute: 120, endMinute: 240 }] });
