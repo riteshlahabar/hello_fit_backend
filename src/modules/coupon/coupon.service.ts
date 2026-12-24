@@ -59,6 +59,8 @@ export interface CouponApplication {
  * 3. **A redeemed coupon's code is frozen.** Everything else stays editable,
  *    but the code is what a past booking was priced against; renaming it
  *    rewrites history.
+ * 4. **Adding a retired code again brings that coupon back** with the new
+ *    values. Its earlier uses still count towards the new limits.
  *
  * Soft delete throughout, and every mutation writes an audit row.
  */
@@ -84,6 +86,13 @@ export class CouponService {
   private invalid(message: string): never {
     throw new BadRequestException({
       code: ErrorCode.COUPON_INVALID,
+      message,
+    });
+  }
+
+  private codeTaken(message: string): never {
+    throw new ConflictException({
+      code: ErrorCode.DUPLICATE_RESOURCE,
       message,
     });
   }
@@ -227,14 +236,6 @@ export class CouponService {
 
   async create(dto: CreateCouponDto, actor: AdminActor) {
     const code = dto.code.trim().toUpperCase();
-
-    if (await this.repo.findByCode(code)) {
-      throw new ConflictException({
-        code: ErrorCode.DUPLICATE_RESOURCE,
-        message: `Coupon ${code} already exists`,
-      });
-    }
-
     const validFrom = parseCalendarDate(dto.validFrom);
     const validTo = parseCalendarDate(dto.validTo);
 
@@ -246,25 +247,28 @@ export class CouponService {
       validTo,
     });
 
-    const created = await this.repo.create({
-      code,
-      description: dto.description,
+    // Null, not undefined, for a value left out: an old one must not come back.
+    const saved = await this.repo.add(code, {
+      description: dto.description ?? null,
       discountType: dto.discountType,
       discountValue: dto.discountValue,
-      maxDiscount: dto.maxDiscount,
+      maxDiscount: dto.maxDiscount ?? null,
       minBookingAmount: dto.minBookingAmount ?? 0,
       validFrom,
       validTo,
-      usageLimit: dto.usageLimit,
-      perCustomerLimit: dto.perCustomerLimit,
+      usageLimit: dto.usageLimit ?? null,
+      perCustomerLimit: dto.perCustomerLimit ?? null,
       isActive: dto.isActive ?? true,
     });
+    if (!saved) this.codeTaken(`Coupon ${code} already exists`);
+    const created = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'coupon.created',
+      action: saved.before ? 'coupon.restored' : 'coupon.created',
       entityType: 'Coupon',
       entityId: created.id,
+      before: saved.before,
       after: created,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -298,13 +302,13 @@ export class CouponService {
           });
         }
 
-        const clash = await this.repo.findByCode(code);
-
-        if (clash) {
-          throw new ConflictException({
-            code: ErrorCode.DUPLICATE_RESOURCE,
-            message: `Coupon ${code} already exists`,
-          });
+        if (await this.repo.findByCode(code)) {
+          this.codeTaken(`Coupon ${code} already exists`);
+        }
+        if (await this.repo.isRetiredCode(code)) {
+          this.codeTaken(
+            `A retired coupon has the code ${code}. Add it again to bring it back, or use another code.`,
+          );
         }
 
         data.code = code;

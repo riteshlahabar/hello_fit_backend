@@ -196,15 +196,15 @@ export class AdminRoleController {
 
   @Get()
   @RequirePermissions('admins:view')
-  async list() {
-    return { data: await this.admins.listRoles() };
+  async list(@CurrentUser('id') adminUserId: string) {
+    return { data: await this.admins.listRoles(adminUserId) };
   }
 
   /** The full (module, action) catalogue, for the role editor's checkboxes. */
   @Get('permissions')
   @RequirePermissions('admins:view')
-  async permissions() {
-    return { data: await this.admins.listPermissions() };
+  async permissions(@CurrentUser('id') adminUserId: string) {
+    return { data: await this.admins.listPermissions(adminUserId) };
   }
 
   @Get(':id')

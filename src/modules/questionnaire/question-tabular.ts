@@ -48,6 +48,11 @@ export function unknownTier(cells: Record<string, string>): string | null {
   return `"${read.unknown}" is not a tier — use ${EXPERIENCE_TIERS.map((t) => t.label).join(', ')}`;
 }
 
+/** One cell, or stored options joined, as the choices it holds. */
+export function splitOptions(text: string): string[] {
+  return text.split('|').map((o) => o.trim()).filter(Boolean);
+}
+
 function int(text: string): number | string | undefined {
   if (text === '') return undefined;
   return /^\d+$/.test(text) ? Number(text) : text;
@@ -71,7 +76,7 @@ export function rowToPlain(cells: Record<string, string>): Record<string, unknow
     question: cells['question'] ?? '',
     stage: (cells['stage'] ?? '').toUpperCase(),
     answerType: (cells['answer type'] ?? '').toUpperCase().replace(/[\s/]+/g, '_'),
-    options: options ? options.split('|').map((o) => o.trim()).filter(Boolean) : undefined,
+    options: options ? splitOptions(options) : undefined,
     allowedExperienceOptions: tiers(cells['tiers shown'] ?? ''),
     sortOrder: int(cells['sort order'] ?? ''),
     isActive: bool(cells['active'] ?? ''),

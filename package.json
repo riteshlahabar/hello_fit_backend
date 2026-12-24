@@ -24,6 +24,7 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "kyc:encrypt": "node dist/database/encrypt-kyc-numbers.js",
+    "smoke:admin-fixes": "node -r dotenv/config test/smoke-admin-fixes.mjs",
     "smoke:support": "node -r dotenv/config test/smoke-support.mjs",
     "smoke:session-code": "node -r dotenv/config test/smoke-session-code.mjs",
     "smoke:customer": "node test/smoke-customer.mjs",

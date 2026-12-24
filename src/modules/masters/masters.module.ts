@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminMastersController } from './admin-masters.controller';
+import { MastersAddRepository } from './masters-add.repository';
 import { MastersRepository } from './masters.repository';
 import { MastersService } from './masters.service';
 import { AuditModule } from '../audit/audit.module';
@@ -12,7 +13,7 @@ import { AuditModule } from '../audit/audit.module';
 @Module({
   imports: [AuditModule],
   controllers: [AdminMastersController],
-  providers: [MastersService, MastersRepository],
+  providers: [MastersService, MastersRepository, MastersAddRepository],
   exports: [MastersService],
 })
 export class MastersModule {}

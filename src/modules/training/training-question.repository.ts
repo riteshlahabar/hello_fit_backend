@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client';
+import type { Prisma, TrainingQuestion } from '../../generated/prisma/client';
+import { oneAtATime } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { ListTrainingQuestionsQueryDto } from './dto/training-question.dto';
 import { ACTIVE_TRAINING } from './training-gate';
@@ -55,11 +56,32 @@ export class TrainingQuestionRepository {
     return this.prisma.trainingQuestion.create({ data });
   }
 
-  /** All-or-nothing: one transaction, so a failing row rolls every row back. */
-  createAll(data: Prisma.TrainingQuestionCreateInput[]) {
-    return this.prisma.$transaction(
-      data.map((row) => this.prisma.trainingQuestion.create({ data: row })),
-    );
+  /**
+   * All-or-nothing, and one import at a time: `plan` sees every stored
+   * question, and a second import sees what the first one added.
+   */
+  importAll(
+    plan: (existing: TrainingQuestion[]) => {
+      add: Prisma.TrainingQuestionCreateInput[];
+      update: { id: string; data: Prisma.TrainingQuestionUpdateInput }[];
+    },
+  ) {
+    return oneAtATime(this.prisma, 'training-questions-import', async (tx) => {
+      const existing = await tx.trainingQuestion.findMany({
+        where: { deletedAt: null },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      });
+      const { add, update } = plan(existing);
+      const added: TrainingQuestion[] = [];
+      const updated: TrainingQuestion[] = [];
+      for (const data of add) {
+        added.push(await tx.trainingQuestion.create({ data }));
+      }
+      for (const { id, data } of update) {
+        updated.push(await tx.trainingQuestion.update({ where: { id }, data }));
+      }
+      return { added, updated };
+    }, 60_000);
   }
 
   update(id: string, data: Prisma.TrainingQuestionUpdateInput) {

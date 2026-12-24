@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import {
+  assertImportable,
+  planImport,
+  sameText,
+  spacedText,
+} from '../../common/tabular/import-plan';
 import type { TabularFormat } from '../../common/tabular/tabular-format';
 import {
   readTable,
@@ -9,6 +15,7 @@ import {
   type UploadedSheet,
 } from '../../common/tabular/tabular-reader';
 import { writeTable, type TabularFile } from '../../common/tabular/tabular-writer';
+import type { TrainingQuestion } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { AdminActor } from '../instructor/instructor-actor';
 import {
@@ -29,9 +36,27 @@ export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 500;
 const EXPORT_MAX_ROWS = 5000;
 
+interface TrainingRow {
+  row: number;
+  dto: SaveTrainingQuestionDto;
+}
+
+const planTraining = (rows: TrainingRow[], existing: TrainingQuestion[]) =>
+  planImport(rows, existing, {
+    field: 'question',
+    rowKey: ({ dto }) => sameText(dto.question),
+    existingKey: (q) => sameText(q.question),
+    unchanged: (q, { dto }) =>
+      spacedText(q.question) === spacedText(dto.question) &&
+      q.correctAnswer === dto.correctAnswer &&
+      (dto.sortOrder ?? q.sortOrder) === q.sortOrder &&
+      (dto.isActive ?? q.isActive) === q.isActive,
+  });
+
 /**
  * Export and import over the shared `common/tabular` helper. Import is
- * all-or-nothing: one bad row writes nothing.
+ * all-or-nothing: one bad row writes nothing. A question already there, by its
+ * text, is updated in place.
  */
 @Injectable()
 export class TrainingQuestionIoService {
@@ -53,38 +78,64 @@ export class TrainingQuestionIoService {
     );
   }
 
-  async import(file: UploadedSheet | undefined, actor: AdminActor) {
+  /** `mayEdit`: whether the caller may also change questions already there. */
+  async import(file: UploadedSheet | undefined, actor: AdminActor, mayEdit: boolean) {
     const sheet = await readTable(file, {
       maxBytes: IMPORT_MAX_BYTES,
       maxRows: IMPORT_MAX_ROWS,
     });
     const rows = this.validRows(sheet);
 
-    let next = await this.repo.nextSortOrder();
-    const created = await this.repo.createAll(
-      rows.map((dto) => ({
-        question: dto.question,
-        correctAnswer: dto.correctAnswer,
-        sortOrder: dto.sortOrder ?? next++,
-        isActive: dto.isActive ?? true,
-      })),
-    );
+    let skipped = 0;
+    let before: TrainingQuestion[] = [];
+    const { added, updated } = await this.repo.importAll((existing) => {
+      const plan = planTraining(rows, existing);
+      assertImportable(plan, mayEdit);
+      skipped = plan.skipped;
+      before = plan.update.map((u) => u.existing);
+
+      let next = Math.max(0, ...existing.map((q) => q.sortOrder)) + 1;
+      return {
+        add: plan.add.map(({ dto }) => ({
+          question: dto.question,
+          correctAnswer: dto.correctAnswer,
+          sortOrder: dto.sortOrder ?? next++,
+          isActive: dto.isActive ?? true,
+        })),
+        update: plan.update.map(({ existing: { id }, row: { dto } }) => ({
+          id,
+          data: {
+            question: dto.question,
+            correctAnswer: dto.correctAnswer,
+            sortOrder: dto.sortOrder,
+            isActive: dto.isActive,
+          },
+        })),
+      };
+    });
 
     await this.audit.record({
       ...actor,
       action: 'training_question.imported',
       entityType: 'TrainingQuestion',
-      after: created.map((q) => q.id),
-      reason: `${created.length} rows from ${file?.originalname ?? 'file'}`,
+      before,
+      after: { added: added.map((q) => q.id), updated },
+      reason: `${rows.length} rows from ${file?.originalname ?? 'file'}`,
     });
 
-    return { imported: created.length, rows: created.map(toAdminTrainingQuestion) };
+    return {
+      imported: added.length + updated.length,
+      added: added.length,
+      updated: updated.length,
+      skipped,
+      rows: [...added, ...updated].map(toAdminTrainingQuestion),
+    };
   }
 
   /** Every row through the create rules, or a 400 naming each row and field. */
   private validRows(
     sheet: { row: number; cells: Record<string, string> }[],
-  ): SaveTrainingQuestionDto[] {
+  ): TrainingRow[] {
     const missing = REQUIRED_HEADERS.filter((h) => !(h in sheet[0].cells));
     if (missing.length) {
       throw rowErrors(
@@ -103,7 +154,7 @@ export class TrainingQuestionIoService {
         const message = Object.values(e.constraints ?? {})[0] ?? 'Invalid';
         errors.push({ row, field: e.property, message });
       }
-      return dto;
+      return { row, dto };
     });
     if (errors.length) throw rowErrors(errors);
     return rows;

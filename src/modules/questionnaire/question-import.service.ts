@@ -1,38 +1,37 @@
 import { Injectable } from '@nestjs/common';
-import { plainToInstance } from 'class-transformer';
-import { validateSync } from 'class-validator';
+import { assertImportable } from '../../common/tabular/import-plan';
 import {
   readTable,
   rowErrors,
-  type RowError,
   type UploadedSheet,
 } from '../../common/tabular/tabular-reader';
 import { writeTable, type TabularFile } from '../../common/tabular/tabular-writer';
 import type { TabularFormat } from '../../common/tabular/tabular-format';
 import { AuditService } from '../audit/audit.service';
-import type { QuestionStage } from '../../generated/prisma/enums';
+import type { Question } from '../../generated/prisma/client';
 import type { AdminActor } from './admin-question.service';
-import { checkQuestion } from './question.rules';
-import { QuestionRepository } from './question.repository';
+import { validRows } from './question-import.rows';
 import {
-  IMPORT_FIELD_BY_HEADER,
-  QUESTION_COLUMNS,
-  rowToPlain,
-  unknownTier,
-} from './question-tabular';
+  mergedErrors,
+  nextOrders,
+  planQuestions,
+  questionChanges,
+} from './question-import.rules';
+import { QuestionRepository } from './question.repository';
+import { QUESTION_COLUMNS } from './question-tabular';
 import { toAdminQuestion } from './question.view';
-import { SaveQuestionDto, type ListQuestionsQueryDto } from './dto/question.dto';
+import type { ListQuestionsQueryDto } from './dto/question.dto';
 
 /** Transport cap and service cap agree — the controller's Multer limit reads this. */
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 500;
 const EXPORT_MAX_ROWS = 5000;
-const REQUIRED_HEADERS = ['question', 'stage', 'answer type'];
 
 /**
  * Export and import of the questionnaire, over the shared `common/tabular`
  * helper. Import is all-or-nothing: every row is checked with the create
- * rules first, and one bad row writes nothing.
+ * rules first, and one bad row writes nothing. A question that is already
+ * there is updated in place, so the answers given to it stay with it.
  */
 @Injectable()
 export class QuestionImportService {
@@ -55,73 +54,53 @@ export class QuestionImportService {
     return writeTable(format, 'questions', QUESTION_COLUMNS, rows.map(toAdminQuestion));
   }
 
-  async import(file: UploadedSheet | undefined, actor: AdminActor) {
+  /** `mayEdit`: whether the caller may also change questions already there. */
+  async import(file: UploadedSheet | undefined, actor: AdminActor, mayEdit: boolean) {
     const sheet = await readTable(file, { maxBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS });
+    const rows = validRows(sheet);
 
-    const missing = REQUIRED_HEADERS.filter((h) => !(h in sheet[0].cells));
-    if (missing.length) {
-      throw rowErrors(
-        missing.map((h) => ({ row: 1, field: IMPORT_FIELD_BY_HEADER[h], message: `Missing column "${h}"` })),
-      );
-    }
+    let skipped = 0;
+    let before: Question[] = [];
+    const { added, updated } = await this.repo.importAll((existing) => {
+      const plan = planQuestions(rows, existing);
+      assertImportable(plan, mayEdit);
+      const errors = mergedErrors(plan.update);
+      if (errors.length) throw rowErrors(errors);
+      skipped = plan.skipped;
+      before = plan.update.map((u) => u.existing);
 
-    const errors: RowError[] = [];
-    const valid: { row: number; dto: SaveQuestionDto; options: string[] }[] = [];
-
-    for (const { row, cells } of sheet) {
-      const badTier = unknownTier(cells);
-      if (badTier) {
-        errors.push({ row, field: 'allowedExperienceOptions', message: badTier });
-        continue;
-      }
-      const dto = plainToInstance(SaveQuestionDto, rowToPlain(cells));
-      const found = validateSync(dto, { whitelist: true });
-      if (found.length) {
-        for (const e of found) {
-          errors.push({ row, field: e.property, message: Object.values(e.constraints ?? {})[0] ?? 'Invalid' });
-        }
-        continue;
-      }
-      const checked = checkQuestion({
-        stage: dto.stage,
-        answerType: dto.answerType,
-        options: dto.options,
-        allowedExperienceOptions: dto.allowedExperienceOptions ?? [],
-      });
-      if ('error' in checked) {
-        errors.push({ row, ...checked.error });
-        continue;
-      }
-      valid.push({ row, dto, options: checked.options });
-    }
-    if (errors.length) throw rowErrors(errors);
-
-    const next: Record<QuestionStage, number> = {
-      BEFORE_TRAINER: await this.repo.nextSortOrder('BEFORE_TRAINER'),
-      AFTER_BOOKING: await this.repo.nextSortOrder('AFTER_BOOKING'),
-    };
-    const created = await this.repo.createAll(
-      valid.map(({ dto, options }) => ({
-        question: dto.question.trim(),
-        stage: dto.stage,
-        answerType: dto.answerType,
-        options,
-        allowedExperienceOptions: dto.allowedExperienceOptions ?? [],
-        sortOrder: dto.sortOrder ?? next[dto.stage]++,
-        isActive: dto.isActive ?? true,
-      })),
-    );
+      const next = nextOrders(existing);
+      return {
+        add: plan.add.map(({ row: _row, ...q }) => ({
+          ...q,
+          allowedExperienceOptions: q.allowedExperienceOptions ?? [],
+          sortOrder: q.sortOrder ?? next[q.stage]++,
+          isActive: q.isActive ?? true,
+        })),
+        update: plan.update.map((u) => ({
+          id: u.existing.id,
+          data: questionChanges(u.existing, u.row),
+        })),
+      };
+    });
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
       action: 'question.imported',
       entityType: 'Question',
-      after: created.map((q) => q.id),
-      reason: `${created.length} rows from ${file?.originalname ?? 'file'}`,
+      before,
+      after: { added: added.map((q) => q.id), updated },
+      reason: `${rows.length} rows from ${file?.originalname ?? 'file'}`,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
     });
 
-    return { imported: created.length, rows: created.map(toAdminQuestion) };
+    return {
+      imported: added.length + updated.length,
+      added: added.length,
+      updated: updated.length,
+      skipped,
+      rows: [...added, ...updated].map(toAdminQuestion),
+    };
   }
 }

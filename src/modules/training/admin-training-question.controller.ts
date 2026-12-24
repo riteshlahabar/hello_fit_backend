@@ -21,6 +21,9 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../../common/decorators/auth.decorators';
+import type { AuthenticatedUser } from '../../common/auth/auth.types';
+import { hasPermission } from '../../common/guards/has-permission';
+import { importSummary } from '../../common/tabular/import-plan';
 import type { UploadedSheet } from '../../common/tabular/tabular-reader';
 import { adminActorFrom } from '../instructor/instructor-actor';
 import { AdminTrainingQuestionService } from './admin-training-question.service';
@@ -72,11 +75,15 @@ export class AdminTrainingQuestionController {
   )
   async import(
     @UploadedFile() file: UploadedSheet | undefined,
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Req() req: Request,
   ) {
-    const result = await this.io.import(file, adminActorFrom(userId, req));
-    return { data: result, message: `${result.imported} questions imported` };
+    const result = await this.io.import(
+      file,
+      adminActorFrom(user.id, req),
+      hasPermission(user, 'catalog:edit'),
+    );
+    return { data: result, message: importSummary(result) };
   }
 
   @Post()

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AdminUserRepository } from './admin-user.repository';
-import { assertMayTouchRoles } from './super-admin.rule';
+import { RoleAccessService } from './role-access.service';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type {
@@ -50,13 +50,14 @@ const SUPER_ADMIN_SLUG = 'super-admin';
  *    valid refresh token keeps renewing it.
  * 4. **Password hashes never leave the repository.** Every read goes through a
  *    select that omits `passwordHash` and `twoFactorSecret`.
- * 5. **A super admin is managed by a super admin only**, and so is the
- *    granting of that role — `super-admin.rule.ts`.
+ * 5. **Nobody gives or manages a role stronger than their own**, and a super
+ *    admin is managed by a super admin only — `role-access.service.ts`.
  */
 @Injectable()
 export class AdminUserService {
   constructor(
     private readonly repo: AdminUserRepository,
+    private readonly access: RoleAccessService,
     private readonly audit: AuditService,
   ) {}
 
@@ -135,7 +136,7 @@ export class AdminUserService {
     }
 
     const role = await this.requireRole(dto.roleId);
-    await assertMayTouchRoles(this.repo, actor.adminUserId, [role.slug]);
+    await this.access.assertMayGive(actor.adminUserId, role);
     if (dto.branchId) await this.requireUsableBranch(dto.branchId);
 
     const admin = await this.repo.create({
@@ -164,14 +165,14 @@ export class AdminUserService {
 
   async update(id: string, dto: UpdateAdminUserDto, actor: AdminActor) {
     const before = await this.get(id);
-    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
+    await this.access.assertMayManage(actor.adminUserId, before.role);
 
     if (dto.roleId && dto.roleId !== before.roleId) {
       if (id === actor.adminUserId) {
         this.selfAction('You cannot change your own role');
       }
       const role = await this.requireRole(dto.roleId);
-      await assertMayTouchRoles(this.repo, actor.adminUserId, [role.slug]);
+      await this.access.assertMayGive(actor.adminUserId, role);
       await this.assertNotLastSuperAdmin(before, 'change the role of');
     }
 
@@ -231,7 +232,7 @@ export class AdminUserService {
     actor: AdminActor,
   ) {
     const before = await this.get(id);
-    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
+    await this.access.assertMayManage(actor.adminUserId, before.role);
 
     if (id === actor.adminUserId) {
       this.selfAction('You cannot change your own account status');
@@ -265,7 +266,7 @@ export class AdminUserService {
 
   async remove(id: string, actor: AdminActor) {
     const before = await this.get(id);
-    await assertMayTouchRoles(this.repo, actor.adminUserId, [before.role.slug]);
+    await this.access.assertMayManage(actor.adminUserId, before.role);
 
     if (id === actor.adminUserId) {
       this.selfAction('You cannot delete your own account');
@@ -305,7 +306,7 @@ export class AdminUserService {
     actor: AdminActor,
   ) {
     const target = await this.get(id);
-    await assertMayTouchRoles(this.repo, actor.adminUserId, [target.role.slug]);
+    await this.access.assertMayManage(actor.adminUserId, target.role);
 
     await this.repo.update(id, {
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
@@ -362,8 +363,8 @@ export class AdminUserService {
   // Roles and permissions
   // =========================================================================
 
-  listRoles() {
-    return this.repo.listRoles();
+  async listRoles(callerId: string) {
+    return this.access.markRoles(callerId, await this.repo.listRoles());
   }
 
   async getRole(id: string) {
@@ -372,8 +373,11 @@ export class AdminUserService {
     return role;
   }
 
-  listPermissions() {
-    return this.repo.listPermissions();
+  async listPermissions(callerId: string) {
+    return this.access.markPermissions(
+      callerId,
+      await this.repo.listPermissions(),
+    );
   }
 
   private async assertPermissionsExist(ids: string[]) {
@@ -398,6 +402,7 @@ export class AdminUserService {
 
     const permissionIds = dto.permissionIds ?? [];
     await this.assertPermissionsExist(permissionIds);
+    await this.access.assertMayGrant(actor.adminUserId, permissionIds);
 
     const role = await this.repo.createRole({
       name: dto.name,
@@ -478,6 +483,12 @@ export class AdminUserService {
     }
 
     await this.assertPermissionsExist(dto.permissionIds);
+    // Only what is being added: a permission already there may stay.
+    const had = new Set(before.rolePermissions.map((rp) => rp.permissionId));
+    await this.access.assertMayGrant(
+      actor.adminUserId,
+      dto.permissionIds.filter((permissionId) => !had.has(permissionId)),
+    );
     const role = await this.repo.setRolePermissions(id, dto.permissionIds);
 
     await this.audit.record({

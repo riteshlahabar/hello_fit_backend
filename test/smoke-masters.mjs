@@ -167,11 +167,11 @@ await withTemporaryAdmin(async (fx) => {
   );
 
   // A child cannot be added under an inactive parent.
-  await call('PATCH', `/admin/masters/areas/${areaId}`, { isActive: false });
-  await call('POST', '/admin/masters/pincodes', { code: '411009', areaId }, 400).then(
+  const off = await call('POST', '/admin/masters/areas', { cityId, name: `Smoke Off ${STAMP}`, isActive: false }, 201);
+  await call('POST', '/admin/masters/pincodes', { code: '411009', areaId: off.data?.id }, 400).then(
     (r) => check('pincode under inactive area refused', errorCode(r), 'MASTER_PARENT_INACTIVE'),
   );
-  await call('PATCH', `/admin/masters/areas/${areaId}`, { isActive: true });
+  await call('DELETE', `/admin/masters/areas/${off.data?.id}`);
 
   // =======================================================================
   console.log('\n--- languages: exactly one default ---');
