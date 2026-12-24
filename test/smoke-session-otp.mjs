@@ -136,12 +136,13 @@ await s.withAdmin(async () => {
   s.check('admin booking detail carries none', leaks(await s.call('GET', `/admin/bookings/${mine.bookingId}`)), false);
 });
 
-s.section('ten tries a session, whichever route and however the id is written');
-for (let i = 0; i < 8; i += 1) await start(world.guessed, '0000', 400);
+s.section('five tries a code, whichever route and however the id is written');
+for (let i = 0; i < 2; i += 1) await start(world.guessed, '0000', 400);
 await at(world.guessed, 'check-in', { otp: '0000' }, 400);
 await start(world.guessed.toUpperCase(), '0000', 400);
+await start(world.guessed, '0000', 429);
 const stopped = await start(world.guessed, START, 429);
-s.check('stopped', s.errorCode(stopped), 'RATE_LIMITED');
+s.check('stopped', s.errorCode(stopped), 'OTP_ATTEMPTS_EXCEEDED');
 await start(world.guessed.toUpperCase(), START, 429);
 await at(world.guessed, 'check-in', { otp: START }, 429);
 s.check('and nothing started', (await row(world.guessed)).status, 'ASSIGNED');
