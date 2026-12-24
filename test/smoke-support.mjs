@@ -1,8 +1,7 @@
 /**
  * Smoke test for `GET /support/contact` (PDF §3.11, §5.11) — the support
  * contact block the customer app's Support tab and the website's contact page
- * both read. Contact-only, by the client's answer of 27-11-2026: there is no
- * inquiry module and nothing here writes.
+ * both read. The Contact page's messages are `smoke-support-messages.mjs`.
  *
  *   npm run build && node -r dotenv/config dist/main.js &
  *   npm run smoke:support
@@ -56,8 +55,7 @@ s.check(
 
 s.section('it is read-only');
 
-// §3.11's inquiry half is deliberately absent, so the routes that would carry
-// it must not exist. A 404 here is the assertion, not a gap.
+// Messages go to `POST /support/messages` and nowhere else.
 await s.call('POST', PATH, { phone: '0' }, 404);
 await s.call('POST', '/support/inquiries', { message: 'hello' }, 404);
 

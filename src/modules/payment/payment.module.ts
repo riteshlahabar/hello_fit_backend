@@ -16,6 +16,9 @@ import { RazorpayGateway } from './gateway/razorpay.gateway';
 import { InvoiceService } from './invoice.service';
 import { PaymentController, WebhookController } from './payment.controller';
 import { PaymentService } from './payment.service';
+import { ReceiptController } from './receipt/receipt.controller';
+import { ReceiptRepository } from './receipt/receipt.repository';
+import { ReceiptService } from './receipt/receipt.service';
 import { RefundService } from './refund.service';
 import { SessionCanceller } from './session-canceller';
 import { SourceRefundService } from './source-refund.service';
@@ -64,6 +67,7 @@ const gatewayProvider = {
     AdminCancelController,
     AdminPaymentController,
     BillingController,
+    ReceiptController,
     PaymentController,
     WebhookController,
   ],
@@ -72,6 +76,8 @@ const gatewayProvider = {
     AdminPaymentService,
     BillingService,
     BillingRepository,
+    ReceiptService,
+    ReceiptRepository,
     PaymentService,
     RefundService,
     SessionCanceller,

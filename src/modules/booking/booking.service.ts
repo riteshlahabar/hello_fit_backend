@@ -540,6 +540,8 @@ export class BookingService {
         payable: true,
         paymentStatus: true,
         createdAt: true,
+        // Present only when a payment raised one: "View receipt" needs it.
+        invoices: { select: { id: true }, take: 1 },
         service: {
           select: { id: true, name: true, durationMin: true, categoryId: true },
         },
