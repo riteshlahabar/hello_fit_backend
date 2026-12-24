@@ -90,10 +90,12 @@ s.check('a session keeps its own amount', all?.data?.[0]?.sessions?.[0]?.amount,
 
 s.section('the filter chips, and that they never move the summary');
 const completed = await as('GET', '/app/instructor/bookings?status=completed');
-// One card still, now holding only the two delivered sessions: the chip
-// filters the sessions and the fold follows it.
-s.check('completed chip is one card', completed?.data?.length, 1);
-s.check('with two sessions in it', completed?.data?.[0]?.sessionCount, 2);
+// Two of the five are delivered and three are left, so the booking is not
+// completed (client, 24-12-2026). `smoke:booking-session-counts` has the rest.
+s.check('completed chip leaves an unfinished booking out', completed?.data?.length, 0);
+s.check('the card counts all five', all?.data?.[0]?.sessionCounts, {
+  pending: 3, completed: 2, cancelled: 0, total: 5, fullyCompleted: false,
+});
 s.check('summary unchanged under a filter', completed?.meta?.summary?.total, 5);
 const pending = await as('GET', '/app/instructor/bookings?status=pending');
 s.check('pending chip is empty', pending?.data?.length, 0);

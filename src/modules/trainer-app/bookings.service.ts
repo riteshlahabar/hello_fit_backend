@@ -4,6 +4,12 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { isCancellable } from '../booking/refund.calculator';
+import { bookingOverviews, countTabs } from './booking-overview';
+import {
+  listedWhere,
+  OVERVIEW,
+  type BookingListFilter,
+} from './bookings.query';
 import {
   toBookingGroups,
   toBookingRow,
@@ -12,7 +18,6 @@ import {
 import {
   BOOKING_BUCKETS,
   isCompletableByTrainer,
-  type BookingBucket,
 } from './trainer-view';
 
 /** Every status a trainer screen can show — i.e. not an unpaid session. */
@@ -50,17 +55,16 @@ export class TrainerBookingsService {
 
   async list(
     instructorId: string,
-    filter: { status?: BookingBucket | 'all'; q?: string },
+    filter: BookingListFilter,
   ) {
-    const bucket =
-      filter.status && filter.status !== 'all' ? filter.status : null;
-
-    const where: Prisma.BookingSessionWhereInput = {
+    // Every session of this trainer's that a screen can show, on any tab.
+    const mine = {
       instructorId,
       deletedAt: null,
-      status: { in: bucket ? [...BOOKING_BUCKETS[bucket]] : VISIBLE },
-      ...(filter.q ? { OR: searchOn(filter.q) } : {}),
-    };
+      status: { in: VISIBLE },
+    } satisfies Prisma.BookingSessionWhereInput;
+
+    const where = listedWhere(mine, filter);
 
     const [rows, counts] = await Promise.all([
       this.prisma.bookingSession.findMany({
@@ -71,23 +75,40 @@ export class TrainerBookingsService {
         select: ROW,
       }),
       this.prisma.bookingSession.groupBy({
-        by: ['status'],
-        where: { instructorId, deletedAt: null, status: { in: VISIBLE } },
+        by: ['bookingId', 'status'],
+        where: mine,
         _count: { _all: true },
       }),
     ]);
 
-    const groups = toBookingGroups(rows, todayCalendar());
+    const today = todayCalendar();
+    // The whole of each listed booking, which the tab may have cut down.
+    const overviews = bookingOverviews(
+      await this.prisma.bookingSession.findMany({
+        where: {
+          ...mine,
+          bookingId: { in: [...new Set(rows.map((row) => row.booking.id))] },
+        },
+        select: OVERVIEW,
+      }),
+      today,
+    );
+    const groups = toBookingGroups(rows, today).map((group) => ({
+      ...group,
+      ...overviews.get(group.bookingId),
+    }));
 
     // `count` is the number of cards, and `sessionCount` the number of rows
-    // behind them (client, 27-11-2026: one card per booking). The summary
-    // tiles keep counting sessions — they are a tally of work, not of cards.
+    // behind them (client, 27-11-2026: one card per booking). `summary`
+    // keeps counting sessions for the apps already installed; `tabs` counts
+    // the bookings each tab lists, which is what the tiles show now.
     return {
       data: groups,
       meta: {
         count: groups.length,
         sessionCount: rows.length,
         summary: summariseBuckets(counts),
+        tabs: countTabs(counts),
       },
     };
   }
@@ -166,13 +187,4 @@ export class TrainerBookingsService {
         : null,
     };
   }
-}
-
-/** Code, client name or service name — the one search box pages 30 and 37 share. */
-function searchOn(q: string): Prisma.BookingSessionWhereInput[] {
-  return [
-    { booking: { code: { contains: q, mode: 'insensitive' } } },
-    { booking: { customer: { name: { contains: q, mode: 'insensitive' } } } },
-    { service: { name: { contains: q, mode: 'insensitive' } } },
-  ];
 }

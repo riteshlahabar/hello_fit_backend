@@ -41,6 +41,7 @@
     "smoke:admin-customers": "node -r dotenv/config test/smoke-admin-customers.mjs",
     "smoke:admin-clear-fields": "node -r dotenv/config test/smoke-admin-clear-fields.mjs",
     "smoke:admin-delete": "node -r dotenv/config test/smoke-admin-delete.mjs",
+    "smoke:booking-session-counts": "node -r dotenv/config test/smoke-booking-session-counts.mjs",
     "smoke:admin-bookings": "node -r dotenv/config test/smoke-admin-bookings.mjs",
     "smoke:admin-catalog": "node -r dotenv/config test/smoke-admin-catalog.mjs",
     "smoke:admin-service-create": "node -r dotenv/config test/smoke-admin-service-create.mjs",
