@@ -268,7 +268,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     defaultSessionGapMin: 15,
     minSessionGapMin: 0,
     maxSessionGapMin: 120,
-    slotGranularityMin: 30,
+    slotGranularityMin: 15,
     minLeadTimeMinutes: 120,
     maxAdvanceDays: 60,
     instituteOpenMinute: 5 * 60,

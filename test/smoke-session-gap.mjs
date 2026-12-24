@@ -7,6 +7,7 @@
  */
 import { smoke, day } from './smoke-harness.mjs';
 import { createGapWorld, removeGapWorld } from './session-gap-world.mjs';
+import { assertSlotStepMigration } from './slot-step-migration.mjs';
 
 const s = smoke();
 const stamp = String(Date.now()).slice(-9);
@@ -71,6 +72,20 @@ try {
   await book(2, 1080, 409);
   await s.cleanup((db) => db.bookingSession.updateMany({ where: { bookingId: { in: made.filter(Boolean) } }, data: { status: 'CONFIRMED' } }));
 
+  s.section('slots saved with the gap between them stay open');
+  const oneDay = (offset, slots) => ({
+    fromDate: printed(offset), toDate: printed(offset),
+    weekdays: [new Date(`${day(offset)}T00:00:00Z`).getUTCDay()], slots,
+  });
+  const noonHour = { startMinute: 720, endMinute: 780 };
+  const offStep = await trainer('POST', `${PAGE}/ranges`, oneDay(12, [noonHour, { startMinute: 790, endMinute: 850 }]), 400);
+  s.check('13:10 is refused', offStep?.error?.details?.errors, ['Slot 2: times must fall on 15-minute steps']);
+  await trainer('POST', `${PAGE}/ranges`, oneDay(12, [noonHour, { startMinute: 795, endMinute: 855 }]), 201);
+  s.check('12:00 and 13:15 are both offered', await starts(12), [720, 795]);
+  await book(12, 720);
+  s.check('12:00 booked, 13:15 still offered', await starts(12), [795]);
+  await book(12, 795);
+
   s.section('assigning a trainer keeps the same break');
   const open = await book(3, 780, 201, null);
   await s.cleanup((db) => db.bookingSession.update({ where: { id: noon }, data: { sessionDate: new Date(`${day(3)}T00:00:00.000Z`) } }));
@@ -95,7 +110,7 @@ try {
   const touching = await book(6, 510);
 
   s.section('the break saves with a range, and never half of it');
-  const range = { fromDate: printed(20), toDate: printed(20), weekdays: [new Date(`${day(20)}T00:00:00Z`).getUTCDay()], slots: [{ startMinute: 600, endMinute: 660 }] };
+  const range = oneDay(20, [{ startMinute: 600, endMinute: 660 }]);
   const refused = await trainer('POST', `${PAGE}/ranges`, { ...range, sessionGapMin: 121 }, 400);
   s.check('named', refused?.error?.details?.errors, [RANGE]);
   s.check('no hours saved either', await s.cleanup((db) => db.availabilityRule.count({ where: { instructorId: w.trainerId, startMinute: 600 } })), 0);
@@ -110,6 +125,8 @@ try {
   const kept = await s.cleanup((db) => db.bookingSession.findUnique({ where: { id: touching } }));
   s.check('not moved, not cancelled', [kept?.fromMinute, kept?.status], [510, 'PENDING_PAYMENT']);
   await trainer('POST', `/app/instructor/requests/${w.requestId}/accept`, {}, 201);
+
+  await assertSlotStepMigration(s);
 } finally {
   s.check('nothing left behind', await s.cleanup((db) => removeGapWorld(db, w, made)), 0);
 }

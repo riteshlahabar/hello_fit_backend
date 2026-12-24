@@ -38,7 +38,7 @@ const CLOSE_MINUTE = 22 * 60;
  */
 const RANGE_OPEN_MINUTE = 6 * 60;
 const RANGE_CLOSE_MINUTE = 20 * 60;
-const GRANULARITY = 30;
+const GRANULARITY = 15;
 const DURATION = 60;
 const BASE_PRICE = 900;
 
