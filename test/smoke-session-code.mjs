@@ -25,6 +25,9 @@ const owner = await s.cleanup(async (db) => {
   const session = await db.bookingSession.findFirst({
     where: {
       booking: { deletedAt: null },
+      // Some old test rows were inserted without a code; no booking made
+      // through the API is.
+      checkInOtp: { not: null },
       status: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'ASSIGNED', 'EN_ROUTE'] },
     },
     orderBy: { createdAt: 'desc' },
