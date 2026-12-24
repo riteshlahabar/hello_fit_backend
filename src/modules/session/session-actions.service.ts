@@ -8,7 +8,9 @@ import {
   isCompletableByTrainer,
   isStartableByTrainer,
 } from '../trainer-app/trainer-view';
-import { endRefusal, requireCode, startRefusal } from './session-code.rules';
+import { requireStarted } from './client-absent.rule';
+import { SessionCodeLock } from './session-code.lock';
+import { endRefusal, startRefusal } from './session-code.rules';
 import { SessionStartService } from './session-start.service';
 import { SessionService } from './session.service';
 
@@ -32,6 +34,7 @@ export class SessionActionsService {
     private readonly sessions: SessionService,
     private readonly starts: SessionStartService,
     private readonly refunds: RefundService,
+    private readonly codes: SessionCodeLock,
   ) {}
 
   /** Start session. Writes `IN_PROGRESS` and the start time. */
@@ -43,7 +46,7 @@ export class SessionActionsService {
       throw startRefusal(session, today);
     }
 
-    requireCode('Start OTP', session.checkInOtp, otp);
+    await this.codes.check(session.id, 'Start OTP', session.checkInOtp, otp);
 
     const { checkIn } = await this.starts.begin({
       session,
@@ -70,7 +73,7 @@ export class SessionActionsService {
       throw endRefusal(session, today);
     }
 
-    requireCode('End OTP', session.checkOutOtp, otp);
+    await this.codes.check(session.id, 'End OTP', session.checkOutOtp, otp);
 
     const completedAt = new Date();
 
@@ -88,7 +91,8 @@ export class SessionActionsService {
 
   /**
    * The Cancel button. The reason decides the status: a client who was not
-   * there is a `NO_SHOW_CUSTOMER` (charged per policy, no refund), anything
+   * there is a `NO_SHOW_CUSTOMER` (charged per policy, no refund, and only
+   * once the session's start time has come), anything
    * else is `CANCELLED_BY_TEACHER` (full refund plus goodwill, and the
    * trainer loses the earning). Both slabs come from settings — the
    * arithmetic is `RefundService`'s, including which statuses it will act on.
@@ -99,6 +103,8 @@ export class SessionActionsService {
     input: { reason: string; clientAbsent?: boolean },
   ) {
     const session = await this.requireOwn(instructorId, sessionId);
+
+    if (input.clientAbsent) requireStarted(session);
 
     return this.refunds.cancelSession({
       sessionId: session.id,

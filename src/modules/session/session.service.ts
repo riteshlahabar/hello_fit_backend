@@ -16,7 +16,8 @@ import {
   resolveCommissionPercent,
 } from '../payout/commission.calculator';
 import { isStartableByTrainer } from '../trainer-app/trainer-view';
-import { requireCode, startRefusal } from './session-code.rules';
+import { SessionCodeLock } from './session-code.lock';
+import { startRefusal } from './session-code.rules';
 import { SessionStartService } from './session-start.service';
 
 /** How close the teacher must be for the geo-fence to pass (spec 3.4). */
@@ -30,6 +31,7 @@ export class SessionService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly starts: SessionStartService,
+    private readonly codes: SessionCodeLock,
   ) {}
 
   /** Today's timeline for the teacher (spec 6.3, Today tab). */
@@ -146,7 +148,12 @@ export class SessionService {
       });
     }
 
-    requireCode('Start OTP', session.checkInOtp, input.otp);
+    await this.codes.check(
+      session.id,
+      'Start OTP',
+      session.checkInOtp,
+      input.otp,
+    );
 
     const address = (session as { address?: { lat: unknown; lng: unknown } })
       .address;
@@ -217,7 +224,12 @@ export class SessionService {
       });
     }
 
-    requireCode('End OTP', session.checkOutOtp, input.otp);
+    await this.codes.check(
+      session.id,
+      'End OTP',
+      session.checkOutOtp,
+      input.otp,
+    );
 
     const checkIn = await this.prisma.checkIn.findUnique({
       where: { sessionId },

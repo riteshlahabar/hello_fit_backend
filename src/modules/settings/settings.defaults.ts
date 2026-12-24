@@ -134,6 +134,14 @@ export interface ReviewPolicy {
   lowRatingWindowDays: number;
 }
 
+/** Guessing at a session's Start OTP or End OTP — `SessionCodeLock`. */
+export interface SessionCodePolicy {
+  /** Wrong tries at one code of one session before it is locked. */
+  maxWrongTries: number;
+  /** How long it then takes no code at all. */
+  lockMinutes: number;
+}
+
 /** Customer account limits. */
 export interface CustomerPolicy {
   /**
@@ -224,6 +232,7 @@ export interface HelloFitSettings {
   payment: PaymentPolicy;
   payout: PayoutPolicy;
   review: ReviewPolicy;
+  sessionCode: SessionCodePolicy;
   customer: CustomerPolicy;
   onboarding: OnboardingPolicy;
   /** The four page-16 experience options — `experience.defaults.ts`. */
@@ -301,6 +310,10 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     autoFlagAtOrBelow: 1,
     lowRatingThreshold: 3,
     lowRatingWindowDays: 30,
+  },
+  sessionCode: {
+    maxWrongTries: 5,
+    lockMinutes: 15,
   },
   customer: {
     maxAddresses: 10,

@@ -1344,6 +1344,7 @@ model BookingSession {
   rescheduleRequests RescheduleRequest[]
   earning            Earning?
   refunds            Refund[]
+  codeTries          SessionCodeTry[]
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -1356,6 +1357,19 @@ model BookingSession {
   @@index([instructorId, sessionDate])
   @@index([status])
   @@map("booking_sessions")
+}
+
+/// Wrong tries at one code of a session, START or END. No row, no tries.
+model SessionCodeTry {
+  sessionId   String    @map("session_id") @db.Uuid
+  code        String    @db.VarChar(5)
+  tries       Int       @default(0)
+  lockedUntil DateTime? @map("locked_until")
+
+  session BookingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, code])
+  @@map("session_code_tries")
 }
 
 /// One row per offer made. The accepted row is the live assignment; the rest

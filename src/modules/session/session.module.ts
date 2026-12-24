@@ -6,6 +6,7 @@ import { InstructorController } from './instructor.controller';
 import { SessionActionsController } from './session-actions.controller';
 import { SessionActionsService } from './session-actions.service';
 import { SessionAutoCompleteService } from './session-autocomplete.service';
+import { SessionCodeLock } from './session-code.lock';
 import { SessionStartService } from './session-start.service';
 import { SessionService } from './session.service';
 
@@ -17,6 +18,7 @@ import { SessionService } from './session.service';
     SessionStartService,
     SessionAutoCompleteService,
     SessionActionsService,
+    SessionCodeLock,
   ],
   exports: [SessionService],
 })

@@ -29,7 +29,7 @@ import {
 } from '../../common/decorators/auth.decorators';
 import { AssignmentService } from '../assignment/assignment.service';
 import { InstructorContextService } from '../trainer-app/instructor-context.service';
-import { SessionCodeDto, SessionCodeThrottle } from './session-code.input';
+import { SessionCodeDto } from './session-code.input';
 import { SessionService } from './session.service';
 
 export class CheckInDto {
@@ -155,7 +155,6 @@ export class InstructorController {
   }
 
   @Post('sessions/:id/check-in')
-  @SessionCodeThrottle()
   async checkIn(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CheckInDto,
@@ -169,7 +168,6 @@ export class InstructorController {
   }
 
   @Post('sessions/:id/check-out')
-  @SessionCodeThrottle()
   async checkOut(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CheckOutDto,
