@@ -16,6 +16,9 @@ export interface AccessTokenPayload {
   roles: UserRole[];
   /** Role slug, admin tokens only. */
   role?: string;
+  /** What the panel's header prints; admin tokens only. Never a check. */
+  name?: string;
+  roleName?: string;
   /** "module:action" strings, admin tokens only. */
   perms?: string[];
   /** Branch scope, admin tokens only. Null or absent means all branches. */

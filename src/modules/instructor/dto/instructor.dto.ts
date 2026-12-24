@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import { InstructorContactDto } from './instructor-contact.dto';
 import { ddMmYyyyToIsoDate } from '../../../common/dates/format';
+import { IsNotFutureDate } from '../../../common/validation/birth-date';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -70,6 +71,7 @@ export class UpdateInstructorProfileDto extends InstructorContactDto {
   @IsOptional()
   @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsISO8601({ strict: true })
+  @IsNotFutureDate()
   dob?: string;
 
   /** Shown on the public teacher profile the customer reads before booking. */

@@ -78,7 +78,7 @@ export class UpdateCityDto {
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  state?: string;
+  state?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -86,7 +86,7 @@ export class UpdateCityDto {
 
   @IsOptional()
   @IsDateString()
-  launchDate?: string;
+  launchDate?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -139,7 +139,7 @@ export class UpdateAreaDto {
 
   @IsOptional()
   @IsUUID()
-  branchId?: string;
+  branchId?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -147,7 +147,7 @@ export class UpdateAreaDto {
 
   @IsOptional()
   @IsDateString()
-  launchDate?: string;
+  launchDate?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -258,7 +258,7 @@ export class UpdateBranchDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  address?: string;
+  address?: string | null;
 
   @IsOptional()
   @IsUUID()

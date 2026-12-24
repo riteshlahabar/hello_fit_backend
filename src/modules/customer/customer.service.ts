@@ -309,10 +309,14 @@ export class CustomerService {
 
     const updated = await this.repo.updateProfile(profile.id, {
       ...(dto.name !== undefined && { name: dto.name }),
-      ...(dto.gender !== undefined && { gender: dto.gender }),
+      // Null clears a field. The gender column has no null: unanswered is
+      // UNDISCLOSED, its default.
+      ...(dto.gender !== undefined && { gender: dto.gender ?? 'UNDISCLOSED' }),
       // A date of birth is a calendar day, not an instant — parsing it as one
       // shifts it by a day either side of UTC midnight.
-      ...(dto.dob !== undefined && { dob: parseCalendarDate(dto.dob) }),
+      ...(dto.dob !== undefined && {
+        dob: dto.dob ? parseCalendarDate(dto.dob) : null,
+      }),
       ...(dto.goal !== undefined && { goal: dto.goal }),
       ...(dto.healthNotes !== undefined && { healthNotes: dto.healthNotes }),
     });

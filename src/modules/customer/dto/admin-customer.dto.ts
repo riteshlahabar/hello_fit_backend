@@ -15,6 +15,7 @@ import {
   TrustBand,
   UserStatus,
 } from '../../../generated/prisma/enums';
+import { IsNotFutureDate } from '../../../common/validation/birth-date';
 
 /**
  * Filters for the customer table (spec 5.3). Page/limit per the admin-table
@@ -79,22 +80,23 @@ export class AdminUpdateCustomerDto {
 
   @IsOptional()
   @IsEnum(Gender)
-  gender?: Gender;
+  gender?: Gender | null;
 
   @IsOptional()
   @IsDateString()
-  dob?: string;
+  @IsNotFutureDate()
+  dob?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  goal?: string;
+  goal?: string | null;
 
   /** Conditions and injuries the teacher must read before arriving. */
   @IsOptional()
   @IsString()
   @MaxLength(2000)
-  healthNotes?: string;
+  healthNotes?: string | null;
 }
 
 /**
