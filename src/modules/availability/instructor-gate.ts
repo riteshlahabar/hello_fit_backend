@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { requireTrainingDone } from '../training/training-gate';
 
 export interface AvailabilityCaller {
   instructorId: string;
@@ -8,6 +9,8 @@ export interface AvailabilityCaller {
   approved: boolean;
   /** Null until the trainer sets a break — `session-gap.ts`. */
   sessionGapMin: number | null;
+  /** Null until the trainer passes the training questions. */
+  trainingCompletedAt: Date | null;
 }
 
 /**
@@ -30,6 +33,7 @@ export async function resolveCaller(
       status: true,
       onboardingStage: true,
       sessionGapMin: true,
+      trainingCompletedAt: true,
     },
   });
 
@@ -45,6 +49,7 @@ export async function resolveCaller(
     approved:
       profile.status === 'ACTIVE' && profile.onboardingStage === 'APPROVED',
     sessionGapMin: profile.sessionGapMin,
+    trainingCompletedAt: profile.trainingCompletedAt,
   };
 }
 
@@ -55,6 +60,8 @@ export async function resolveCaller(
  * Reads deliberately are not: page 67 is reachable from the profile hub while
  * the application is still pending, and a screen that 403s instead of drawing
  * its empty state reads as a broken app.
+ *
+ * Since 24-12-2026 the training questions must be passed too.
  */
 export async function requireApproved(
   prisma: PrismaService,
@@ -68,6 +75,8 @@ export async function requireApproved(
       message: 'Your profile must be approved before you can set availability',
     });
   }
+
+  await requireTrainingDone(prisma, caller.trainingCompletedAt);
 
   return caller.instructorId;
 }

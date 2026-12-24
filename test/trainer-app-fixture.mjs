@@ -59,6 +59,7 @@ export async function createWorld(db, stamp, mobile) {
       registeredAt: new Date(),
       // APPROVED, because every route but `/dashboard` requires it.
       onboardingStage: 'APPROVED',
+      trainingCompletedAt: new Date(),
       instructorServices: {
         create: { serviceId: service.id, isActive: true, approvedAt: new Date() },
       },

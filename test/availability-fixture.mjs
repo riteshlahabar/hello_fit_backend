@@ -60,6 +60,8 @@ async function makeTrainer(db, stamp, mobile, stage) {
       // The wizard stamps this on submit, which is also what moves the stage
       // off APPLIED — so the fixture keeps the two in step (02-12-2026).
       registeredAt: stage === 'APPLIED' ? null : new Date(),
+      // Trained too, so an active training question never locks this suite.
+      trainingCompletedAt: stage === 'APPROVED' ? new Date() : null,
     },
   });
 

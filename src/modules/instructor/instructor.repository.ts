@@ -125,6 +125,7 @@ export class InstructorRepository {
         orderBy: { createdAt: 'desc' },
         skip: filter.skip,
         take: filter.take,
+        omit: { trainingCompletedAt: true },
         include: {
           user: { select: { id: true, mobile: true, status: true } },
           branch: { select: { id: true, name: true } },

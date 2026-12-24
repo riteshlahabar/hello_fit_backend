@@ -296,6 +296,9 @@ model InstructorProfile {
   /// 02-12-2026). Null means the person has verified an OTP and nothing
   /// more: an unfinished applicant, not a registered trainer.
   registeredAt             DateTime?        @map("registered_at")
+  /// When the trainer passed the training questions (client, 24-12-2026).
+  /// Null = still owed, while any question is active. Never cleared.
+  trainingCompletedAt      DateTime?        @map("training_completed_at")
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -2307,6 +2310,25 @@ model Question {
 
   @@index([stage, isActive, sortOrder])
   @@map("questions")
+}
+
+/// One Yes/No question a trainer answers after approval, before they may set
+/// availability (client, 24-12-2026). Attempts are not stored; a pass is
+/// `InstructorProfile.trainingCompletedAt`.
+model TrainingQuestion {
+  id            String  @id @default(uuid()) @db.Uuid
+  question      String  @db.Text
+  /// true = Yes. Never sent to the trainer app.
+  correctAnswer Boolean @map("correct_answer")
+  sortOrder     Int     @default(0) @map("sort_order")
+  isActive      Boolean @default(true) @map("is_active")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([isActive, sortOrder])
+  @@map("training_questions")
 }
 
 /// A customer's answer for one booking. `questionText` is copied at answer
