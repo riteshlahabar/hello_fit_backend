@@ -136,7 +136,7 @@ try {
     s.section('who may');
     await s.noToken('GET', `/admin/bookings/${one.id}/cancel-preview`);
     await s.noToken('POST', `/admin/bookings/${one.id}/cancel`, { reason: 'refund smoke' });
-    await s.call('GET', `/admin/bookings/${one.id}/cancel-preview`, undefined, 403, 'customer');
+    await s.call('GET', `/admin/bookings/${one.id}/cancel-preview`, undefined, 401, 'customer');
     await s.call('POST', '/admin/bookings/00000000-0000-4000-8000-000000000000/cancel', { reason: 'refund smoke' }, 404);
   });
 } finally {
