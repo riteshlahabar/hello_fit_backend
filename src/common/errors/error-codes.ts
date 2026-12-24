@@ -71,6 +71,8 @@ export const ErrorCode = {
   DOCUMENT_TYPE_NOT_ALLOWED: 'DOCUMENT_TYPE_NOT_ALLOWED',
   /** A verified document cannot be replaced or deleted by the teacher. */
   DOCUMENT_LOCKED: 'DOCUMENT_LOCKED',
+  /** The rules text changed after the app loaded it; reload and sign again. */
+  RULES_VERSION_CHANGED: 'RULES_VERSION_CHANGED',
 
   // Files
   /** A signed download link that is expired, tampered with or never valid. */

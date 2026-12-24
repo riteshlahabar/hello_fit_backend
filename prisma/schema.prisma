@@ -317,6 +317,7 @@ model InstructorProfile {
   earnings               Earning[]
   payouts                Payout[]
   bankAccount            InstructorBankAccount?
+  rulesSignatures        InstructorRulesSignature[]
 
   @@index([status, kycStatus])
   @@index([onboardingStage])
@@ -324,6 +325,24 @@ model InstructorProfile {
   @@index([dutyStatus])
   @@index([branchId])
   @@map("instructor_profiles")
+}
+
+/// The trainer's signature on the Rules & Regulations (client, 24-12-2026).
+/// One row per version signed. `fileKey` is a key in the private bucket and
+/// never leaves the server; a table of its own so that no profile or list
+/// response can carry it by accident.
+model InstructorRulesSignature {
+  id           String   @id @default(uuid()) @db.Uuid
+  instructorId String   @map("instructor_id") @db.Uuid
+  /// `RULES.version` at the moment of signing (`rules/rules-text.ts`).
+  rulesVersion String   @map("rules_version") @db.VarChar(40)
+  fileKey      String   @map("file_key") @db.Text
+  signedAt     DateTime @default(now()) @map("signed_at")
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@unique([instructorId, rulesVersion])
+  @@map("instructor_rules_signatures")
 }
 
 /// Where a provider's payout goes (trainer app page 20, 19 Nov 2026).
