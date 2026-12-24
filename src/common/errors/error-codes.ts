@@ -71,8 +71,6 @@ export const ErrorCode = {
   DOCUMENT_TYPE_NOT_ALLOWED: 'DOCUMENT_TYPE_NOT_ALLOWED',
   /** A verified document cannot be replaced or deleted by the teacher. */
   DOCUMENT_LOCKED: 'DOCUMENT_LOCKED',
-  /** The server has no usable key for bank and document numbers. */
-  FIELD_ENCRYPTION_UNAVAILABLE: 'FIELD_ENCRYPTION_UNAVAILABLE',
 
   // Files
   /** A signed download link that is expired, tampered with or never valid. */
@@ -121,6 +119,9 @@ export const ErrorCode = {
   ROLE_IS_SYSTEM: 'ROLE_IS_SYSTEM',
   /** Admin users are still assigned to this role. */
   ROLE_IN_USE: 'ROLE_IN_USE',
+
+  /** The server has no usable key for bank and document numbers. */
+  FIELD_ENCRYPTION_UNAVAILABLE: 'FIELD_ENCRYPTION_UNAVAILABLE',
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
