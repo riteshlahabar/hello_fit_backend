@@ -28,6 +28,7 @@
  * exits non-zero so `npm run smoke:*` fails the shell.
  */
 import { withTemporaryAdmin } from './admin-fixture.mjs';
+import { cleanup } from './smoke-db.mjs';
 
 export const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000/api/v1';
 
@@ -158,23 +159,6 @@ export function smoke() {
   /** Asserts a route is unreachable unauthenticated. The 401 every suite owes. */
   async function noToken(method, path, body) {
     return call(method, path, body, 401, 'none');
-  }
-
-  /** Prisma client for fixtures and teardown; always disconnects. A suite that
-   * leaves rows behind makes the next run's counts wrong. */
-  async function cleanup(body) {
-    const { PrismaClient } = await import('../dist/generated/prisma/client.js');
-    const { PrismaPg } = await import('@prisma/adapter-pg');
-
-    const db = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
-    });
-
-    try {
-      return await body(db);
-    } finally {
-      await db.$disconnect();
-    }
   }
 
   /** Prints the tally and exits non-zero on any failure. Always call it last. */

@@ -12,80 +12,13 @@
  *
  *     npm run smoke:pricing
  */
+import { createPricing, removePricing } from './pricing-fixture.mjs';
 import { smoke } from './smoke-harness.mjs';
 
 const s = smoke();
 
 const tag = `pricing-${Date.now()}`;
-const fixture = await s.cleanup(async (db) => {
-  const category = await db.serviceCategory.create({
-    data: { name: `Cat ${tag}`, slug: `cat-${tag}` },
-  });
-
-  const service = (name) =>
-    db.service.create({
-      data: {
-        categoryId: category.id,
-        name: `${name} ${tag}`,
-        slug: `${name.toLowerCase()}-${tag}`,
-        durationMin: 60,
-        basePrice: 600,
-        commissionPct: 25,
-      },
-    });
-
-  const yoga = await service('Yoga');
-  const gym = await service('Gym');
-
-  const monthly = await db.package.create({
-    data: {
-      name: `Monthly ${tag}`,
-      sessionCount: 10,
-      validityDays: 30,
-      percentAdjust: -15,
-      allowedWeekdays: [],
-      services: { create: [{ serviceId: yoga.id }] },
-    },
-  });
-
-  const trial = await db.package.create({
-    data: {
-      name: `Trial ${tag}`,
-      sessionCount: 1,
-      validityDays: 7,
-      percentAdjust: 20,
-      freeSessionCount: 1,
-      allowedWeekdays: [],
-      services: { create: [{ serviceId: yoga.id }] },
-    },
-  });
-
-  // What GroupSlab used to do: five people, 30% off, as one package row.
-  const group = await db.package.create({
-    data: {
-      name: `Group of 5 ${tag}`,
-      sessionCount: 1,
-      persons: 5,
-      validityDays: 30,
-      percentAdjust: -30,
-      allowedWeekdays: [],
-      services: { create: [{ serviceId: yoga.id }] },
-    },
-  });
-
-  const gymOnly = await db.package.create({
-    data: {
-      name: `GymOnly ${tag}`,
-      sessionCount: 5,
-      validityDays: 7,
-      percentAdjust: 0,
-      allowedWeekdays: [],
-      services: { create: [{ serviceId: gym.id }] },
-    },
-  });
-
-  return { category, yoga, gym, monthly, trial, group, gymOnly };
-});
+const fixture = await s.cleanup((db) => createPricing(db, tag));
 
 s.section('the service detail screen offers only its own packages');
 const detail = await s.call(
@@ -207,10 +140,6 @@ await s.noToken('POST', '/app/customer/bookings/quote', {
   serviceId: fixture.yoga.id,
 });
 
-await s.cleanup(async (db) => {
-  await db.package.deleteMany({ where: { name: { endsWith: tag } } });
-  await db.service.deleteMany({ where: { slug: { endsWith: tag } } });
-  await db.serviceCategory.delete({ where: { id: fixture.category.id } });
-});
+await s.cleanup((db) => removePricing(db, tag, fixture));
 
 s.done();
