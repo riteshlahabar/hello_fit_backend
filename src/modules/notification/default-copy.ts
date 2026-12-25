@@ -187,6 +187,13 @@ export const DEFAULT_COPY: Record<
       deepLink: '/admin/live-board',
     },
   },
+  'session.end_overdue': {
+    INSTRUCTOR: {
+      title: 'Session still open',
+      body: "{{serviceName}}, {{sessionDate}}, {{fromTime}} – {{toTime}}{{moreOpen}}. End it with the client's End OTP.",
+      deepLink: '/bookings/{{sessionId}}',
+    },
+  },
   'session.completed': {
     CUSTOMER: {
       title: 'Session complete',

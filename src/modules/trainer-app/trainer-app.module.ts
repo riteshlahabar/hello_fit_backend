@@ -6,6 +6,7 @@ import { TrainerClientsService } from './clients.service';
 import { TrainerDashboardService } from './dashboard.service';
 import { TrainerEarningsService } from './earnings.service';
 import { InstructorContextService } from './instructor-context.service';
+import { TrainerOpenSessionsService } from './open-sessions.service';
 import { TrainerRequestsService } from './requests.service';
 import { TrainerAppController } from './trainer-app.controller';
 
@@ -28,6 +29,7 @@ import { TrainerAppController } from './trainer-app.controller';
     InstructorContextService,
     TrainerDashboardService,
     TrainerBookingsService,
+    TrainerOpenSessionsService,
     TrainerRequestsService,
     TrainerClientsService,
     TrainerEarningsService,

@@ -102,6 +102,7 @@
     "smoke:trainer-session-actions": "node -r dotenv/config test/smoke-trainer-session-actions.mjs",
     "smoke:session-code-lock": "node -r dotenv/config test/smoke-session-code-lock.mjs",
     "smoke:session-otp": "node -r dotenv/config test/smoke-session-otp.mjs",
+    "smoke:session-end-reminder": "node -r dotenv/config test/smoke-session-end-reminder.mjs",
     "smoke:admin-trainer-services": "node -r dotenv/config test/smoke-admin-trainer-services.mjs",
     "smoke:package-dates": "node -r dotenv/config test/smoke-package-dates.mjs",
     "smoke:session-gap": "node -r dotenv/config test/smoke-session-gap.mjs",

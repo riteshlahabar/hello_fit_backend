@@ -2,7 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { NotificationRepository } from './notification.repository';
 import { pushPriority } from './events';
-import { nextAttemptAt, shouldRetry } from './retry';
+import { EndReminderGate } from './end-reminder.gate';
+import { CLAIM_LEASE_MS, nextAttemptAt, shouldRetry } from './retry';
 import {
   EMAIL_SENDER,
   PUSH_SENDER,
@@ -21,8 +22,8 @@ import {
  * latency rather than housekeeping. Sub-minute precision is what BullMQ would
  * buy, and the offer timer is 10 minutes, so a minute is comfortably enough.
  *
- * A row is claimed by moving it out of `QUEUED` before the send, so a slow
- * provider cannot have the next tick send the same notification twice.
+ * A row is claimed in the database before the send (`claimOutbox`), so neither
+ * a slow provider nor a second API process sends the same notification twice.
  */
 @Injectable()
 export class NotificationDispatchService {
@@ -38,6 +39,7 @@ export class NotificationDispatchService {
     @Inject(PUSH_SENDER) private readonly push: PushSender,
     @Inject(SMS_SENDER) private readonly sms: SmsSender,
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+    private readonly endReminders: EndReminderGate,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -60,6 +62,18 @@ export class NotificationDispatchService {
 
       for (const row of due) {
         try {
+          const refusal = await this.endReminders.refusal(row);
+          const lease = new Date(Date.now() + CLAIM_LEASE_MS);
+          if (!(await this.repo.claimOutbox(row, lease))) continue;
+
+          if (refusal) {
+            await this.repo.markOutbox(row.id, {
+              status: 'SUPPRESSED',
+              suppressedReason: refusal,
+            });
+            continue;
+          }
+
           const ok = await this.deliver(row);
           if (ok) sent += 1;
           else failed += 1;

@@ -6,6 +6,7 @@ import { NotificationDispatchService } from './notification-dispatch.service';
 import { NotificationRepository } from './notification.repository';
 import { NotificationService } from './notification.service';
 import { NotificationContextService } from './notification-context.service';
+import { EndReminderGate } from './end-reminder.gate';
 import { FcmPushSender } from './channels/fcm-push.sender';
 import {
   LogEmailSender,
@@ -96,6 +97,7 @@ const emailProvider = {
     NotificationContextService,
     NotificationRepository,
     NotificationDispatchService,
+    EndReminderGate,
     FcmPushSender,
     LogPushSender,
     LogSmsSender,
