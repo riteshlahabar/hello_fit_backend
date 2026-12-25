@@ -2,10 +2,8 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { Prisma } from '../../generated/prisma/client';
-import type {
-  ListPackagesQueryDto,
-  UpdatePackageDto,
-} from './dto/admin-package.dto';
+import type { ListPackagesQueryDto } from './dto/admin-package.dto';
+import type { UpdatePackageDto } from './dto/admin-package-update.dto';
 
 /** The services a package is sold on, as the panel's multi-select wants them. */
 export const PACKAGE_SERVICES = {

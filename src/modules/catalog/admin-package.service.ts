@@ -16,8 +16,8 @@ import type {
   CreatePackageDto,
   ListPackagesQueryDto,
   SetPackageStatusDto,
-  UpdatePackageDto,
 } from './dto/admin-package.dto';
+import type { UpdatePackageDto } from './dto/admin-package-update.dto';
 
 /**
  * Package management (client pricing doc, 17 Nov 2026).

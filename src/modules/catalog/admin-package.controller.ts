@@ -23,8 +23,8 @@ import {
   CreatePackageDto,
   ListPackagesQueryDto,
   SetPackageStatusDto,
-  UpdatePackageDto,
 } from './dto/admin-package.dto';
+import { UpdatePackageDto } from './dto/admin-package-update.dto';
 
 /**
  * The Package menu (client pricing doc, 17 Nov 2026) — five routes.
