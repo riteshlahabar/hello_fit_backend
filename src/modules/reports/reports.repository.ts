@@ -8,6 +8,7 @@ import {
   UserStatus,
 } from '../../generated/prisma/enums';
 import { REGISTERED_INSTRUCTOR } from '../instructor/registration';
+import { paymentsByShownState } from '../payment/shown-payment-state';
 
 /**
  * Onboarding stages that still need an administrator to act. Same four as
@@ -160,18 +161,15 @@ export class ReportsRepository {
 
   /** Gateway transactions raised in the window: count and total per state. */
   paymentsByState(from: Date, to: Date) {
-    return this.prisma.payment.groupBy({
-      by: ['status'],
-      where: { createdAt: { gte: from, lt: to } },
-      _count: { _all: true },
-      _sum: { amount: true },
+    return paymentsByShownState(this.prisma, {
+      createdAt: { gte: from, lt: to },
     });
   }
 
-  /** Refunds are their own table, not a payment state — 6.12 wants both. */
+  /** What really went back. Its own table, not a payment state: 6.12 wants both. */
   refundTotals(from: Date, to: Date) {
     return this.prisma.refund.aggregate({
-      where: { createdAt: { gte: from, lt: to } },
+      where: { status: 'COMPLETED', createdAt: { gte: from, lt: to } },
       _count: { _all: true },
       _sum: { amount: true },
     });

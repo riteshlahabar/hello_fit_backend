@@ -1,4 +1,5 @@
 import type { RefundSlabs, ReschedulePolicy } from '../settings/settings.defaults';
+import { toPaise, toRupees } from './paid-share';
 
 /**
  * Cancellation and reschedule policy arithmetic (spec 3.5). Pure: the caller
@@ -14,7 +15,8 @@ export type CancelledBy =
   | 'INSTRUCTOR_NO_SHOW';
 
 export interface RefundInput {
-  sessionValue: number;
+  /** What the customer paid for the session, GST included (`paid-share.ts`). */
+  paidAmount: number;
   /** Scheduled start of the session. */
   startsAt: Date;
   now: Date;
@@ -33,13 +35,11 @@ export interface RefundResult {
   mode: 'WALLET' | 'SOURCE';
 }
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-
 export function computeRefund(
   input: RefundInput,
   slabs: RefundSlabs,
 ): RefundResult {
-  const { sessionValue, cancelledBy } = input;
+  const { paidAmount, cancelledBy } = input;
   const hoursUntilStart =
     (input.startsAt.getTime() - input.now.getTime()) / 3_600_000;
 
@@ -50,18 +50,24 @@ export function computeRefund(
   ): RefundResult => ({
     slab,
     percent,
-    amount: round2((sessionValue * percent) / 100),
+    amount: toRupees(Math.round((toPaise(paidAmount) * percent) / 100)),
     goodwillCredit: goodwill,
     mode: 'WALLET',
   });
 
   // Provider fault always refunds in full, regardless of timing.
-  if (cancelledBy === 'INSTRUCTOR' || cancelledBy === 'ADMIN') {
+  if (cancelledBy === 'INSTRUCTOR') {
     return build(
-      `PROVIDER_CANCEL_${cancelledBy}`,
+      'PROVIDER_CANCEL_INSTRUCTOR',
       slabs.providerCancelPercent,
       slabs.providerCancelGoodwill,
     );
+  }
+
+  // An admin's cancel gives back what was paid and no goodwill on top of it
+  // (client, 24-12-2026).
+  if (cancelledBy === 'ADMIN') {
+    return build('PROVIDER_CANCEL_ADMIN', slabs.providerCancelPercent);
   }
 
   if (cancelledBy === 'INSTRUCTOR_NO_SHOW') {

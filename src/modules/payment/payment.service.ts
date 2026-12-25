@@ -11,6 +11,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { BookingService } from '../booking/booking.service';
 import { markBookingPaid } from '../booking/mark-paid';
+import { wasPaid } from '../booking/paid-status';
 import { WalletService } from '../wallet/wallet.service';
 import { InvoiceService } from './invoice.service';
 import { PAYMENT_GATEWAY, type PaymentGateway } from './gateway/payment-gateway';
@@ -226,7 +227,6 @@ export class PaymentService {
 
     const paid = await this.prisma.$transaction(async (tx) => {
       const sessions = await markBookingPaid(tx, booking.id, BY_SYSTEM, [
-        'PAID',
         'FAILED',
       ]);
       if (!sessions) throw alreadyPaid();
@@ -496,7 +496,7 @@ export class PaymentService {
       });
     }
 
-    if (booking.paymentStatus === 'PAID') throw alreadyPaid();
+    if (wasPaid(booking.paymentStatus)) throw alreadyPaid();
 
     if (booking.paymentStatus === 'FAILED') {
       throw new BadRequestException({

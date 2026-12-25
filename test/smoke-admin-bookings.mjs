@@ -71,8 +71,8 @@ await s.withAdmin(async () => {
       true,
     );
 
-    // One entry per change, not one per session: `confirmPayment` and
-    // `cancelForAdmin` write a row for every session in the booking.
+    // One entry per change, not one per session: `confirmPayment` and an
+    // admin's Cancel write a row for every session in the booking.
     const history = detail?.data?.statusHistory ?? [];
     const keys = history.map((row) =>
       [row.fromStatus, row.toStatus, row.actorType, row.reason, row.createdAt].join('|'),

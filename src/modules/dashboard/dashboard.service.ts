@@ -6,11 +6,11 @@ import {
   sessionStartsAt,
   todayCalendar,
 } from '../../common/dates/calendar';
+import { PaymentStatus, SessionStatus } from '../../generated/prisma/enums';
 import {
-  PaymentState,
-  PaymentStatus,
-  SessionStatus,
-} from '../../generated/prisma/enums';
+  SHOWN_PAYMENT_STATES,
+  type ShownPaymentState,
+} from '../payment/shown-payment-state';
 import { DashboardRepository } from './dashboard.repository';
 import type { DashboardSummaryQueryDto } from './dto/dashboard.dto';
 
@@ -82,14 +82,14 @@ export class DashboardService {
     ) as Record<keyof typeof MAIN_SESSION_STATUSES, number>;
 
     const payments = Object.fromEntries(
-      Object.values(PaymentState).map((state) => {
+      SHOWN_PAYMENT_STATES.map((state) => {
         const row = paymentRows.find((r) => r.status === state);
         return [
           state,
           { count: row?._count._all ?? 0, amount: row?._sum.amount ?? 0 },
         ];
       }),
-    ) as Record<PaymentState, { count: number; amount: unknown }>;
+    ) as Record<ShownPaymentState, { count: number; amount: unknown }>;
 
     return {
       date: formatCalendarDate(day),

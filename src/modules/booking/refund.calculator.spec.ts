@@ -9,7 +9,7 @@ const hoursFromNow = (hours: number): Date =>
   new Date(NOW.getTime() + hours * 3_600_000);
 
 const base = {
-  sessionValue: 1000,
+  paidAmount: 1000,
   now: NOW,
   hasCheckedIn: false,
   cancelledBy: 'CUSTOMER' as const,
@@ -80,13 +80,14 @@ describe('computeRefund — provider fault', () => {
     expect(result.goodwillCredit).toBe(100);
   });
 
-  it('refunds in full when admin cancels', () => {
+  it('refunds in full when admin cancels, with no goodwill', () => {
     const result = computeRefund(
       { ...base, startsAt: hoursFromNow(1), cancelledBy: 'ADMIN' },
       slabs,
     );
 
     expect(result.amount).toBe(1000);
+    expect(result.goodwillCredit).toBe(0);
   });
 
   it('refunds in full plus goodwill on a teacher no-show', () => {

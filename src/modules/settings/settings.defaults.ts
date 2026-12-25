@@ -10,7 +10,7 @@ import {
  * still awaiting client confirmation, so they will change.
  */
 
-/** Cancellation refund slabs (spec 3.5), as percentages of session value. */
+/** Cancellation refund slabs (spec 3.5), as percentages of what was paid. */
 export interface RefundSlabs {
   moreThan24hPercent: number;
   between2And24hPercent: number;
@@ -18,7 +18,7 @@ export interface RefundSlabs {
   afterCheckInPercent: number;
   /** Teacher- or admin-initiated cancellation. */
   providerCancelPercent: number;
-  /** Goodwill wallet credit added when the provider cancels or no-shows. */
+  /** Goodwill wallet credit when the trainer cancels or no-shows; not an admin. */
   providerCancelGoodwill: number;
   /** Charged to the customer on a no-show, as a percentage. */
   customerNoShowChargePercent: number;

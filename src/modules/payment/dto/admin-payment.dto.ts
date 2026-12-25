@@ -1,6 +1,6 @@
 import {
   IsBoolean,
-  IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -8,7 +8,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PaymentState } from '../../../generated/prisma/enums';
+import {
+  SHOWN_PAYMENT_STATES,
+  type ShownPaymentState,
+} from '../shown-payment-state';
 
 /**
  * Filters for the transaction table (PDF 6.7 — "view transaction records",
@@ -25,8 +28,8 @@ export class ListPaymentsQueryDto {
   q?: string;
 
   @IsOptional()
-  @IsEnum(PaymentState)
-  status?: PaymentState;
+  @IsIn(SHOWN_PAYMENT_STATES)
+  status?: ShownPaymentState;
 
   /** Only rows the gateway has acknowledged with an id of its own. */
   @IsOptional()
