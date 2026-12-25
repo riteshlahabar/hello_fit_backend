@@ -2,25 +2,12 @@ import {
   Body,
   Controller,
   Get,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import {
-  IsBoolean,
-  IsLatitude,
-  IsLongitude,
-  IsOptional,
-  IsString,
-  Length,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
-import { PrismaService } from '../../prisma/prisma.service';
-import { ErrorCode } from '../../common/errors/error-codes';
 import { parseCalendarDate } from '../../common/dates/calendar';
 import {
   AllowAudience,
@@ -29,54 +16,14 @@ import {
 } from '../../common/decorators/auth.decorators';
 import { AssignmentService } from '../assignment/assignment.service';
 import { InstructorContextService } from '../trainer-app/instructor-context.service';
-import { SessionCodeDto } from './session-code.input';
+import {
+  CheckInDto,
+  CheckOutDto,
+  DeclineOfferDto,
+  DutyDto,
+  NotesDto,
+} from './instructor.input';
 import { SessionService } from './session.service';
-
-export class CheckInDto {
-  @IsString()
-  @Length(4, 4)
-  otp!: string;
-
-  @IsOptional()
-  @IsLatitude()
-  lat?: number;
-
-  @IsOptional()
-  @IsLongitude()
-  lng?: number;
-
-  /** Required when the geo-fence fails; recorded and flagged to ops. */
-  @IsOptional()
-  @IsString()
-  @MinLength(5)
-  @MaxLength(500)
-  overrideReason?: string;
-}
-
-export class CheckOutDto extends SessionCodeDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(4000)
-  notes?: string;
-}
-
-export class DeclineOfferDto {
-  @IsString()
-  @MinLength(3)
-  @MaxLength(300)
-  reason!: string;
-}
-
-export class DutyDto {
-  @IsBoolean()
-  onDuty!: boolean;
-}
-
-export class NotesDto {
-  @IsString()
-  @MaxLength(4000)
-  notes!: string;
-}
 
 /** Instructor-mode endpoints (spec 6.3). */
 @Controller('app/instructor')
@@ -86,7 +33,6 @@ export class InstructorController {
   constructor(
     private readonly sessions: SessionService,
     private readonly assignment: AssignmentService,
-    private readonly prisma: PrismaService,
     private readonly context: InstructorContextService,
   ) {}
 
@@ -188,54 +134,6 @@ export class InstructorController {
   ) {
     const instructorId = await this.resolveInstructorId(userId);
     return { data: await this.sessions.saveNotes(instructorId, id, dto.notes) };
-  }
-
-  /** Earnings tab: session-wise rows and the running totals. */
-  @Get('earnings')
-  async earnings(@CurrentUser('id') userId: string) {
-    const instructorId = await this.resolveInstructorId(userId);
-
-    const [rows, totals] = await Promise.all([
-      this.prisma.earning.findMany({
-        where: { instructorId },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        select: {
-          id: true,
-          sessionValue: true,
-          commissionAmount: true,
-          deductions: true,
-          netAmount: true,
-          status: true,
-          payableFrom: true,
-          createdAt: true,
-          session: {
-            select: {
-              sessionDate: true,
-              fromMinute: true,
-              service: { select: { name: true } },
-            },
-          },
-        },
-      }),
-      this.prisma.earning.groupBy({
-        by: ['status'],
-        where: { instructorId },
-        _sum: { netAmount: true },
-        _count: { _all: true },
-      }),
-    ]);
-
-    return {
-      data: rows,
-      meta: {
-        totals: totals.map((t) => ({
-          status: t.status,
-          count: t._count._all,
-          netAmount: t._sum.netAmount,
-        })),
-      },
-    };
   }
 
   /**

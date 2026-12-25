@@ -1,465 +1,50 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import type { SessionStatus } from '../../generated/prisma/enums';
-import { SettingsService } from '../settings/settings.service';
-import { ErrorCode } from '../../common/errors/error-codes';
-import { haversineKm } from '../../common/geo/distance';
-import { calendarDayOf, todayCalendar } from '../../common/dates/calendar';
-import {
-  computeEarning,
-  resolveCommissionPercent,
-} from '../payout/commission.calculator';
-import { isStartableByTrainer } from '../trainer-app/trainer-view';
-import { SessionCodeLock } from './session-code.lock';
-import { startRefusal } from './session-code.rules';
-import { SessionStartService } from './session-start.service';
+import { Injectable } from '@nestjs/common';
+import { SessionCheckInService } from './session-check-in.service';
+import { SessionCheckOutService } from './session-check-out.service';
+import { SessionCompletionService } from './session-completion.service';
+import { SessionDayService } from './session-day.service';
 
-/** How close the teacher must be for the geo-fence to pass (spec 3.4). */
-const GEOFENCE_METRES = 300;
-
+/**
+ * What the rest of the module injects for a session. No rules here: each call
+ * goes to the one service that owns it, and the comments live there.
+ */
 @Injectable()
 export class SessionService {
-  private readonly logger = new Logger(SessionService.name);
-
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly settings: SettingsService,
-    private readonly starts: SessionStartService,
-    private readonly codes: SessionCodeLock,
+    private readonly day: SessionDayService,
+    private readonly checkIns: SessionCheckInService,
+    private readonly checkOuts: SessionCheckOutService,
+    private readonly completion: SessionCompletionService,
   ) {}
 
-  /** Today's timeline for the teacher (spec 6.3, Today tab). */
-  async todayForInstructor(instructorId: string, date?: Date) {
-    const day = date ? calendarDayOf(date) : todayCalendar();
-
-    return this.prisma.bookingSession.findMany({
-      where: {
-        instructorId,
-        sessionDate: day,
-        deletedAt: null,
-        status: {
-          in: ['ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'],
-        },
-      },
-      orderBy: { fromMinute: 'asc' },
-      select: {
-        id: true,
-        sessionDate: true,
-        fromMinute: true,
-        toMinute: true,
-        durationMin: true,
-        status: true,
-        sessionValue: true,
-        notesByInstructor: true,
-        service: { select: { name: true, instructions: true } },
-        checkIn: {
-          select: { checkInAt: true, checkOutAt: true, geoVerified: true },
-        },
-        address: {
-          select: {
-            line1: true,
-            line2: true,
-            landmark: true,
-            pincode: true,
-            accessNotes: true,
-            lat: true,
-            lng: true,
-            area: { select: { name: true } },
-          },
-        },
-        booking: {
-          select: {
-            code: true,
-            customer: {
-              select: {
-                // First name only until the session starts; the full contact
-                // route is the masked-calling service (spec 10.1).
-                name: true,
-                goal: true,
-                healthNotes: true,
-                trustBand: true,
-              },
-            },
-          },
-        },
-      },
-    });
+  todayForInstructor(instructorId: string, date?: Date) {
+    return this.day.todayForInstructor(instructorId, date);
   }
 
-  /** Teacher taps "Start travel" — customer sees live status (spec 3.4). */
-  async startTravel(instructorId: string, sessionId: string) {
-    const session = await this.requireOwnSession(instructorId, sessionId);
-
-    if (session.status !== 'ASSIGNED') {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: `Cannot start travel from status ${session.status}`,
-      });
-    }
-
-    return this.transition(session, 'EN_ROUTE', {
-      actorType: 'INSTRUCTOR',
-      actorId: instructorId,
-      reason: 'Travel started',
-    });
+  startTravel(instructorId: string, sessionId: string) {
+    return this.day.startTravel(instructorId, sessionId);
   }
 
-  /**
-   * OTP check-in at the customer's door. A geo-fence mismatch does not block
-   * check-in — the teacher may legitimately be in a basement or the GPS may
-   * be poor — but it requires a reason and is flagged to operations.
-   */
-  async checkIn(
-    instructorId: string,
-    sessionId: string,
-    input: { otp: string; lat?: number; lng?: number; overrideReason?: string },
+  checkIn(...args: Parameters<SessionCheckInService['checkIn']>) {
+    return this.checkIns.checkIn(...args);
+  }
+
+  checkOut(...args: Parameters<SessionCheckOutService['checkOut']>) {
+    return this.checkOuts.checkOut(...args);
+  }
+
+  completeSession(
+    ...args: Parameters<SessionCompletionService['completeSession']>
   ) {
-    const session = await this.requireOwnSession(instructorId, sessionId, {
-      address: { select: { lat: true, lng: true } },
-    });
-
-    if (!['ASSIGNED', 'EN_ROUTE'].includes(session.status)) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: `Cannot check in from status ${session.status}`,
-      });
-    }
-
-    const today = todayCalendar();
-    if (!isStartableByTrainer(session.status, session.sessionDate, today)) {
-      throw startRefusal(session, today);
-    }
-
-    const existing = await this.prisma.checkIn.findUnique({
-      where: { sessionId },
-      select: { id: true },
-    });
-
-    if (existing) {
-      throw new ConflictException({
-        code: ErrorCode.DUPLICATE_RESOURCE,
-        message: 'Already checked in for this session',
-      });
-    }
-
-    await this.codes.check(
-      session.id,
-      'Start OTP',
-      session.checkInOtp,
-      input.otp,
-    );
-
-    const address = (session as { address?: { lat: unknown; lng: unknown } })
-      .address;
-
-    const distanceKm =
-      input.lat !== undefined &&
-      input.lng !== undefined &&
-      address?.lat != null &&
-      address?.lng != null
-        ? haversineKm(
-            { lat: input.lat, lng: input.lng },
-            { lat: Number(address.lat), lng: Number(address.lng) },
-          )
-        : null;
-
-    const geoVerified =
-      distanceKm !== null && distanceKm * 1000 <= GEOFENCE_METRES;
-
-    if (!geoVerified && !input.overrideReason) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message:
-          'You appear to be away from the customer address. Provide a reason to check in anyway.',
-        details: { distanceKm },
-      });
-    }
-
-    const { checkIn: result, lateMinutes } = await this.starts.begin({
-      session,
-      instructorId,
-      reason: 'Checked in',
-      remark: geoVerified
-        ? null
-        : `Geo-fence mismatch (${distanceKm ?? 'no fix'} km): ${input.overrideReason}`,
-      location: {
-        checkInLat: input.lat,
-        checkInLng: input.lng,
-        geoVerified,
-        overrideReason: geoVerified ? null : input.overrideReason,
-      },
-    });
-
-    if (!geoVerified) {
-      this.logger.warn(
-        `Session ${sessionId}: check-in outside geo-fence (${distanceKm ?? 'no fix'} km) — flagged for ops`,
-      );
-    }
-
-    return { ...result, lateMinutes, geoVerified, distanceKm };
+    return this.completion.completeSession(...args);
   }
 
-  /**
-   * Check-out completes the session, which is the event that creates the
-   * earning row, so commission is resolved here (spec 3.7). It needs the
-   * customer's End OTP, like page 32's End session (client, 24-12-2026).
-   */
-  async checkOut(
-    instructorId: string,
-    sessionId: string,
-    input: { otp: string; notes?: string },
-  ) {
-    const session = await this.requireOwnSession(instructorId, sessionId);
-
-    if (session.status !== 'IN_PROGRESS') {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: `Cannot check out from status ${session.status}`,
-      });
-    }
-
-    await this.codes.check(
-      session.id,
-      'End OTP',
-      session.checkOutOtp,
-      input.otp,
-    );
-
-    const checkIn = await this.prisma.checkIn.findUnique({
-      where: { sessionId },
-    });
-
-    if (!checkIn) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'No check-in found for this session',
-      });
-    }
-
-    const now = new Date();
-    const actualDurationMin = Math.max(
-      1,
-      Math.round((now.getTime() - checkIn.checkInAt.getTime()) / 60_000),
-    );
-
-    return this.completeSession({
-      session,
-      instructorId,
-      completedAt: now,
-      actualDurationMin,
-      notes: input.notes,
-      actorType: 'INSTRUCTOR',
-      reason: 'Checked out',
-    });
+  saveNotes(instructorId: string, sessionId: string, notes: string) {
+    return this.day.saveNotes(instructorId, sessionId, notes);
   }
 
-  /**
-   * Shared completion path for check-out and page 32's End session. Creating
-   * the earning and flipping the status happen in one transaction so a
-   * completed session can never exist without its earning row.
-   */
-  async completeSession(params: {
-    session: {
-      id: string;
-      bookingId: string;
-      status: string;
-      serviceId: string;
-      sessionValue: unknown;
-    };
-    instructorId: string;
-    completedAt: Date;
-    actualDurationMin?: number;
-    notes?: string;
-    actorType: 'INSTRUCTOR';
-    reason: string;
-  }) {
-    const payoutPolicy = this.settings.get('payout');
-
-    // The service states the commission; a provider with their own percent
-    // overrides it (client, 19 Nov 2026 — state/pricing-rules.md).
-    const [service, provider] = await Promise.all([
-      this.prisma.service.findUniqueOrThrow({
-        where: { id: params.session.serviceId },
-        select: { commissionPct: true },
-      }),
-      this.prisma.instructorProfile.findUniqueOrThrow({
-        where: { id: params.instructorId },
-        select: { commissionPct: true },
-      }),
-    ]);
-
-    const commission = resolveCommissionPercent({
-      instructorPct:
-        provider.commissionPct === null ? null : Number(provider.commissionPct),
-      servicePct: Number(service.commissionPct),
-    });
-
-    const earning = computeEarning(
-      {
-        sessionValue: Number(params.session.sessionValue),
-        completedAt: params.completedAt,
-      },
-      commission,
-      payoutPolicy,
-    );
-
-    return this.prisma.$transaction(async (tx) => {
-      // Only from the status the caller checked, so a double tap, or a
-      // cancellation that got there first, cannot complete it twice.
-      const claimed = await tx.bookingSession.updateMany({
-        where: {
-          id: params.session.id,
-          status: params.session.status as SessionStatus,
-        },
-        data: {
-          status: 'COMPLETED',
-          completedAt: params.completedAt,
-          ...(params.notes ? { notesByInstructor: params.notes } : {}),
-        },
-      });
-
-      if (claimed.count === 0) {
-        throw new ConflictException({
-          code: ErrorCode.DUPLICATE_RESOURCE,
-          message: 'This session has just been updated. Refresh and check it.',
-        });
-      }
-
-      if (params.actualDurationMin !== undefined) {
-        await tx.checkIn.updateMany({
-          where: { sessionId: params.session.id },
-          data: {
-            checkOutAt: params.completedAt,
-            actualDurationMin: params.actualDurationMin,
-          },
-        });
-      }
-
-      // upsert, not create: a session must never be paid for twice, however
-      // many ways there are to end it.
-      const created = await tx.earning.upsert({
-        where: { sessionId: params.session.id },
-        create: {
-          sessionId: params.session.id,
-          instructorId: params.instructorId,
-          sessionValue: earning.sessionValue,
-          commissionAmount: earning.commissionAmount,
-          deductions: earning.deductions,
-          netAmount: earning.netAmount,
-          status: 'PENDING',
-          payableFrom: earning.payableFrom,
-          commissionRuleId: null,
-        },
-        update: {},
-      });
-
-      await tx.bookingStatusHistory.create({
-        data: {
-          bookingId: params.session.bookingId,
-          sessionId: params.session.id,
-          fromStatus: params.session.status as never,
-          toStatus: 'COMPLETED',
-          actorType: params.actorType,
-          actorId: params.instructorId,
-          reason: params.reason,
-        },
-      });
-
-      this.logger.log(
-        `Session ${params.session.id} completed: value ${earning.sessionValue}, commission ${earning.commissionAmount}, net ${earning.netAmount}`,
-      );
-
-      return {
-        sessionId: params.session.id,
-        completedAt: params.completedAt,
-        earning: {
-          id: created.id,
-          sessionValue: earning.sessionValue,
-          commissionAmount: earning.commissionAmount,
-          netAmount: earning.netAmount,
-          status: created.status,
-          payableFrom: earning.payableFrom,
-        },
-      };
-    });
-  }
-
-  /** Teacher logs what was covered, during or after the session. */
-  async saveNotes(instructorId: string, sessionId: string, notes: string) {
-    await this.requireOwnSession(instructorId, sessionId);
-
-    return this.prisma.bookingSession.update({
-      where: { id: sessionId },
-      data: { notesByInstructor: notes },
-      select: { id: true, notesByInstructor: true },
-    });
-  }
-
-  /** Duty toggle — controls whether new offers arrive (spec 6.3). */
-  async setDutyStatus(instructorId: string, onDuty: boolean) {
-    return this.prisma.instructorProfile.update({
-      where: { id: instructorId },
-      data: { dutyStatus: onDuty ? 'ON_DUTY' : 'OFF_DUTY' },
-      select: { id: true, dutyStatus: true },
-    });
-  }
-
-  // -------------------------------------------------------------------------
-
-  private async requireOwnSession(
-    instructorId: string,
-    sessionId: string,
-    extraInclude?: Record<string, unknown>,
-  ) {
-    const session = await this.prisma.bookingSession.findFirst({
-      where: { id: sessionId, instructorId, deletedAt: null },
-      ...(extraInclude ? { include: extraInclude as never } : {}),
-    });
-
-    if (!session) {
-      // Deliberately "not found", not "forbidden": a teacher must not be able
-      // to discover that a session exists for someone else.
-      throw new NotFoundException({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Session not found',
-      });
-    }
-
-    return session;
-  }
-
-  private async transition(
-    session: { id: string; bookingId: string; status: string },
-    to: 'EN_ROUTE',
-    audit: { actorType: 'INSTRUCTOR'; actorId: string; reason: string },
-  ) {
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.bookingSession.update({
-        where: { id: session.id },
-        data: { status: to },
-        select: { id: true, status: true },
-      });
-
-      await tx.bookingStatusHistory.create({
-        data: {
-          bookingId: session.bookingId,
-          sessionId: session.id,
-          fromStatus: session.status as never,
-          toStatus: to,
-          actorType: audit.actorType,
-          actorId: audit.actorId,
-          reason: audit.reason,
-        },
-      });
-
-      return updated;
-    });
+  setDutyStatus(instructorId: string, onDuty: boolean) {
+    return this.day.setDutyStatus(instructorId, onDuty);
   }
 }
 
