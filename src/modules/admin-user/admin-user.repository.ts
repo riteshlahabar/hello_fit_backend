@@ -4,7 +4,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { UserStatus } from '../../generated/prisma/enums';
 
 /**
- * Prisma access for admin users, roles and permissions.
+ * Prisma access for admin users.
  *
  * `passwordHash` and `twoFactorSecret` are never in a select used by a
  * response path — `SAFE_SELECT` is what every read goes through. The one
@@ -31,8 +31,6 @@ const SAFE_SELECT = {
 @Injectable()
 export class AdminUserRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  // ------------------------------------------------------------ admin users
 
   async list(filter: {
     skip: number;
@@ -127,81 +125,6 @@ export class AdminUserRepository {
       where: { adminUserId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
-  }
-
-  // ------------------------------------------------------------------ roles
-
-  listRoles() {
-    return this.prisma.role.findMany({
-      where: { deletedAt: null },
-      orderBy: [{ name: 'asc' }],
-      include: {
-        _count: { select: { adminUsers: true, rolePermissions: true } },
-      },
-    });
-  }
-
-  findRole(id: string) {
-    return this.prisma.role.findFirst({
-      where: { id, deletedAt: null },
-      include: {
-        rolePermissions: { include: { permission: true } },
-        _count: { select: { adminUsers: true } },
-      },
-    });
-  }
-
-  findRoleByNameOrSlug(name: string, slug: string) {
-    return this.prisma.role.findFirst({
-      where: { OR: [{ name }, { slug }], deletedAt: null },
-    });
-  }
-
-  createRole(data: Prisma.RoleCreateInput) {
-    return this.prisma.role.create({ data });
-  }
-
-  updateRole(id: string, data: Prisma.RoleUpdateInput) {
-    return this.prisma.role.update({ where: { id }, data });
-  }
-
-  countAdminsWithRole(roleId: string) {
-    return this.prisma.adminUser.count({
-      where: { roleId, deletedAt: null },
-    });
-  }
-
-  /**
-   * Replaces a role's permissions in one transaction. Delete-then-insert
-   * rather than a diff: the set is small, and a half-applied diff would leave
-   * a role with permissions nobody chose.
-   */
-  async setRolePermissions(roleId: string, permissionIds: string[]) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.rolePermission.deleteMany({ where: { roleId } });
-      if (permissionIds.length) {
-        await tx.rolePermission.createMany({
-          data: permissionIds.map((permissionId) => ({ roleId, permissionId })),
-          skipDuplicates: true,
-        });
-      }
-      return tx.role.findUniqueOrThrow({
-        where: { id: roleId },
-        include: { rolePermissions: { include: { permission: true } } },
-      });
-    });
-  }
-
-  // ------------------------------------------------------------ permissions
-
-  listPermissions() {
-    return this.prisma.permission.findMany({
-      orderBy: [{ module: 'asc' }, { action: 'asc' }],
-    });
-  }
-
-  countPermissionsByIds(ids: string[]) {
-    return this.prisma.permission.count({ where: { id: { in: ids } } });
   }
 
   findBranch(id: string) {
