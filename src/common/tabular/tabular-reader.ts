@@ -38,6 +38,9 @@ export function rowErrors(errors: RowError[]): BadRequestException {
   });
 }
 
+/** Takes off the `'` the writer puts before a cell that Excel would run. */
+const unguard = (text: string) => text.replace(/^'(?=[=+\-@\t\r])/, '');
+
 const fileError = (message: string) => rowErrors([{ row: null, field: 'file', message }]);
 
 /**
@@ -82,7 +85,7 @@ export async function readTable(
   const keys = head.map((h) => String(h).replace(/^﻿/, '').trim().toLowerCase());
   return body.map((cells, index) => ({
     row: index + 2,
-    cells: Object.fromEntries(keys.map((k, i) => [k, String(cells[i] ?? '').trim()])),
+    cells: Object.fromEntries(keys.map((k, i) => [k, unguard(String(cells[i] ?? '').trim())])),
   }));
 }
 

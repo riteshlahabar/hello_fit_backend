@@ -14,6 +14,10 @@ export interface PageFilter {
  * Soft delete is the house style on these tables (`deletedAt`), so every read
  * filters `deletedAt: null`. A hard delete would break historic bookings and
  * addresses that still point at a retired area.
+ *
+ * The four `find…ByName` / `ByCode` checks are the exception: the unique index
+ * still holds a deleted row's value, so they return it too, live rows first.
+ * Adding one of these lives in `masters-add.repository.ts`.
  */
 @Injectable()
 export class MastersRepository {
@@ -59,12 +63,9 @@ export class MastersRepository {
 
   findCityByName(name: string, state: string | null) {
     return this.prisma.city.findFirst({
-      where: { name, state, deletedAt: null },
+      where: { name, state },
+      orderBy: { deletedAt: { sort: 'desc', nulls: 'first' } },
     });
-  }
-
-  createCity(data: Prisma.CityCreateInput) {
-    return this.prisma.city.create({ data });
   }
 
   updateCity(id: string, data: Prisma.CityUpdateInput) {
@@ -134,12 +135,9 @@ export class MastersRepository {
 
   findAreaByName(cityId: string, name: string) {
     return this.prisma.serviceArea.findFirst({
-      where: { cityId, name, deletedAt: null },
+      where: { cityId, name },
+      orderBy: { deletedAt: { sort: 'desc', nulls: 'first' } },
     });
-  }
-
-  createArea(data: Prisma.ServiceAreaCreateInput) {
-    return this.prisma.serviceArea.create({ data });
   }
 
   updateArea(id: string, data: Prisma.ServiceAreaUpdateInput) {
@@ -147,11 +145,15 @@ export class MastersRepository {
   }
 
   async areaDependents(id: string) {
-    const [addresses, instructorAreas] = await this.prisma.$transaction([
-      this.prisma.address.count({ where: { areaId: id, deletedAt: null } }),
-      this.prisma.instructorServiceArea.count({ where: { areaId: id } }),
-    ]);
-    return { addresses, instructorAreas };
+    const [pincodes, addresses, instructorAreas] =
+      await this.prisma.$transaction([
+        this.prisma.pincode.count({
+          where: { areaId: id, isActive: true, deletedAt: null },
+        }),
+        this.prisma.address.count({ where: { areaId: id, deletedAt: null } }),
+        this.prisma.instructorServiceArea.count({ where: { areaId: id } }),
+      ]);
+    return { pincodes, addresses, instructorAreas };
   }
 
   // -------------------------------------------------------------------------
@@ -205,26 +207,8 @@ export class MastersRepository {
 
   findPincodeByCode(code: string, areaId: string) {
     return this.prisma.pincode.findFirst({
-      where: { code, areaId, deletedAt: null },
-    });
-  }
-
-  /** Which of these codes already exist under the area, for the bulk path. */
-  existingPincodeCodes(areaId: string, codes: string[]) {
-    return this.prisma.pincode.findMany({
-      where: { areaId, code: { in: codes }, deletedAt: null },
-      select: { code: true },
-    });
-  }
-
-  createPincode(data: Prisma.PincodeCreateInput) {
-    return this.prisma.pincode.create({ data });
-  }
-
-  createPincodes(areaId: string, codes: string[]) {
-    return this.prisma.pincode.createMany({
-      data: codes.map((code) => ({ areaId, code })),
-      skipDuplicates: true,
+      where: { code, areaId },
+      orderBy: { deletedAt: { sort: 'desc', nulls: 'first' } },
     });
   }
 
@@ -283,12 +267,9 @@ export class MastersRepository {
 
   findBranchByName(cityId: string, name: string) {
     return this.prisma.branch.findFirst({
-      where: { cityId, name, deletedAt: null },
+      where: { cityId, name },
+      orderBy: { deletedAt: { sort: 'desc', nulls: 'first' } },
     });
-  }
-
-  createBranch(data: Prisma.BranchCreateInput) {
-    return this.prisma.branch.create({ data });
   }
 
   updateBranch(id: string, data: Prisma.BranchUpdateInput) {

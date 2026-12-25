@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { addOrRestore } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 
@@ -71,8 +72,27 @@ export class CouponRepository {
     });
   }
 
-  create(data: Prisma.CouponCreateInput) {
-    return this.prisma.coupon.create({ data });
+  /** Whether a retired coupon still holds this code in the unique index. */
+  async isRetiredCode(code: string): Promise<boolean> {
+    const held = await this.prisma.coupon.findUnique({ where: { code } });
+    return Boolean(held?.deletedAt);
+  }
+
+  /**
+   * Adds a coupon, or brings back the retired one with the same code. It is
+   * the same row, so `usedCount` and the bookings behind the per-customer
+   * limit stay as they were. Null when a live coupon has the code.
+   */
+  add(code: string, values: Omit<Prisma.CouponCreateInput, 'code'>) {
+    return addOrRestore(this.prisma, `coupon:${code}`, {
+      find: (tx) => tx.coupon.findUnique({ where: { code } }),
+      restore: (tx, id) =>
+        tx.coupon.update({
+          where: { id },
+          data: { ...values, deletedAt: null },
+        }),
+      create: (tx) => tx.coupon.create({ data: { code, ...values } }),
+    });
   }
 
   update(id: string, data: Prisma.CouponUpdateInput) {

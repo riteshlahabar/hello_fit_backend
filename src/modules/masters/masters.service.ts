@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { MastersAddRepository } from './masters-add.repository';
 import { MastersRepository } from './masters.repository';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -50,6 +51,8 @@ export interface AdminActor {
  * 3. **A child cannot hang off an inactive parent.** An area in a retired city,
  *    or a pincode in a retired area, is invisible to the slot engine but looks
  *    fine in the admin table — which is worse than being refused outright.
+ * 4. **Adding a retired name or code again brings that row back** with the new
+ *    values. The unique index still holds it, so a second row cannot exist.
  *
  * Every mutation writes an audit row with before/after.
  */
@@ -57,6 +60,7 @@ export interface AdminActor {
 export class MastersService {
   constructor(
     private readonly repo: MastersRepository,
+    private readonly adds: MastersAddRepository,
     private readonly audit: AuditService,
   ) {}
 
@@ -82,6 +86,23 @@ export class MastersService {
       code: ErrorCode.DUPLICATE_RESOURCE,
       message,
     });
+  }
+
+  /**
+   * An edit that would take a name another row holds. A retired row holds its
+   * name too, and an edit cannot bring it back: only adding it again can.
+   */
+  private assertNameFree(
+    clash: { id: string; deletedAt: Date | null } | null,
+    id: string,
+    message: string,
+  ) {
+    if (!clash || clash.id === id) return;
+    this.duplicate(
+      clash.deletedAt
+        ? `${message}, but it is retired. Add it again to bring it back, or use another name.`
+        : message,
+    );
   }
 
   private inUse(message: string, counts: Record<string, number>): never {
@@ -115,22 +136,21 @@ export class MastersService {
 
   async createCity(dto: CreateCityDto, actor: AdminActor) {
     const state = dto.state ?? null;
-    if (await this.repo.findCityByName(dto.name, state)) {
-      this.duplicate(`A city named ${dto.name} already exists in that state`);
-    }
-
-    const city = await this.repo.createCity({
-      name: dto.name,
-      state,
+    const saved = await this.adds.addCity(dto.name, state, {
       isActive: dto.isActive ?? true,
       launchDate: dto.launchDate ? parseCalendarDate(dto.launchDate) : null,
     });
+    if (!saved) {
+      this.duplicate(`A city named ${dto.name} already exists in that state`);
+    }
+    const city = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'master.city_created',
+      action: saved.before ? 'master.city_restored' : 'master.city_created',
       entityType: 'City',
       entityId: city.id,
+      before: saved.before,
       after: city,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -146,8 +166,13 @@ export class MastersService {
       const name = dto.name ?? before.name;
       const state = dto.state !== undefined ? dto.state : before.state;
       const clash = await this.repo.findCityByName(name, state);
-      if (clash && clash.id !== id) {
-        this.duplicate(`A city named ${name} already exists in that state`);
+      // Without a state the index does not hold a retired name.
+      if (!clash?.deletedAt || state !== null) {
+        this.assertNameFree(
+          clash,
+          id,
+          `A city named ${name} already exists in that state`,
+        );
       }
     }
 
@@ -249,25 +274,24 @@ export class MastersService {
       });
     }
 
-    if (await this.repo.findAreaByName(dto.cityId, dto.name)) {
-      this.duplicate(`${city.name} already has an area named ${dto.name}`);
-    }
-
     if (dto.branchId) await this.assertBranchInCity(dto.branchId, dto.cityId);
 
-    const area = await this.repo.createArea({
-      name: dto.name,
-      city: { connect: { id: dto.cityId } },
-      ...(dto.branchId ? { branch: { connect: { id: dto.branchId } } } : {}),
+    const saved = await this.adds.addArea(dto.cityId, dto.name, {
+      branchId: dto.branchId ?? null,
       isActive: dto.isActive ?? true,
       launchDate: dto.launchDate ? parseCalendarDate(dto.launchDate) : null,
     });
+    if (!saved) {
+      this.duplicate(`${city.name} already has an area named ${dto.name}`);
+    }
+    const area = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'master.area_created',
+      action: saved.before ? 'master.area_restored' : 'master.area_created',
       entityType: 'ServiceArea',
       entityId: area.id,
+      before: saved.before,
       after: area,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -299,9 +323,11 @@ export class MastersService {
 
     if (dto.name !== undefined && dto.name !== before.name) {
       const clash = await this.repo.findAreaByName(before.cityId, dto.name);
-      if (clash && clash.id !== id) {
-        this.duplicate(`That city already has an area named ${dto.name}`);
-      }
+      this.assertNameFree(
+        clash,
+        id,
+        `That city already has an area named ${dto.name}`,
+      );
     }
 
     if (dto.branchId) await this.assertBranchInCity(dto.branchId, before.cityId);
@@ -344,6 +370,13 @@ export class MastersService {
 
   private async assertAreaRetirable(id: string) {
     const counts = await this.repo.areaDependents(id);
+    if (counts.pincodes) {
+      const one = counts.pincodes === 1;
+      this.inUse(
+        `This area still has ${counts.pincodes} active ${one ? 'pincode. Remove it or move it' : 'pincodes. Remove them or move them'} to another area first.`,
+        counts,
+      );
+    }
     if (counts.addresses || counts.instructorAreas) {
       this.inUse(
         'Customer addresses or teacher coverage still point at this area.',
@@ -406,21 +439,20 @@ export class MastersService {
 
   async createPincode(dto: CreatePincodeDto, actor: AdminActor) {
     await this.requireActiveArea(dto.areaId);
-    if (await this.repo.findPincodeByCode(dto.code, dto.areaId)) {
-      this.duplicate(`${dto.code} is already mapped to that area`);
-    }
-
-    const pincode = await this.repo.createPincode({
-      code: dto.code,
-      area: { connect: { id: dto.areaId } },
-      isActive: dto.isActive ?? true,
-    });
+    const saved = await this.adds.addPincode(
+      dto.areaId,
+      dto.code,
+      dto.isActive ?? true,
+    );
+    if (!saved) this.duplicate(`${dto.code} is already mapped to that area`);
+    const pincode = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'master.pincode_created',
+      action: saved.before ? 'master.pincode_restored' : 'master.pincode_created',
       entityType: 'Pincode',
       entityId: pincode.id,
+      before: saved.before,
       after: pincode,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -438,27 +470,22 @@ export class MastersService {
     await this.requireActiveArea(dto.areaId);
 
     const unique = [...new Set(dto.codes)];
-    const existing = await this.repo.existingPincodeCodes(dto.areaId, unique);
-    const skipped = existing.map((row) => row.code);
-    const toCreate = unique.filter((code) => !skipped.includes(code));
-
-    if (toCreate.length) {
-      await this.repo.createPincodes(dto.areaId, toCreate);
-    }
+    const mapped = await this.adds.addPincodes(dto.areaId, unique);
+    const skipped = unique.filter((code) => !mapped.includes(code));
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
       action: 'master.pincodes_bulk_created',
       entityType: 'ServiceArea',
       entityId: dto.areaId,
-      after: { created: toCreate, skipped },
+      after: { created: mapped, skipped },
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
     });
 
     return {
       areaId: dto.areaId,
-      created: toCreate.length,
+      created: mapped.length,
       skipped,
       duplicatesInRequest: dto.codes.length - unique.length,
     };
@@ -472,20 +499,33 @@ export class MastersService {
     if (dto.areaId) await this.requireActiveArea(dto.areaId);
 
     const code = dto.code ?? before.code;
+    // The code was mapped to that area once and removed: its old row comes back.
+    let retired = false;
     if (code !== before.code || areaId !== before.areaId) {
       const clash = await this.repo.findPincodeByCode(code, areaId);
-      if (clash && clash.id !== id) {
+      if (clash && clash.id !== id && !clash.deletedAt) {
         this.duplicate(`${code} is already mapped to that area`);
       }
+      retired = Boolean(clash?.deletedAt);
     }
 
-    const pincode = await this.repo.updatePincode(id, {
-      ...(dto.code !== undefined ? { code: dto.code } : {}),
-      ...(dto.areaId !== undefined
-        ? { area: { connect: { id: dto.areaId } } }
-        : {}),
-      ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-    });
+    const swapped = retired
+      ? await this.adds.swapPincode(
+          id,
+          areaId,
+          code,
+          dto.isActive ?? before.isActive,
+        )
+      : null;
+    const pincode =
+      swapped ??
+      (await this.repo.updatePincode(id, {
+        ...(dto.code !== undefined ? { code: dto.code } : {}),
+        ...(dto.areaId !== undefined
+          ? { area: { connect: { id: dto.areaId } } }
+          : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      }));
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
@@ -570,27 +610,24 @@ export class MastersService {
       });
     }
 
-    if (await this.repo.findBranchByName(dto.cityId, dto.name)) {
-      this.duplicate(`${city.name} already has a branch named ${dto.name}`);
-    }
-
     if (dto.managerId) await this.assertManagerUsable(dto.managerId);
 
-    const branch = await this.repo.createBranch({
-      name: dto.name,
-      city: { connect: { id: dto.cityId } },
-      address: dto.address,
-      ...(dto.managerId
-        ? { manager: { connect: { id: dto.managerId } } }
-        : {}),
+    const saved = await this.adds.addBranch(dto.cityId, dto.name, {
+      address: dto.address ?? null,
+      managerId: dto.managerId ?? null,
       isActive: dto.isActive ?? true,
     });
+    if (!saved) {
+      this.duplicate(`${city.name} already has a branch named ${dto.name}`);
+    }
+    const branch = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'master.branch_created',
+      action: saved.before ? 'master.branch_restored' : 'master.branch_created',
       entityType: 'Branch',
       entityId: branch.id,
+      before: saved.before,
       after: branch,
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -604,9 +641,11 @@ export class MastersService {
 
     if (dto.name !== undefined && dto.name !== before.name) {
       const clash = await this.repo.findBranchByName(before.cityId, dto.name);
-      if (clash && clash.id !== id) {
-        this.duplicate(`That city already has a branch named ${dto.name}`);
-      }
+      this.assertNameFree(
+        clash,
+        id,
+        `That city already has a branch named ${dto.name}`,
+      );
     }
 
     if (dto.managerId) await this.assertManagerUsable(dto.managerId);

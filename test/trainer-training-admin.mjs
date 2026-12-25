@@ -90,7 +90,7 @@ export async function assertAdmin(s, tag) {
   s.check('.txt refused', (await upload(s, 'x', 'q.txt', 'text/plain')).status, 400);
   const xlsx = await download(s, `format=xlsx&q=${encodeURIComponent(`${tag} in`)}`);
   const back = await upload(s, xlsx.body, 'q.xlsx', XLSX);
-  s.check('an xlsx export re-imports', back.json?.data?.rows?.map((r) => r.correctAnswer).sort(), [false, true]);
+  s.check('an xlsx export changes nothing', [back.json?.data?.imported, back.json?.data?.skipped], [0, 2]);
 
   s.section('delete');
   await s.call('DELETE', `${PATH}/${b.id}`);

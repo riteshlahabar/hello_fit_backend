@@ -26,6 +26,19 @@ import {
   UpdateCouponDto,
 } from './dto/coupon.dto';
 
+/** A new coupon has no uses, so any it has are from before it was retired. */
+function createdMessage(coupon: {
+  code: string;
+  usedCount: number;
+  exhausted: boolean;
+}): string {
+  if (coupon.usedCount === 0) return 'Coupon created';
+  const uses = coupon.usedCount === 1 ? '1 earlier use' : `${coupon.usedCount} earlier uses`;
+  return coupon.exhausted
+    ? `${coupon.code} is back, but its ${uses} already fill the total. Raise Total redemptions to use it.`
+    : `${coupon.code} is back. Its ${uses} still count towards the limits.`;
+}
+
 /**
  * Coupons and promotional settings (PDF 6.9).
  *
@@ -61,10 +74,8 @@ export class AdminCouponController {
     @CurrentUser('id') adminUserId: string,
     @Req() req: Request,
   ) {
-    return {
-      data: await this.coupons.create(dto, this.actorOf(adminUserId, req)),
-      message: 'Coupon created',
-    };
+    const data = await this.coupons.create(dto, this.actorOf(adminUserId, req));
+    return { data, message: createdMessage(data) };
   }
 
   @Patch(':id')

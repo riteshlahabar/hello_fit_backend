@@ -16,6 +16,9 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../../common/decorators/auth.decorators';
+import type { AuthenticatedUser } from '../../common/auth/auth.types';
+import { hasPermission } from '../../common/guards/has-permission';
+import { importSummary } from '../../common/tabular/import-plan';
 import type { UploadedSheet } from '../../common/tabular/tabular-reader';
 import { IMPORT_MAX_BYTES, QuestionImportService } from './question-import.service';
 import { ExportQuestionsQueryDto } from './dto/question.dto';
@@ -54,14 +57,15 @@ export class AdminQuestionIoController {
   )
   async import(
     @UploadedFile() file: UploadedSheet | undefined,
-    @CurrentUser('id') userId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Req() req: Request,
   ) {
-    const result = await this.io.import(file, {
-      adminUserId: userId,
+    const actor = {
+      adminUserId: user.id,
       ipAddress: req.ip,
       requestId: req.headers['x-request-id'] as string | undefined,
-    });
-    return { data: result, message: `${result.imported} questions imported` };
+    };
+    const result = await this.io.import(file, actor, hasPermission(user, 'catalog:edit'));
+    return { data: result, message: importSummary(result) };
   }
 }

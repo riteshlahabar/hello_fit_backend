@@ -101,14 +101,11 @@ export async function runIo(s, stamp, tempIds) {
   const none = await uploadTo('/admin/questions/import', s.getToken('admin'), {}, { body: null });
   s.check('no file 400', none.status, 400);
 
-  s.section('round trip: an xlsx export re-imports');
+  s.section('round trip: an xlsx export changes nothing');
   for (const [fmt, type, rows] of [['xlsx', XLSX, 3]]) {
     const file = await download(s, `format=${fmt}&q=${encodeURIComponent(tag)}`);
     const back = await upload(s, file.body, `q.${fmt}`, type);
-    s.check(`${fmt} re-imports its ${rows} rows`, back.json?.data?.imported, rows);
-    const tiers = (back.json?.data?.rows ?? []).find((r) => r.stage === 'BEFORE_TRAINER')?.allowedExperienceOptions;
-    s.check(`${fmt} round-trips the tiers`, tiers, SPECIAL);
-    tempIds.push(...(back.json?.data?.rows ?? []).map((r) => r.id));
+    s.check(`${fmt} finds its ${rows} rows already there`, [back.json?.data?.imported, back.json?.data?.skipped], [0, rows]);
   }
 
   const xlsUp = await upload(s, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'q.xls', XLS);
