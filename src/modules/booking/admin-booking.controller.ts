@@ -1,8 +1,6 @@
 import {
-  Body,
   Controller,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -14,10 +12,7 @@ import {
   RequirePermissions,
 } from '../../common/decorators/auth.decorators';
 import { BookingService } from './booking.service';
-import {
-  AdminCancelBookingDto,
-  ListBookingsQueryDto,
-} from './dto/admin-booking.dto';
+import { ListBookingsQueryDto } from './dto/admin-booking.dto';
 import { formatBookingDates } from './admin-booking.view';
 import { formatBookingDetail } from './admin-booking-detail.view';
 
@@ -27,8 +22,9 @@ import { formatBookingDetail } from './admin-booking-detail.view';
  * 6.6 asks for: view records, search, customer and provider references,
  * service/date/time/status, payment status, the acceptance-rejection-
  * cancellation record, permitted status actions, and detail for support. The
- * three routes below cover those; the status history on the detail response is
- * the record.
+ * routes below cover those with Cancel, which moves money and so lives in
+ * `payment/admin-cancel.controller.ts`; the status history on the detail
+ * response is the record.
  *
  * Payment confirmation lives here until the Razorpay webhook exists — it is
  * also the permanent route for recording a cash or manual payment, so it does
@@ -50,31 +46,11 @@ export class AdminBookingController {
   @Get('bookings/:id')
   @RequirePermissions('bookings:view')
   async detail(@Param('id', ParseUUIDPipe) id: string) {
-    // Formatted here and not in the service: `cancelForAdmin` reads the same
-    // call and needs real `Date` objects (hard rule 4, `admin-booking.view.ts`).
+    // Formatted here and not in the service (hard rule 4,
+    // `admin-booking.view.ts`).
     // `formatBookingDetail` adds `sessionDay` and collapses the per-session
     // history rows to one entry per change before running that same walk.
     return { data: formatBookingDetail(await this.booking.getForAdmin(id)) };
-  }
-
-  /**
-   * Cancels every session not already finished or cancelled. Does **not**
-   * issue a refund — that is the refund module's job, with its own policy and
-   * its own audit.
-   */
-  @Post('bookings/:id/cancel')
-  @RequirePermissions('bookings:edit')
-  @HttpCode(200)
-  async cancel(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AdminCancelBookingDto,
-    @CurrentUser('id') adminUserId: string,
-  ) {
-    const result = await this.booking.cancelForAdmin(id, dto.reason, adminUserId);
-    return {
-      data: result,
-      message: `Cancelled ${result.cancelledSessions} session(s). Any refund is raised separately.`,
-    };
   }
 
   @RequirePermissions('finance:edit')

@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client';
 import type { PaymentStatus } from '../../generated/prisma/enums';
+import { PAID_STATUSES } from './paid-status';
 
 export interface PaidSession {
   id: string;
@@ -12,16 +13,21 @@ export interface PaidSession {
  *
  * The status is part of the update's own condition, so of two payments that
  * arrive together the second waits for the first, matches nothing and gets
- * `null`. The caller must then throw, which rolls its own money back.
+ * `null`. The caller must then throw, which rolls its own money back. A
+ * booking refunded since is still a paid one.
  */
 export async function markBookingPaid(
   tx: Prisma.TransactionClient,
   bookingId: string,
   by: { actorId: string; actorType: 'ADMIN' | 'SYSTEM' },
-  refuse: PaymentStatus[] = ['PAID'],
+  alsoRefuse: PaymentStatus[] = [],
 ): Promise<PaidSession[] | null> {
   const claimed = await tx.booking.updateMany({
-    where: { id: bookingId, deletedAt: null, paymentStatus: { notIn: refuse } },
+    where: {
+      id: bookingId,
+      deletedAt: null,
+      paymentStatus: { notIn: [...PAID_STATUSES, ...alsoRefuse] },
+    },
     data: { paymentStatus: 'PAID', holdExpiresAt: null },
   });
 

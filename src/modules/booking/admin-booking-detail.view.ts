@@ -11,9 +11,8 @@
  *      re-parse it (`state/date-format.md`).
  *
  *   2. **One history entry per change, not one per session.** Every
- *      transition is written per session: `confirmPayment` and
- *      `cancelForAdmin` both `createMany` a row for each session in the
- *      booking, so a 10-session package showed the same "Pending payment →
+ *      transition is written per session: `confirmPayment` and an admin's
+ *      Cancel both write a row for each session in the booking, so a 10-session package showed the same "Pending payment →
  *      Confirmed" line ten times and the record was unreadable. The rows stay
  *      in the table — they are the per-session audit trail, and a single
  *      session can still move on its own — but the dialog gets them collapsed

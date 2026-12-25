@@ -4,7 +4,7 @@
  *
  *   npm run smoke:security-races
  */
-import { PAYABLE, PRICE, securityWorld } from './security-world.mjs';
+import { PAYABLE, securityWorld } from './security-world.mjs';
 
 const ROUNDS = Number(process.env.ROUNDS ?? 8);
 const { s, db, w, signIn, ask, book, settle, cancel, setWallet, remove } = await securityWorld();
@@ -58,8 +58,8 @@ try {
     const answers = await Promise.all([cancel(id), cancel(id, 'SOURCE'), byTrainer(), cancel(id, 'WALLET')]);
     s.check(`round ${n}: one goes through`, answers.filter((r) => r.status === 201).length, 1);
     s.check('the others are refused, not broken', answers.every((r) => [201, 400, 409].includes(r.status)), true);
-    s.check('one refund', (await rows(a.id)).refunds, [PRICE]);
-    s.check('no more than the refund and one goodwill', (await wallet()) <= PRICE + 100, true);
+    s.check('one refund', (await rows(a.id)).refunds, [PAYABLE]);
+    s.check('no more than the refund and one goodwill', (await wallet()) <= PAYABLE + 100, true);
   }
 
   s.section('put back to work after a refund');
@@ -68,7 +68,7 @@ try {
   await cancel(back.sessions[0].id);
   await db.bookingSession.update({ where: { id: back.sessions[0].id }, data: { status: 'ASSIGNED' } });
   const again = await cancel(back.sessions[0].id);
-  s.check('cancels, and gives nothing more', [again.status, again.data?.refund?.amount, (await rows(back.id)).refunds], [201, 0, [PRICE]]);
+  s.check('cancels, and gives nothing more', [again.status, again.data?.refund?.amount, (await rows(back.id)).refunds], [201, 0, [PAYABLE]]);
 
   s.section('the admin and the customer together');
   await s.withAdmin(async () => {
@@ -82,7 +82,7 @@ try {
       ]);
       s.check(`round ${n}: one goes through`, answers.filter((r) => r.status < 300).length, 1);
       s.check('refused, not broken', answers.every((r) => r.status < 500), true);
-      s.check('at most one refund', (await rows(a.id)).refunds.length <= 1, true);
+      s.check('one refund, whoever won', (await rows(a.id)).refunds, [PAYABLE]);
     }
   });
 } finally {

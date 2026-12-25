@@ -30,6 +30,7 @@ import {
   type PackageShape,
 } from './package-days';
 import { markBookingPaid, type PaidSession } from './mark-paid';
+import { customerPaymentStatus } from './paid-status';
 import { PackageSlotsService } from './package-slots.service';
 import { countSessions, fullyCompletedWhere } from './session-counts';
 import { PricingResolver, type PricingBasis } from './pricing.resolver';
@@ -42,17 +43,6 @@ import {
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
 import type { CreateBookingDto, QuoteBookingDto } from './dto/booking.dto';
 import type { ListBookingsQueryDto } from './dto/admin-booking.dto';
-import type { SessionStatus } from '../../generated/prisma/enums';
-
-/** Already finished or already cancelled — nothing left to cancel. */
-const TERMINAL_SESSION_STATUSES: readonly SessionStatus[] = [
-  'COMPLETED',
-  'CANCELLED_BY_CUSTOMER',
-  'CANCELLED_BY_TEACHER',
-  'CANCELLED_BY_ADMIN',
-  'NO_SHOW_CUSTOMER',
-  'NO_SHOW_TEACHER',
-];
 
 @Injectable()
 export class BookingService {
@@ -233,8 +223,8 @@ export class BookingService {
     );
 
     // Values that sum back exactly to the gross. The trainer earns on these,
-    // so a coupon does not lower them, and only the refund takes its share off
-    // (`discount-share.ts`). The free sessions carry zero: the customer is not
+    // so a coupon does not lower them, and a refund goes by what was paid
+    // instead (`paid-share.ts`). The free sessions carry zero: the customer is not
     // charged and the provider is not paid for them.
     const sessionValues = splitSessionValues(
       breakup.grossAmount,
@@ -589,6 +579,7 @@ export class BookingService {
     return this.questionnaire.withAnswersDue(
       bookings.map((booking) => ({
         ...booking,
+        paymentStatus: customerPaymentStatus(booking.paymentStatus),
         sessions: booking.sessions.map(withCustomerCodes),
       })),
     );
@@ -721,91 +712,6 @@ export class BookingService {
     return booking;
   }
 
-  /**
-   * Admin cancellation (PDF 6.6, "permitted administrative status actions").
-   *
-   * Cancels every session that has not already run or been cancelled, and
-   * writes one `booking_status_history` row per session with the actor and the
-   * reason — 6.6 wants the cancellation *record*, not just the end state.
-   *
-   * It deliberately does **not** compute a refund. Refunds are their own
-   * module with their own policy slabs and their own audit; silently issuing
-   * one from a table action would hide money movement from finance.
-   */
-  async cancelForAdmin(
-    bookingId: string,
-    reason: string,
-    adminUserId: string,
-  ) {
-    const booking = await this.getForAdmin(bookingId);
-
-    const cancellable = booking.sessions.filter(
-      (s) => !TERMINAL_SESSION_STATUSES.includes(s.status),
-    );
-
-    if (cancellable.length === 0) {
-      throw new ConflictException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Every session on this booking is already finished or cancelled',
-      });
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      // The booking row first, the order a payment and a refund take them in.
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { cancelReason: reason },
-      });
-
-      // Each session only from the status read above: one the customer has
-      // cancelled since was refunded and keeps its own status, and of two
-      // admins pressing Cancel together only one gives the coupon use back.
-      const cancelled = await tx.bookingSession.updateMany({
-        where: {
-          OR: cancellable.map((s) => ({ id: s.id, status: s.status })),
-        },
-        data: { status: 'CANCELLED_BY_ADMIN', cancelReason: reason },
-      });
-
-      if (cancelled.count !== cancellable.length) {
-        throw new ConflictException({
-          code: ErrorCode.DUPLICATE_RESOURCE,
-          message: 'This booking has just been updated. Refresh and check it.',
-        });
-      }
-
-      await tx.bookingStatusHistory.createMany({
-        data: cancellable.map((s) => ({
-          bookingId: booking.id,
-          sessionId: s.id,
-          fromStatus: s.status,
-          toStatus: 'CANCELLED_BY_ADMIN' as const,
-          actorType: 'ADMIN' as const,
-          actorId: adminUserId,
-          reason,
-        })),
-      });
-
-      // The redemption goes back only when the *whole* booking is cancelled
-      // (PDF 6.9). A booking with a session already delivered has had the
-      // benefit of the coupon, so cancelling the rest does not refund the use.
-      if (booking.couponId && cancellable.length === booking.sessions.length) {
-        await this.coupons.release(tx, booking.couponId);
-      }
-    });
-
-    this.logger.log(
-      `Booking ${booking.code} cancelled by admin ${adminUserId}: ${cancellable.length} session(s)`,
-    );
-
-    return {
-      id: booking.id,
-      code: booking.code,
-      cancelledSessions: cancellable.length,
-      paymentStatus: booking.paymentStatus,
-    };
-  }
-
   /** Full detail for one booking, scoped to its owner. */
   async getForCustomer(customerId: string, bookingId: string) {
     const booking = await this.prisma.booking.findFirst({
@@ -844,6 +750,7 @@ export class BookingService {
 
     return {
       ...booking,
+      paymentStatus: customerPaymentStatus(booking.paymentStatus),
       sessions: booking.sessions.map(withCustomerCodes),
       afterBookingAnswered,
     };
