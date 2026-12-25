@@ -4,7 +4,17 @@
  * to a push sender that only writes down what it is given.
  */
 import { createWorld, removeWorld } from './trainer-app-fixture.mjs';
+import { DeliveryFailureService } from '../dist/modules/notification/delivery-failure.service.js';
+import { InAppNotificationRepository } from '../dist/modules/notification/in-app-notification.repository.js';
+import { NotificationCopyService } from '../dist/modules/notification/notification-copy.service.js';
+import { NotificationDeliveryService } from '../dist/modules/notification/notification-delivery.service.js';
 import { NotificationDispatchService } from '../dist/modules/notification/notification-dispatch.service.js';
+import { NotificationEmitService } from '../dist/modules/notification/notification-emit.service.js';
+import { NotificationPreferenceRepository } from '../dist/modules/notification/notification-preference.repository.js';
+import { NotificationRecipientRepository } from '../dist/modules/notification/notification-recipient.repository.js';
+import { NotificationRecipientService } from '../dist/modules/notification/notification-recipient.service.js';
+import { NotificationTemplateRepository } from '../dist/modules/notification/notification-template.repository.js';
+import { PushDeliveryService } from '../dist/modules/notification/push-delivery.service.js';
 import { NotificationRepository } from '../dist/modules/notification/notification.repository.js';
 import { NotificationService } from '../dist/modules/notification/notification.service.js';
 import { EndReminderGate } from '../dist/modules/notification/end-reminder.gate.js';
@@ -108,10 +118,20 @@ export function apiProcess(db, world, pushes, answer = () => ({ ok: true })) {
       return tokens.map(answer);
     },
   };
+  const emitter = new NotificationEmitService(
+    repo,
+    new InAppNotificationRepository(db),
+    new NotificationPreferenceRepository(db),
+    new NotificationRecipientService(new NotificationRecipientRepository(db)),
+    new NotificationCopyService(new NotificationTemplateRepository(db)),
+  );
+  const failures = new DeliveryFailureService(repo);
+  const pushDelivery = new PushDeliveryService(repo, push, failures);
+  const delivery = new NotificationDeliveryService(repo, pushDelivery, {}, {}, failures);
   return {
     noShows: new SessionNoShowService(db, settings),
-    reminders: new SessionEndReminderService(db, settings, new NotificationService(repo)),
-    dispatch: new NotificationDispatchService(repo, push, {}, {}, new EndReminderGate(db, settings)),
+    reminders: new SessionEndReminderService(db, settings, new NotificationService(emitter)),
+    dispatch: new NotificationDispatchService(repo, delivery, failures, new EndReminderGate(db, settings)),
   };
 }
 

@@ -1,12 +1,27 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AdminNotificationController } from './admin-notification.controller';
+import { AdminNotificationOutboxController } from './admin-notification-outbox.controller';
+import { AdminNotificationTemplateController } from './admin-notification-template.controller';
+import { DeliveryFailureService } from './delivery-failure.service';
+import { InAppNotificationRepository } from './in-app-notification.repository';
+import { InAppNotificationService } from './in-app-notification.service';
 import { NotificationController } from './notification.controller';
+import { NotificationCopyService } from './notification-copy.service';
+import { NotificationDeliveryService } from './notification-delivery.service';
 import { NotificationDispatchService } from './notification-dispatch.service';
+import { NotificationEmitService } from './notification-emit.service';
+import { NotificationPreferenceRepository } from './notification-preference.repository';
+import { NotificationPreferenceService } from './notification-preference.service';
+import { NotificationRecipientRepository } from './notification-recipient.repository';
+import { NotificationRecipientService } from './notification-recipient.service';
+import { NotificationTemplateRepository } from './notification-template.repository';
 import { NotificationRepository } from './notification.repository';
 import { NotificationService } from './notification.service';
 import { NotificationContextService } from './notification-context.service';
 import { EndReminderGate } from './end-reminder.gate';
+import { PushDeliveryService } from './push-delivery.service';
+import { FcmAccessToken } from './channels/fcm-access-token';
 import { FcmPushSender } from './channels/fcm-push.sender';
 import {
   LogEmailSender,
@@ -91,14 +106,32 @@ const emailProvider = {
 };
 
 @Module({
-  controllers: [NotificationController, AdminNotificationController],
+  controllers: [
+    NotificationController,
+    AdminNotificationController,
+    AdminNotificationTemplateController,
+    AdminNotificationOutboxController,
+  ],
   providers: [
     NotificationService,
+    NotificationEmitService,
+    NotificationCopyService,
+    NotificationRecipientService,
+    InAppNotificationService,
+    NotificationPreferenceService,
     NotificationContextService,
     NotificationRepository,
+    NotificationTemplateRepository,
+    NotificationRecipientRepository,
+    InAppNotificationRepository,
+    NotificationPreferenceRepository,
     NotificationDispatchService,
+    NotificationDeliveryService,
+    PushDeliveryService,
+    DeliveryFailureService,
     EndReminderGate,
     FcmPushSender,
+    FcmAccessToken,
     LogPushSender,
     LogSmsSender,
     LogEmailSender,
