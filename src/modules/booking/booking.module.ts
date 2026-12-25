@@ -5,10 +5,17 @@ import { AvailabilityModule } from '../availability/availability.module';
 import { CouponModule } from '../coupon/coupon.module';
 import { QuestionnaireModule } from '../questionnaire/questionnaire.module';
 import { AdminBookingController } from './admin-booking.controller';
+import { AdminBookingsService } from './admin-bookings.service';
 import { BookingController } from './booking.controller';
+import { BookingCreateService } from './booking-create.service';
 import { BookingExpiryService } from './booking-expiry.service';
 import { BookingNotifications } from './booking.notifications';
+import { BookingPaymentService } from './booking-payment.service';
+import { BookingQuoteService } from './booking-quote.service';
 import { BookingService } from './booking.service';
+import { BookingSlotCheckService } from './booking-slot-check.service';
+import { BookingWriterService } from './booking-writer.service';
+import { CustomerBookingsService } from './customer-bookings.service';
 import { PackageSlotsService } from './package-slots.service';
 import { PricingResolver } from './pricing.resolver';
 
@@ -23,6 +30,13 @@ import { PricingResolver } from './pricing.resolver';
   controllers: [BookingController, AdminBookingController],
   providers: [
     BookingService,
+    BookingQuoteService,
+    BookingCreateService,
+    BookingSlotCheckService,
+    BookingWriterService,
+    BookingPaymentService,
+    CustomerBookingsService,
+    AdminBookingsService,
     BookingExpiryService,
     PricingResolver,
     PackageSlotsService,

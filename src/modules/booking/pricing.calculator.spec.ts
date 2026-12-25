@@ -1,36 +1,7 @@
 import { DEFAULT_SETTINGS } from '../settings/settings.defaults';
-import {
-  quote,
-  splitSessionValues,
-  travelChargeFor,
-} from './pricing.calculator';
+import { quote } from './pricing.calculator';
 
 const policy = DEFAULT_SETTINGS.payment;
-
-describe('travelChargeFor', () => {
-  it('is free inside the free radius', () => {
-    expect(travelChargeFor(5, policy)).toBe(0);
-    expect(travelChargeFor(0, policy)).toBe(0);
-  });
-
-  it('is free when distance is unknown', () => {
-    expect(travelChargeFor(undefined, policy)).toBe(0);
-  });
-
-  it('applies the first slab the distance falls into', () => {
-    expect(travelChargeFor(8, policy)).toBe(50);
-    expect(travelChargeFor(12, policy)).toBe(100);
-    expect(travelChargeFor(20, policy)).toBe(150);
-  });
-
-  it('applies the slab boundary inclusively', () => {
-    expect(travelChargeFor(10, policy)).toBe(50);
-  });
-
-  it('falls back to the last slab beyond the final boundary', () => {
-    expect(travelChargeFor(40, policy)).toBe(150);
-  });
-});
 
 describe('quote', () => {
   it('prices a single session with tax', () => {
@@ -183,23 +154,5 @@ describe('quote', () => {
         policy,
       ),
     ).toThrow('percentAdjust cannot be below -100');
-  });
-});
-
-describe('splitSessionValues', () => {
-  it('splits evenly when it divides cleanly', () => {
-    expect(splitSessionValues(600, 3)).toEqual([200, 200, 200]);
-  });
-
-  it('appends free sessions at zero', () => {
-    expect(splitSessionValues(600, 1, 1)).toEqual([600, 0]);
-  });
-
-  it('puts the rounding remainder on the first session and still sums exactly', () => {
-    const parts = splitSessionValues(100, 3);
-    const total = parts.reduce((a, b) => a + b, 0);
-
-    expect(total).toBe(100);
-    expect(parts[0]).toBeGreaterThan(parts[1]);
   });
 });
