@@ -14,6 +14,7 @@ import {
   CurrentUser,
   RequirePermissions,
 } from '../../common/decorators/auth.decorators';
+import { AdminDocumentReviewService } from './admin-document-review.service';
 import { AdminInstructorManageService } from './admin-instructor-manage.service';
 import { AdminInstructorReviewService } from './admin-instructor-review.service';
 import { adminActorFrom } from './instructor-actor';
@@ -41,6 +42,7 @@ import {
 @AllowAudience('admin')
 export class AdminInstructorDecisionsController {
   constructor(
+    private readonly documents: AdminDocumentReviewService,
     private readonly review: AdminInstructorReviewService,
     private readonly manage: AdminInstructorManageService,
   ) {}
@@ -56,7 +58,7 @@ export class AdminInstructorDecisionsController {
     @Req() req: Request,
   ) {
     return {
-      data: await this.review.verifyDocument(
+      data: await this.documents.verifyDocument(
         id,
         documentId,
         dto,

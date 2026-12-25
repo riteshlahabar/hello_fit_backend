@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AdminDocumentReviewService } from './admin-document-review.service';
 import { AdminInstructorController } from './admin-instructor.controller';
 import { AdminInstructorDecisionsController } from './admin-instructor-decisions.controller';
 import { AdminInstructorManageService } from './admin-instructor-manage.service';
+import { AdminInstructorRepository } from './admin-instructor.repository';
 import { AdminInstructorReviewService } from './admin-instructor-review.service';
 import { AdminInstructorService } from './admin-instructor.service';
 import { DocumentExpiryService } from './document-expiry.service';
@@ -13,6 +15,7 @@ import { InstructorOfferingService } from './instructor-offering.service';
 import { InstructorOnboardingController } from './instructor-onboarding.controller';
 import { ExperienceOptionsController } from './experience-options.controller';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
+import { InstructorProfileService } from './instructor-profile.service';
 import { CompletionRepository } from './completion.repository';
 import { InstructorRepository } from './instructor.repository';
 import { ProfileCompletionService } from './profile-completion.service';
@@ -53,10 +56,10 @@ const PLACES_PROVIDER_BINDING: Provider = {
 /**
  * Teacher onboarding, KYC and the verification pipeline (spec 3.6, 5.2).
  *
- * `InstructorService` was one 859-line file; it is now five services around a
- * shared `InstructorProfileLookup` and the pure `instructor-view.ts`, split by
- * audience — the teacher's own profile, the teacher's documents, and the three
- * admin sides. Nothing outside this module injects any of them.
+ * `InstructorService` was one 859-line file; it is now split by audience around
+ * a shared `InstructorProfileLookup` and the pure `instructor-view.ts` — the
+ * teacher's own application, profile and documents, and the admin sides.
+ * Nothing outside this module injects any of them.
  */
 @Module({
   imports: [
@@ -81,10 +84,12 @@ const PLACES_PROVIDER_BINDING: Provider = {
   ],
   providers: [
     InstructorService,
+    InstructorProfileService,
     InstructorDocumentService,
     InstructorOfferingService,
     AdminInstructorService,
     AdminInstructorReviewService,
+    AdminDocumentReviewService,
     AdminInstructorManageService,
     InstructorProfileLookup,
     InstructorBankService,
@@ -92,6 +97,7 @@ const PLACES_PROVIDER_BINDING: Provider = {
     InstructorServiceLocationRepository,
     PLACES_PROVIDER_BINDING,
     InstructorRepository,
+    AdminInstructorRepository,
     CompletionRepository,
     ProfileCompletionService,
     InstructorDocumentRepository,

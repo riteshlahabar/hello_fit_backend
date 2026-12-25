@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { AdminInstructorRepository } from './admin-instructor.repository';
 import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { profileDates } from './instructor-view';
@@ -28,6 +29,7 @@ export class AdminInstructorManageService {
 
   constructor(
     private readonly repo: InstructorRepository,
+    private readonly adminRepo: AdminInstructorRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
@@ -48,7 +50,7 @@ export class AdminInstructorManageService {
       dto.experienceOption,
     );
 
-    if (dto.branchId && !(await this.repo.branchExists(dto.branchId))) {
+    if (dto.branchId && !(await this.adminRepo.branchExists(dto.branchId))) {
       throw new BadRequestException({
         code: ErrorCode.NOT_FOUND,
         message: 'Branch not found',
@@ -125,7 +127,9 @@ export class AdminInstructorManageService {
       ...(dto.status !== 'ACTIVE' && { dutyStatus: 'OFF_DUTY' }),
     });
 
-    const upcomingSessions = await this.repo.countUpcomingSessions(profile.id);
+    const upcomingSessions = await this.adminRepo.countUpcomingSessions(
+      profile.id,
+    );
 
     await this.audit.record({
       adminUserId: actor.adminUserId,

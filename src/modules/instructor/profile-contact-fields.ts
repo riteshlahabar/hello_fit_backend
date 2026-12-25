@@ -4,7 +4,7 @@ import type { UpdateInstructorProfileDto } from './dto/instructor.dto';
  * The address and professional-background columns added for the
  * trainer app's onboarding wizard (19 Nov 2026).
  *
- * Kept out of `InstructorService.updateOwnProfile` so that method stays about
+ * Kept out of `InstructorProfileService.updateOwnProfile` so that method stays about
  * the rules — the home-base pair, the editable-stage check — rather than a
  * dozen more `...(x !== undefined && { x })` lines. `undefined` means "not
  * sent, leave it"; an empty string means "clear it", which is why the test is

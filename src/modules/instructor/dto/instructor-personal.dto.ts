@@ -83,7 +83,7 @@ export class InstructorPersonalDto {
   /**
    * Ten digits starting 6-9, the platform's mobile rule. Whether it may equal
    * the trainer's own login number is a rule, not a shape, so that check lives
-   * in `InstructorService.updateOwnProfile` where the user record is in hand.
+   * in `InstructorProfileService.updateOwnProfile` where the user record is in hand.
    */
   @IsOptional()
   @Matches(/^[6-9]\d{9}$/, {

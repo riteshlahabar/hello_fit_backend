@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { InstructorService } from './instructor.service';
+import { InstructorProfileService } from './instructor-profile.service';
 import { InstructorDocumentService } from './instructor-document.service';
 import { InstructorOfferingService } from './instructor-offering.service';
 import type { UploadedFileLike } from './instructor-actor';
@@ -46,6 +47,7 @@ import { SetOwnServicesDto } from './dto/instructor-offering.dto';
 export class InstructorOnboardingController {
   constructor(
     private readonly instructors: InstructorService,
+    private readonly profiles: InstructorProfileService,
     private readonly docs: InstructorDocumentService,
     private readonly offerings: InstructorOfferingService,
   ) {}
@@ -68,7 +70,7 @@ export class InstructorOnboardingController {
   @Get('profile')
   @Roles('INSTRUCTOR')
   async getProfile(@CurrentUser('id') userId: string) {
-    return { data: await this.instructors.getOwnProfile(userId) };
+    return { data: await this.profiles.getOwnProfile(userId) };
   }
 
   @Patch('profile')
@@ -78,7 +80,7 @@ export class InstructorOnboardingController {
     @Body() dto: UpdateInstructorProfileDto,
   ) {
     return {
-      data: await this.instructors.updateOwnProfile(userId, dto),
+      data: await this.profiles.updateOwnProfile(userId, dto),
       message: 'Profile updated',
     };
   }

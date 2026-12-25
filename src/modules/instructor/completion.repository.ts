@@ -26,7 +26,7 @@ const COMPLETION_SELECT = {
  * The reads behind page 24's progress ring (client, 02-12-2026).
  *
  * A file of its own rather than three more methods on
- * `instructor.repository.ts`, which is already 270 lines and on the over-200
+ * `instructor.repository.ts`, which was then 270 lines and on the over-200
  * list (`state/backend-conventions.md`). Prisma only — the arithmetic is in
  * `profile-completion.ts` and the composition in `profile-completion.service.ts`.
  */

@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { AdminInstructorRepository } from './admin-instructor.repository';
 import { InstructorRepository } from './instructor.repository';
 import { InstructorProfileLookup } from './instructor-profile.lookup';
 import { decorateProfile, documentView } from './instructor-view';
@@ -20,8 +21,9 @@ import type { ListInstructorsQueryDto } from './dto/admin-instructor.dto';
  * The read side of teacher recruitment (spec 5.2): the applicant pipeline and
  * one applicant's full file.
  *
- * Decisions live next door — `AdminInstructorReviewService` verifies documents
- * and moves stages, `AdminInstructorManageService` edits and suspends. Split
+ * Decisions live next door — `AdminDocumentReviewService` verifies documents,
+ * `AdminInstructorReviewService` moves stages and
+ * `AdminInstructorManageService` edits and suspends. Split
  * that way because only the decision paths need the audit trail and the
  * notifier, and this one needs neither.
  */
@@ -29,6 +31,7 @@ import type { ListInstructorsQueryDto } from './dto/admin-instructor.dto';
 export class AdminInstructorService {
   constructor(
     private readonly repo: InstructorRepository,
+    private readonly adminRepo: AdminInstructorRepository,
     private readonly lookup: InstructorProfileLookup,
     private readonly settings: SettingsService,
     private readonly serviceLocations: InstructorServiceLocationRepository,
@@ -42,7 +45,7 @@ export class AdminInstructorService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
 
-    const { rows, total } = await this.repo.listProfiles({
+    const { rows, total } = await this.adminRepo.listProfiles({
       stage: query.stage,
       kycStatus: query.kycStatus,
       status: query.status,
@@ -88,11 +91,11 @@ export class AdminInstructorService {
         profile.experienceOption,
       ),
       allowedStages: allowedTransitions(policy, profile.onboardingStage),
-      upcomingSessions: await this.repo.countUpcomingSessions(profile.id),
+      upcomingSessions: await this.adminRepo.countUpcomingSessions(profile.id),
       // PDF 6.5: "review provider service information" and "manage permitted
       // service visibility". Unapproved offerings are included — reviewing
       // them is the point of the screen.
-      offerings: await this.repo.listOfferings(profile.id),
+      offerings: await this.adminRepo.listOfferings(profile.id),
       // The areas the provider picked from the Google search on page 18
       // (03-12-2026). Replaces the single `serviceLocality` fact: that column
       // is no longer written, so ops would read "-" on every new trainer.

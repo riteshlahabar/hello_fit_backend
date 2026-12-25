@@ -6,7 +6,7 @@ import type { UpdateInstructorProfileDto } from './dto/instructor.dto';
 
 /**
  * The two rules page 13's new groups carry (client, 01-12-2026) — kept out of
- * `InstructorService.updateOwnProfile`, which is already at its line budget
+ * `InstructorProfileService.updateOwnProfile`, which is already at its line budget
  * and should read as the write it performs rather than as guard clauses.
  *
  * Both are judged on the **state the write would leave behind**, not on the
