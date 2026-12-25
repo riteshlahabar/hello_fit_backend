@@ -1,11 +1,23 @@
 import { Logger, Module } from '@nestjs/common';
+import { AdminEarningController } from './admin-earning.controller';
 import { AdminPayoutController } from './admin-payout.controller';
+import { EarningHoldService } from './earning-hold.service';
 import { InstructorPayoutController } from './instructor-payout.controller';
 import { ManualPayoutGateway } from './gateway/manual-payout.gateway';
 import { PAYOUT_GATEWAY } from './gateway/payout-gateway';
+import { OwnPayoutService } from './own-payout.service';
+import { PayoutApprovalService } from './payout-approval.service';
 import { PayoutBatchService } from './payout-batch.service';
+import { PayoutCycleService } from './payout-cycle.service';
+import { PayoutEarningRepository } from './payout-earning.repository';
+import { PayoutGenerationService } from './payout-generation.service';
+import { PayoutLookupService } from './payout-lookup.service';
+import { PayoutQueryService } from './payout-query.service';
+import { PayoutReadRepository } from './payout-read.repository';
 import { PayoutRepository } from './payout.repository';
 import { PayoutService } from './payout.service';
+import { PayoutSettlementService } from './payout-settlement.service';
+import { PayoutTransferService } from './payout-transfer.service';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationModule } from '../notification/notification.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -38,10 +50,25 @@ const gatewayProvider = {
     AuditModule,
     NotificationModule,
   ],
-  controllers: [AdminPayoutController, InstructorPayoutController],
+  controllers: [
+    AdminEarningController,
+    AdminPayoutController,
+    InstructorPayoutController,
+  ],
   providers: [
     PayoutService,
+    PayoutGenerationService,
+    PayoutCycleService,
+    PayoutQueryService,
+    PayoutLookupService,
+    PayoutApprovalService,
+    PayoutTransferService,
+    PayoutSettlementService,
+    EarningHoldService,
+    OwnPayoutService,
     PayoutRepository,
+    PayoutReadRepository,
+    PayoutEarningRepository,
     PayoutBatchService,
     ManualPayoutGateway,
     gatewayProvider,

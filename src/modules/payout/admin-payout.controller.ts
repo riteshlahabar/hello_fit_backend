@@ -21,15 +21,13 @@ import {
   ApprovePayoutDto,
   FailPayoutDto,
   GeneratePayoutsDto,
-  ListEarningsQueryDto,
   ListPayoutsQueryDto,
   MarkPayoutPaidDto,
-  WithholdEarningDto,
 } from './dto/payout.dto';
-import type { AdminActor } from '../instructor/instructor-actor';
+import { adminActorFrom } from '../instructor/instructor-actor';
 
 /**
- * Finance: the earnings ledger, payout batches and the reconciliation actions
+ * Finance: payout batches and the reconciliation actions
  * (spec 3.7, 5.2 Accounts role).
  *
  * Permissions are split deliberately. Reads and generation need
@@ -45,51 +43,6 @@ import type { AdminActor } from '../instructor/instructor-actor';
 @AllowAudience('admin')
 export class AdminPayoutController {
   constructor(private readonly payouts: PayoutService) {}
-
-  // ---------------------------------------------------------------- earnings
-
-  @Get('earnings')
-  @RequirePermissions('finance:view')
-  async listEarnings(@Query() query: ListEarningsQueryDto) {
-    const { rows, meta } = await this.payouts.listEarnings(query);
-    return { data: rows, meta };
-  }
-
-  /** Holds one earning out of every future batch. */
-  @Post('earnings/:id/withhold')
-  @RequirePermissions('finance:edit')
-  @HttpCode(200)
-  async withhold(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: WithholdEarningDto,
-    @CurrentUser('id') adminUserId: string,
-    @Req() req: Request,
-  ) {
-    return {
-      data: await this.payouts.withholdEarning(
-        id,
-        dto,
-        this.actor(adminUserId, req),
-      ),
-      message: 'Earning withheld',
-    };
-  }
-
-  @Post('earnings/:id/release')
-  @RequirePermissions('finance:edit')
-  @HttpCode(200)
-  async release(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') adminUserId: string,
-    @Req() req: Request,
-  ) {
-    return {
-      data: await this.payouts.releaseEarning(id, this.actor(adminUserId, req)),
-      message: 'Earning released',
-    };
-  }
-
-  // ----------------------------------------------------------------- payouts
 
   @Get('payouts')
   @RequirePermissions('finance:view')
@@ -113,7 +66,7 @@ export class AdminPayoutController {
   ) {
     const result = await this.payouts.generateForCycle(
       dto,
-      this.actor(adminUserId, req),
+      adminActorFrom(adminUserId, req),
     );
     const created = result.results.filter((r) => r.payoutId && !r.skipped);
     return {
@@ -149,7 +102,7 @@ export class AdminPayoutController {
       data: await this.payouts.approve(
         id,
         dto.remark,
-        this.actor(adminUserId, req),
+        adminActorFrom(adminUserId, req),
       ),
       message: 'Payout approved',
     };
@@ -167,7 +120,7 @@ export class AdminPayoutController {
     @CurrentUser('id') adminUserId: string,
     @Req() req: Request,
   ) {
-    const result = await this.payouts.initiate(id, this.actor(adminUserId, req));
+    const result = await this.payouts.initiate(id, adminActorFrom(adminUserId, req));
     return {
       data: result,
       message: result.requiresManualTransfer
@@ -187,7 +140,7 @@ export class AdminPayoutController {
     @Req() req: Request,
   ) {
     return {
-      data: await this.payouts.markPaid(id, dto, this.actor(adminUserId, req)),
+      data: await this.payouts.markPaid(id, dto, adminActorFrom(adminUserId, req)),
       message: 'Payout marked paid',
     };
   }
@@ -202,7 +155,7 @@ export class AdminPayoutController {
     @Req() req: Request,
   ) {
     return {
-      data: await this.payouts.fail(id, dto, this.actor(adminUserId, req)),
+      data: await this.payouts.fail(id, dto, adminActorFrom(adminUserId, req)),
       message: 'Payout marked failed. The earnings are back in the pool.',
     };
   }
@@ -217,20 +170,8 @@ export class AdminPayoutController {
     @Req() req: Request,
   ) {
     return {
-      data: await this.payouts.deleteDraft(id, this.actor(adminUserId, req)),
+      data: await this.payouts.deleteDraft(id, adminActorFrom(adminUserId, req)),
       message: 'Draft payout deleted',
-    };
-  }
-
-  /**
-   * On an admin route the token subject is the `AdminUser.id`, so
-   * `@CurrentUser` already gives the audit row its actor.
-   */
-  private actor(adminUserId: string, req: Request): AdminActor {
-    return {
-      adminUserId,
-      ipAddress: req.ip,
-      requestId: req.headers['x-request-id'] as string | undefined,
     };
   }
 }
