@@ -88,11 +88,11 @@ export class InstructorService {
   async getOwnProfile(userId: string) {
     const profile = await this.lookup.requireOwn(userId);
     const documents = await this.repo.listDocuments(profile.id);
-    // `email` is a User column, and page 66's box must show what is on file.
-    // Flattened rather than left as the nested relation, so the response stays
-    // one object and no other User field rides along.
+    // `email` and `mobile` are User columns, and page 66 shows both. Flattened
+    // rather than left as the nested relation, so the response stays one object
+    // and no other User field rides along.
     const { user, ...rest } = profile as typeof profile & {
-      user?: { email: string | null };
+      user?: { email: string | null; mobile: string | null };
     };
 
     // Page 24's ring needs the two facts the profile row does not carry
@@ -112,6 +112,7 @@ export class InstructorService {
     return {
       ...(await this.decorate(rest, documents, extras)),
       email: user?.email ?? null,
+      mobile: user?.mobile ?? null,
       serviceAreaCount,
     };
   }
