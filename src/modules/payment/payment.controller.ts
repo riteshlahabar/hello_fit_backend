@@ -1,75 +1,27 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
-  Headers,
   NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
 } from '@nestjs/common';
-import {
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
-import type { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import {
   AllowAudience,
   CurrentUser,
-  Public,
   Roles,
 } from '../../common/decorators/auth.decorators';
 import { WalletService } from '../wallet/wallet.service';
+import {
+  CancelSessionDto,
+  CreateOrderDto,
+  VerifyPaymentDto,
+} from './dto/payment.dto';
 import { PaymentService } from './payment.service';
 import { RefundService } from './refund.service';
-
-export class CreateOrderDto {
-  @IsUUID()
-  bookingId!: string;
-}
-
-export class VerifyPaymentDto {
-  @IsUUID()
-  bookingId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  gatewayOrderId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  gatewayPaymentId!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  signature!: string;
-
-  /** Supplied by the client so a retried verify cannot double-settle. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  idempotencyKey?: string;
-}
-
-export class CancelSessionDto {
-  @IsString()
-  @MinLength(3)
-  @MaxLength(300)
-  reason!: string;
-
-  @IsOptional()
-  @IsIn(['WALLET', 'SOURCE'])
-  mode?: 'WALLET' | 'SOURCE';
-}
 
 /** Customer payments, wallet and cancellations. */
 @Controller('app/customer')
@@ -237,41 +189,5 @@ export class PaymentController {
     }
 
     return profile.id;
-  }
-}
-
-/**
- * Gateway webhooks. Public because the gateway has no JWT, authenticated
- * instead by the HMAC over the raw body — which is why `rawBody` must be
- * preserved in main.ts.
- */
-@Controller('webhooks')
-export class WebhookController {
-  constructor(private readonly payments: PaymentService) {}
-
-  @Public()
-  @Post('razorpay')
-  async razorpay(
-    @Req() request: Request & { rawBody?: Buffer },
-    @Headers('x-razorpay-signature') signature?: string,
-    @Headers('x-razorpay-event-id') eventId?: string,
-  ) {
-    if (!signature) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Missing signature header',
-      });
-    }
-
-    const raw = request.rawBody?.toString('utf8');
-
-    if (!raw) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Raw body unavailable — cannot verify signature',
-      });
-    }
-
-    return { data: await this.payments.handleWebhook(raw, signature, eventId) };
   }
 }

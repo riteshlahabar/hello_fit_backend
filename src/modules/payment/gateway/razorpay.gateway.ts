@@ -9,8 +9,7 @@ import type {
   GatewayRefund,
   PaymentGateway,
 } from './payment-gateway';
-
-const API = 'https://api.razorpay.com/v1';
+import { RazorpayClient } from './razorpay.client';
 
 /**
  * Razorpay implementation. Uses the REST API over fetch rather than the SDK:
@@ -27,7 +26,10 @@ export class RazorpayGateway implements PaymentGateway {
 
   private readonly logger = new Logger(RazorpayGateway.name);
 
-  constructor(private readonly config: ConfigService<EnvVars, true>) {}
+  constructor(
+    private readonly config: ConfigService<EnvVars, true>,
+    private readonly client: RazorpayClient,
+  ) {}
 
   async createOrder(input: {
     amount: number;
@@ -35,7 +37,7 @@ export class RazorpayGateway implements PaymentGateway {
     receipt: string;
     notes?: Record<string, string>;
   }): Promise<GatewayOrder> {
-    const body = await this.request('POST', '/orders', {
+    const body = await this.client.request('POST', '/orders', {
       amount: toPaise(input.amount),
       currency: input.currency,
       receipt: input.receipt,
@@ -49,7 +51,7 @@ export class RazorpayGateway implements PaymentGateway {
       orderId: body.id as string,
       amount: fromPaise(body.amount as number),
       currency: body.currency as string,
-      publicKey: this.keyId(),
+      publicKey: this.client.keyId(),
     };
   }
 
@@ -63,7 +65,7 @@ export class RazorpayGateway implements PaymentGateway {
     paymentId: string;
     signature: string;
   }): Promise<GatewayPaymentDetails> {
-    const expected = createHmac('sha256', this.keySecret())
+    const expected = createHmac('sha256', this.client.keySecret())
       .update(`${input.orderId}|${input.paymentId}`)
       .digest('hex');
 
@@ -74,7 +76,7 @@ export class RazorpayGateway implements PaymentGateway {
       });
     }
 
-    const payment = await this.request(
+    const payment = await this.client.request(
       'GET',
       `/payments/${input.paymentId}`,
       undefined,
@@ -119,7 +121,7 @@ export class RazorpayGateway implements PaymentGateway {
     amount: number;
     notes?: Record<string, string>;
   }): Promise<GatewayRefund> {
-    const body = await this.request(
+    const body = await this.client.request(
       'POST',
       `/payments/${input.paymentId}/refund`,
       { amount: toPaise(input.amount), notes: input.notes },
@@ -135,64 +137,6 @@ export class RazorpayGateway implements PaymentGateway {
             ? 'FAILED'
             : 'PENDING',
     };
-  }
-
-  // -------------------------------------------------------------------------
-
-  private async request(
-    method: 'GET' | 'POST',
-    path: string,
-    body?: unknown,
-  ): Promise<Record<string, unknown>> {
-    const auth = Buffer.from(`${this.keyId()}:${this.keySecret()}`).toString(
-      'base64',
-    );
-
-    const response = await fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/json',
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-
-    const json = (await response.json()) as Record<string, unknown>;
-
-    if (!response.ok) {
-      const error = (json.error ?? {}) as Record<string, unknown>;
-      this.logger.error(
-        `Razorpay ${method} ${path} failed: ${response.status} ${JSON.stringify(error)}`,
-      );
-
-      throw new ServiceUnavailableException({
-        code: ErrorCode.INTERNAL_ERROR,
-        message:
-          (error.description as string) ??
-          'The payment provider is unavailable. Please try again.',
-      });
-    }
-
-    return json;
-  }
-
-  private keyId(): string {
-    const value = this.config.get('RAZORPAY_KEY_ID', { infer: true });
-    if (!value) throw this.notConfigured();
-    return value;
-  }
-
-  private keySecret(): string {
-    const value = this.config.get('RAZORPAY_KEY_SECRET', { infer: true });
-    if (!value) throw this.notConfigured();
-    return value;
-  }
-
-  private notConfigured() {
-    return new ServiceUnavailableException({
-      code: ErrorCode.INTERNAL_ERROR,
-      message: 'Online payments are not configured on this environment',
-    });
   }
 }
 

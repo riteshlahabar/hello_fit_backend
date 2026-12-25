@@ -12,9 +12,18 @@ import { CouponModule } from '../coupon/coupon.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { ManualGateway } from './gateway/manual.gateway';
 import { PAYMENT_GATEWAY } from './gateway/payment-gateway';
+import { RazorpayClient } from './gateway/razorpay.client';
 import { RazorpayGateway } from './gateway/razorpay.gateway';
 import { InvoiceService } from './invoice.service';
-import { PaymentController, WebhookController } from './payment.controller';
+import { PaymentDevSettleService } from './payment-dev-settle.service';
+import { PaymentOrderService } from './payment-order.service';
+import { PaymentSettlementService } from './payment-settlement.service';
+import { PaymentVerifyService } from './payment-verify.service';
+import { PaymentWalletService } from './payment-wallet.service';
+import { WebhookController } from './payment-webhook.controller';
+import { PaymentWebhookService } from './payment-webhook.service';
+import { PaymentController } from './payment.controller';
+import { PaymentRepository } from './payment.repository';
 import { PaymentService } from './payment.service';
 import { ReceiptController } from './receipt/receipt.controller';
 import { ReceiptRepository } from './receipt/receipt.repository';
@@ -22,6 +31,8 @@ import { ReceiptService } from './receipt/receipt.service';
 import { RefundService } from './refund.service';
 import { SessionCanceller } from './session-canceller';
 import { SourceRefundService } from './source-refund.service';
+import { UnpaidBookingService } from './unpaid-booking.service';
+import { WebhookEventRepository } from './webhook-event.repository';
 import type { EnvVars } from '../../config/env.validation';
 
 /**
@@ -79,10 +90,20 @@ const gatewayProvider = {
     ReceiptService,
     ReceiptRepository,
     PaymentService,
+    PaymentRepository,
+    UnpaidBookingService,
+    PaymentOrderService,
+    PaymentDevSettleService,
+    PaymentVerifyService,
+    PaymentWalletService,
+    PaymentSettlementService,
+    PaymentWebhookService,
+    WebhookEventRepository,
     RefundService,
     SessionCanceller,
     SourceRefundService,
     InvoiceService,
+    RazorpayClient,
     RazorpayGateway,
     ManualGateway,
     gatewayProvider,
