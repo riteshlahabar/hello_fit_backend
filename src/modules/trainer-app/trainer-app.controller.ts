@@ -9,6 +9,7 @@ import { TrainerClientsService } from './clients.service';
 import { TrainerDashboardService } from './dashboard.service';
 import { TrainerEarningsService } from './earnings.service';
 import { InstructorContextService } from './instructor-context.service';
+import { TrainerOpenSessionsService } from './open-sessions.service';
 import { TrainerRequestsService } from './requests.service';
 import {
   AcceptRequestDto,
@@ -34,6 +35,7 @@ export class TrainerAppController {
     private readonly context: InstructorContextService,
     private readonly dashboard: TrainerDashboardService,
     private readonly bookings: TrainerBookingsService,
+    private readonly openSessions: TrainerOpenSessionsService,
     private readonly requests: TrainerRequestsService,
     private readonly clients: TrainerClientsService,
     private readonly earnings: TrainerEarningsService,
@@ -53,6 +55,13 @@ export class TrainerAppController {
   ) {
     const id = await this.context.require(userId);
     return this.bookings.list(id, query);
+  }
+
+  /** Started and not ended. Above `:id`, or "open" would be read as an id. */
+  @Get('bookings/open')
+  async openSessionList(@CurrentUser('id') userId: string) {
+    const id = await this.context.require(userId);
+    return this.openSessions.list(id);
   }
 
   @Get('bookings/:id')
