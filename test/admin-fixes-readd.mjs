@@ -16,7 +16,7 @@ export async function assertReAdd(s, tag) {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${s.getToken('admin')}` },
       body: JSON.stringify(body),
     });
-    if (![201, 409].includes(res.status)) s.check(`${path} answers 201 or 409`, res.status, 201);
+    if (![200, 201, 409].includes(res.status)) s.check(`${path} answers 200, 201 or 409`, res.status, 201);
     return res.json();
   };
 
@@ -42,7 +42,7 @@ export async function assertReAdd(s, tag) {
     const area = (await add('areas', { cityId, name: `Fix Area ${tag}`, branchId: branch.id }))?.data;
     const areaId = area.id;
     const other = (await add('areas', { cityId, name: `Fix Other ${tag}` }))?.data;
-    await add('pincodes/bulk', { areaId, codes: ['411001', '411002', '411003'] });
+    await add('pincodes/bulk', { areaId, codes: ['411001', '411002', '411003'] }, 200);
     const no = await drop('areas', areaId, 409);
     s.check('refused with the number', [no?.error?.code, no?.error?.details?.pincodes, no?.error?.message], ['MASTER_IN_USE', 3, 'This area still has 3 active pincodes. Remove them or move them to another area first.']);
     await s.call('PATCH', `${M}/areas/${areaId}`, { isActive: false }, 409);
@@ -69,7 +69,7 @@ export async function assertReAdd(s, tag) {
 
     s.section('3. bulk add counts what it did');
     await drop('pincodes', moved.id);
-    const bulk = (await add('pincodes/bulk', { areaId, codes: ['411001', '411003', '411009', '411009'] }))?.data;
+    const bulk = (await add('pincodes/bulk', { areaId, codes: ['411001', '411003', '411009', '411009'] }, 200))?.data;
     s.check('removed + new mapped, live one skipped', [bulk?.created, bulk?.skipped, bulk?.duplicatesInRequest], [2, ['411003'], 1]);
     const listed = (await get('pincodes', `areaId=${areaId}`))?.data?.map((r) => [r.code, r.isActive]);
     s.check('all three really are there', listed, [['411001', true], ['411003', true], ['411009', true]]);

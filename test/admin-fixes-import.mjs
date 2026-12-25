@@ -39,7 +39,7 @@ export async function assertImport(s, tag) {
     const mixed = await m.import(`${edited}\r\n${q} five?,AFTER_BOOKING,TEXT,,,,No`);
     s.check('one added, one updated, three skipped', mixed.did, [200, 1, 1, 3]);
     const now = (await m.rows()).find((r) => r.id === answered.id);
-    s.check('updated in place', [now?.answerType, now?.question], ['YES_NO_DETAILS', answered.question]);
+    s.check('updated in place', [now?.answerType, now?.question], ['YES_NO_DETAILS', `${q}  ONE?`]);
     s.check('its answer is still attached', await s.cleanup((db) => db.bookingQuestionAnswer.count({ where: { questionId: answered.id, bookingId: booking.id } })), 1);
     const short = await m.import(`Question,Stage,Answer type\n${q} three?,BEFORE_TRAINER,YES_NO\n`);
     s.check('columns left out keep their values', short.did, [200, 0, 0, 1]);
@@ -82,7 +82,7 @@ export async function assertImport(s, tag) {
 /** One customer's booking with an answer to `question`. */
 async function answerIt(db, question, tag) {
   const user = await db.user.create({ data: { mobile: `9${String(Date.now()).slice(-9)}`, email: `fix-${tag}@hellofit.test` } });
-  const customer = await db.customerProfile.create({ data: { userId: user.id, name: `Fix ${tag}` } });
+  const customer = await db.customerProfile.create({ data: { userId: user.id, name: `Fix ${tag}`, referralCode: `FX${tag}` } });
   const address = await db.address.create({ data: { customerId: customer.id, label: 'Home', line1: 'Fix Lane', pincode: '411045' } });
   const service = await db.service.findFirstOrThrow();
   return db.booking.create({

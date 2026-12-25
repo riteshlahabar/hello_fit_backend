@@ -24,7 +24,7 @@ export async function assertRoles(s, tag) {
 
     s.section('1. only admins:create');
     const no = await creator('POST', USERS, fresh('x', w.accounts.id), 403);
-    says('the refusal names the role and the permission', no, `Fix accounts ${tag}: it has permissions you do not have (earnings view)`);
+    says('the refusal names the role and the permission', no, `Fix accounts ${tag}: it has permissions you do not have (finance view)`);
     await creator('POST', USERS, fresh('x', w.top.id), 403);
     const made = await creator('POST', USERS, fresh('same', w.creator.id), 201);
     await creator('POST', USERS, fresh('empty', w.empty.id), 201);
@@ -49,7 +49,7 @@ export async function assertRoles(s, tag) {
 
     s.section('1. roles');
     const set = (id, ids, e) => manager('PUT', `${ROLES}/${id}/permissions`, { permissionIds: ids }, e);
-    says('own role too', await set(w.manager.id, [...w.admins, w.perm.earnings], 403), 'You cannot give permissions you do not have: earnings view');
+    says('own role too', await set(w.manager.id, [...w.admins, w.perm.earnings], 403), 'You cannot give permissions you do not have: finance view');
     await set(w.empty.id, [w.perm.earnings], 403);
     await set(w.empty.id, [w.perm.create]);
     await set(w.accounts.id, [w.perm.earnings, w.perm.create]);
@@ -78,7 +78,7 @@ export async function assertRoles(s, tag) {
 async function makeWorld(db, tag, email, password) {
   const top = await db.role.findFirstOrThrow({ where: { slug: 'super-admin' } });
   const admins = await db.permission.findMany({ where: { module: 'admins' } });
-  const earnings = await db.permission.findFirstOrThrow({ where: { module: 'earnings', action: 'view' } });
+  const earnings = await db.permission.findFirstOrThrow({ where: { module: 'finance', action: 'view' } });
   const create = admins.find((p) => p.action === 'create').id;
   const role = (name, ids) => db.role.create({
     data: { name: `Fix ${name} ${tag}`, slug: `fix-${name}-${tag}`, rolePermissions: { create: ids.map((permissionId) => ({ permissionId })) } },
