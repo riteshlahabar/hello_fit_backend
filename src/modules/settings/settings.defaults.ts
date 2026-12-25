@@ -70,8 +70,12 @@ export interface SchedulingPolicy {
   maxAdvanceDays: number;
   instituteOpenMinute: number;
   instituteCloseMinute: number;
-  /** Grace after to-time before a session auto-completes (spec 3.4). */
-  autoCompleteGraceMin: number;
+  /**
+   * How often a trainer is reminded, by popup and by push, that a started
+   * session is past its end and still open (client, 24-12-2026). It replaces
+   * `autoCompleteGraceMin`; a saved row still holding that key is harmless.
+   */
+  endReminderEveryMin: number;
   /** How long the teacher waits before a customer no-show may be marked. */
   noShowWaitMin: number;
   /**
@@ -282,7 +286,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     maxAdvanceDays: 60,
     instituteOpenMinute: 5 * 60,
     instituteCloseMinute: 22 * 60,
-    autoCompleteGraceMin: 30,
+    endReminderEveryMin: 30,
     noShowWaitMin: 15,
     requireServiceArea: false,
     openWhenNoRules: false,

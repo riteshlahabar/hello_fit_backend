@@ -260,7 +260,7 @@ export class SessionService {
   }
 
   /**
-   * Shared completion path for check-out and the auto-complete cron. Creating
+   * Shared completion path for check-out and page 32's End session. Creating
    * the earning and flipping the status happen in one transaction so a
    * completed session can never exist without its earning row.
    */
@@ -276,7 +276,7 @@ export class SessionService {
     completedAt: Date;
     actualDurationMin?: number;
     notes?: string;
-    actorType: 'INSTRUCTOR' | 'SYSTEM';
+    actorType: 'INSTRUCTOR';
     reason: string;
   }) {
     const payoutPolicy = this.settings.get('payout');
@@ -341,8 +341,8 @@ export class SessionService {
         });
       }
 
-      // upsert, not create: the auto-complete cron and a late check-out must
-      // not be able to pay for the same session twice.
+      // upsert, not create: a session must never be paid for twice, however
+      // many ways there are to end it.
       const created = await tx.earning.upsert({
         where: { sessionId: params.session.id },
         create: {
@@ -366,7 +366,7 @@ export class SessionService {
           fromStatus: params.session.status as never,
           toStatus: 'COMPLETED',
           actorType: params.actorType,
-          actorId: params.actorType === 'INSTRUCTOR' ? params.instructorId : null,
+          actorId: params.instructorId,
           reason: params.reason,
         },
       });

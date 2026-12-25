@@ -146,6 +146,7 @@ describe('the spec chapter 9 matrix', () => {
     const high = ALL_EVENT_KEYS.filter((k) => pushPriority(k) === 'high');
     expect(high.sort()).toEqual([
       'session.check_in_late',
+      'session.end_overdue',
       'session.travel_started',
       'offer.created',
     ].sort());

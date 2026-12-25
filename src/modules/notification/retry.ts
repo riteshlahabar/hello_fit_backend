@@ -27,6 +27,12 @@ const SCHEDULE_MS = [
  */
 export const MAX_ATTEMPTS = SCHEDULE_MS.length + 1;
 
+/**
+ * How long a row being sent is kept from every other API process. Longer than
+ * any send takes; if the server stops halfway, the row is tried again after it.
+ */
+export const CLAIM_LEASE_MS = 300_000;
+
 export function nextAttemptDelayMs(attempts: number): number {
   const index = Math.min(Math.max(attempts, 1), SCHEDULE_MS.length) - 1;
   return SCHEDULE_MS[index];
