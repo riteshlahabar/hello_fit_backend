@@ -7,6 +7,9 @@ export interface EmitTarget {
   instructorId?: string;
 }
 
+/** Some of the admins: those holding a permission, or one by id. */
+export type AdminTarget = { permission: string } | { adminUserId: string };
+
 export interface EmitInput {
   /** Values for the template placeholders. */
   data?: Record<string, unknown>;
@@ -17,7 +20,8 @@ export interface EmitInput {
   instructor?: EmitTarget;
   /**
    * `true` fans out to every active admin; the matrix decides the channels.
-   * With a `permission` ("module:action"), only to the admins who hold it.
+   * With a `permission` ("module:action"), only to the admins who hold it;
+   * with an `adminUserId`, only to that admin.
    */
-  admin?: boolean | { permission: string };
+  admin?: boolean | AdminTarget;
 }

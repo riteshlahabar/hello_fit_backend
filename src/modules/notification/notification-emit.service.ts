@@ -60,9 +60,7 @@ export class NotificationEmitService {
       const recipients =
         audience === 'ADMIN'
           ? await this.recipients.resolveAdmins(
-              typeof input.admin === 'object'
-                ? input.admin.permission
-                : undefined,
+              typeof input.admin === 'object' ? input.admin : undefined,
             )
           : await this.recipients.resolveRecipients(target);
 

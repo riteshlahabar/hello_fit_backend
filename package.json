@@ -39,6 +39,7 @@
     "smoke:payout": "node -r dotenv/config test/smoke-payout.mjs",
     "smoke:payout-cycles": "node -r dotenv/config test/smoke-payout-cycles.mjs",
     "smoke:notification": "node -r dotenv/config test/smoke-notification.mjs",
+    "smoke:admin-test-notification": "node -r dotenv/config test/smoke-admin-test-notification.mjs",
     "smoke:masters": "node -r dotenv/config test/smoke-masters.mjs",
     "smoke:admin-trainer-page": "node -r dotenv/config test/smoke-admin-trainer-page.mjs",
     "smoke:admin-customers": "node -r dotenv/config test/smoke-admin-customers.mjs",

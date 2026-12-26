@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SUPER_ADMIN_SLUG } from '../../common/guards/permissions.guard';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { AdminTarget } from './emit-input';
 
 /** Who an event goes to. */
 @Injectable()
@@ -16,14 +17,18 @@ export class NotificationRecipientRepository {
    * whole document-rejection request down with it.
    *
    * With a `permission` ("module:action"), only the admins whose role holds
-   * it; Super Admin always does, as in `PermissionsGuard`.
+   * it; Super Admin always does, as in `PermissionsGuard`. With an
+   * `adminUserId`, only that admin.
    */
-  findAdminRecipients(permission?: string) {
+  findAdminRecipients(target?: AdminTarget) {
+    const permission =
+      target && 'permission' in target ? target.permission : undefined;
     const [module, action] = permission?.split(':') ?? [];
     return this.prisma.adminUser.findMany({
       where: {
         status: 'ACTIVE',
         deletedAt: null,
+        ...(target && 'adminUserId' in target && { id: target.adminUserId }),
         ...(permission && {
           role: {
             OR: [
