@@ -92,6 +92,29 @@ export function trustDeltaFor(rating: number): number {
 
 export const NEUTRAL_TRUST_SCORE = 50;
 
+/**
+ * What a published review of a customer still has to do to their score. One
+ * review counts once, at the rating it has now: published again after an edit,
+ * only the difference from what it already moved is left. `null` is nothing.
+ */
+export function trustMoveFor(input: {
+  score: number;
+  /** Whether any review has moved this score: 0 is then earned, not unset. */
+  hasHistory: boolean;
+  /** The points this same review has moved so far, or null if it never has. */
+  alreadyMoved: number | null;
+  rating: number;
+}): { delta: number; next: number } | null {
+  const delta = round2(trustDeltaFor(input.rating) - (input.alreadyMoved ?? 0));
+  if (input.alreadyMoved !== null && delta === 0) return null;
+
+  // A customer with no history starts neutral, not at zero.
+  const unset = input.score === 0 && !input.hasHistory;
+  const base = unset ? NEUTRAL_TRUST_SCORE : input.score;
+
+  return { delta, next: clampTrustScore(base + delta) };
+}
+
 export function clampTrustScore(score: number): number {
   return round2(Math.min(100, Math.max(0, score)));
 }
