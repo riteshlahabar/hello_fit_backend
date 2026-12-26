@@ -4,11 +4,14 @@ import { call, check } from './payout-smoke-client.mjs';
 export async function checkTeacherView(fx, payoutId) {
   // ------------------------------------------------- 9. the teacher's view
   console.log('\n--- the teacher sees their own payouts, and only those ---');
-  const otp = await call('POST', '/auth/otp/send', { mobile: fx.instructorMobile }, 200, '');
+  // As the trainer app signs in. Without a role it is the customer app's door,
+  // which gives the account a customer profile too (client, 27-11-2026).
+  const door = { mobile: fx.instructorMobile, role: 'INSTRUCTOR' };
+  const otp = await call('POST', '/auth/otp/send', door, 200, '');
   const tLogin = await call(
     'POST',
     '/auth/otp/verify',
-    { mobile: fx.instructorMobile, code: otp?.data?.devCode },
+    { ...door, code: otp?.data?.devCode },
     200,
     '',
   );
