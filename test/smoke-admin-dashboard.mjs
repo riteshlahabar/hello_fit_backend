@@ -9,6 +9,7 @@
  * a dashboard would hide.
  */
 import { withTemporaryAdmin } from './admin-fixture.mjs';
+import { shown } from './smoke-harness.mjs';
 
 const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000/api/v1';
 let token = '';
@@ -50,7 +51,7 @@ await withTemporaryAdmin(async (fx) => {
   // No date → today, in institute-local terms.
   const now = await call('/admin/dashboard/summary');
   const d = now?.data ?? {};
-  check('defaults to today', d.date, todayStr);
+  check('defaults to today', d.date, shown(todayStr));
 
   check('customer total is a number', typeof d.customers?.total, 'number');
   check('customer active is a number', typeof d.customers?.active, 'number');
@@ -97,7 +98,9 @@ await withTemporaryAdmin(async (fx) => {
   // The selector moves the window: totals stay, the day's counts go to zero.
   const old = await call('/admin/dashboard/summary?date=2000-01-01');
   const o = old?.data ?? {};
-  check('date echoes back unshifted', o.date, '2000-01-01');
+  check('date echoes back unshifted', o.date, '01-01-2000');
+  const dmy = await call('/admin/dashboard/summary?date=02-01-2000');
+  check('dd-mm-yyyy is taken as well as ISO', dmy?.data?.date, '02-01-2000');
   check('no bookings in 2000', o.bookings?.total, 0);
   check('no sessions in 2000', o.sessions?.total, 0);
   check('no payments in 2000', o.payments?.CAPTURED?.count, 0);

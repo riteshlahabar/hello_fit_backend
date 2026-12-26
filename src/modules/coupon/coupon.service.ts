@@ -7,11 +7,8 @@ import {
 import { CouponRepository } from './coupon.repository';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
-import {
-  formatCalendarDate,
-  parseCalendarDate,
-  todayCalendar,
-} from '../../common/dates/calendar';
+import { parseCalendarDate, todayCalendar } from '../../common/dates/calendar';
+import { formatDate } from '../../common/dates/format';
 import type { Prisma } from '../../generated/prisma/client';
 import {
   CouponStatusFilter,
@@ -156,8 +153,8 @@ export class CouponService {
       maxDiscount:
         coupon.maxDiscount === null ? null : Number(coupon.maxDiscount),
       minBookingAmount: Number(coupon.minBookingAmount),
-      validFrom: formatCalendarDate(coupon.validFrom),
-      validTo: formatCalendarDate(coupon.validTo),
+      validFrom: formatDate(coupon.validFrom),
+      validTo: formatDate(coupon.validTo),
       usageLimit: coupon.usageLimit,
       perCustomerLimit: coupon.perCustomerLimit,
       usedCount: coupon.usedCount,
@@ -450,9 +447,7 @@ export class CouponService {
     const today = todayCalendar();
 
     if (coupon.validFrom > today) {
-      this.invalid(
-        `This coupon is valid from ${formatCalendarDate(coupon.validFrom)}`,
-      );
+      this.invalid(`This coupon is valid from ${formatDate(coupon.validFrom)}`);
     }
 
     if (coupon.validTo < today) {

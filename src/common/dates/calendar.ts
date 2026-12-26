@@ -86,7 +86,7 @@ export function calendarDaysBetween(a: Date, b: Date): number {
   );
 }
 
-/** 'YYYY-MM-DD' for API responses and logs. */
+/** 'YYYY-MM-DD' for keys and logs. A response prints `formatDate` instead. */
 export function formatCalendarDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

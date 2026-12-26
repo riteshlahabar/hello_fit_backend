@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ReportsRepository } from './reports.repository';
-import { calendarDayOf, formatCalendarDate } from '../../common/dates/calendar';
+import { calendarDayOf } from '../../common/dates/calendar';
+import { formatDate } from '../../common/dates/format';
 import {
   rangeDayKeys,
   rangeMeta,
@@ -99,7 +100,7 @@ export class ReportsService {
 
     for (const row of rows) {
       // `createdAt` is an instant; the day it belongs to is the local one.
-      const bucket = buckets.get(formatCalendarDate(calendarDayOf(row.createdAt)));
+      const bucket = buckets.get(formatDate(calendarDayOf(row.createdAt)));
 
       if (!bucket) continue;
 

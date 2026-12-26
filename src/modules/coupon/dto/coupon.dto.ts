@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -12,6 +13,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ddMmYyyyToIsoDate } from '../../../common/dates/format';
 
 /** Mirrors the Prisma `DiscountType` enum without importing the client here. */
 export enum DiscountTypeDto {
@@ -99,11 +101,13 @@ export class CreateCouponDto {
   @Min(0)
   minBookingAmount?: number;
 
-  /** Calendar day (YYYY-MM-DD), inclusive. */
+  /** Calendar day (`dd-mm-yyyy`, or ISO as before), inclusive. */
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   validFrom!: string;
 
-  /** Calendar day (YYYY-MM-DD), inclusive. */
+  /** Calendar day (`dd-mm-yyyy`, or ISO as before), inclusive. */
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   validTo!: string;
 
@@ -162,10 +166,12 @@ export class UpdateCouponDto {
   minBookingAmount?: number;
 
   @IsOptional()
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   validFrom?: string;
 
   @IsOptional()
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   validTo?: string;
 

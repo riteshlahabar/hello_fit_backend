@@ -1,4 +1,6 @@
+import { Transform } from 'class-transformer';
 import { IsDateString, IsOptional } from 'class-validator';
+import { ddMmYyyyToIsoDate } from '../../../common/dates/format';
 
 /** How far back the default range reaches when neither end is given. */
 export const DEFAULT_RANGE_DAYS = 30;
@@ -17,13 +19,17 @@ export const DEFAULT_RANGE_DAYS = 30;
  * half-open instant window the queries need via `common/dates/calendar.ts`;
  * passing a raw `new Date(from)` is the off-by-one-day bug in
  * `state/gotchas.md`.
+ *
+ * `dd-mm-yyyy`, and still the ISO day they took before (rule 4).
  */
 export class ReportRangeQueryDto {
   @IsOptional()
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   from?: string;
 
   @IsOptional()
+  @Transform(({ value }) => ddMmYyyyToIsoDate(value))
   @IsDateString()
   to?: string;
 }

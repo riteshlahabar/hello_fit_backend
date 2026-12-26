@@ -3,11 +3,11 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import {
   addCalendarDays,
   calendarDaysBetween,
-  formatCalendarDate,
   parseCalendarDate,
   sessionStartsAt,
   todayCalendar,
 } from '../../common/dates/calendar';
+import { formatDate } from '../../common/dates/format';
 import { DEFAULT_RANGE_DAYS, type ReportRangeQueryDto } from './dto/reports.dto';
 
 /** Longest range a single report will answer, in days. */
@@ -77,16 +77,16 @@ export function resolveRange(query: ReportRangeQueryDto): Range {
  */
 export function rangeMeta(range: Range) {
   return {
-    from: formatCalendarDate(range.fromDay),
-    to: formatCalendarDate(range.toDay),
+    from: formatDate(range.fromDay),
+    to: formatDate(range.toDay),
     days: range.days,
   };
 }
 
-/** Every calendar day in the range, as `YYYY-MM-DD` keys, in order. */
+/** Every calendar day in the range, as `dd-mm-yyyy` keys, in order. */
 export function rangeDayKeys(range: Range): string[] {
   return Array.from({ length: range.days }, (_, i) =>
-    formatCalendarDate(addCalendarDays(range.fromDay, i)),
+    formatDate(addCalendarDays(range.fromDay, i)),
   );
 }
 

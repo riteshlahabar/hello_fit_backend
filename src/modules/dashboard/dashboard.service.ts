@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import {
   addCalendarDays,
-  formatCalendarDate,
   parseCalendarDate,
   sessionStartsAt,
   todayCalendar,
 } from '../../common/dates/calendar';
+import { formatDate } from '../../common/dates/format';
 import { PaymentStatus, SessionStatus } from '../../generated/prisma/enums';
 import {
   SHOWN_PAYMENT_STATES,
@@ -92,7 +92,7 @@ export class DashboardService {
     ) as Record<ShownPaymentState, { count: number; amount: unknown }>;
 
     return {
-      date: formatCalendarDate(day),
+      date: formatDate(day),
       customers,
       instructors,
       bookings: {
