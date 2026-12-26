@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { AdminUserChecksService } from './admin-user-checks.service';
 import { AdminUserReadService } from './admin-user-read.service';
 import { AdminUserRepository } from './admin-user.repository';
 import { selfAction, type AdminActor } from './admin-user.support';
 import { RoleAccessService } from './role-access.service';
 import { AuditService } from '../audit/audit.service';
+import { ErrorCode } from '../../common/errors/error-codes';
 import type { ChangeAdminStatusDto } from './dto/admin-user.dto';
 
 /** Switching an admin account on or off, and deleting it. */
@@ -18,6 +19,10 @@ export class AdminUserStatusService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * `DELETED` is refused here: it would leave the account in the list, and
+   * deleting is `DELETE /admin/admin-users/:id`, with its own permission.
+   */
   async changeStatus(
     id: string,
     dto: ChangeAdminStatusDto,
@@ -29,11 +34,23 @@ export class AdminUserStatusService {
     if (id === actor.adminUserId) {
       selfAction('You cannot change your own account status');
     }
-    if (dto.status !== 'ACTIVE') {
-      await this.checks.assertNotLastSuperAdmin(before, 'deactivate');
+    if (dto.status === 'DELETED') {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_FAILED,
+        message:
+          'Deleting an admin account has its own action, not a status change',
+      });
     }
 
-    const admin = await this.repo.update(id, { status: dto.status });
+    const change = { status: dto.status };
+    const admin =
+      dto.status === 'ACTIVE'
+        ? await this.repo.update(id, change)
+        : await this.checks.updateUnlessLastSuperAdmin(
+            id,
+            change,
+            'deactivate',
+          );
 
     // Losing ACTIVE has to end the session too. The access token lives 15
     // minutes and the refresh token would keep minting new ones.
@@ -63,12 +80,12 @@ export class AdminUserStatusService {
     if (id === actor.adminUserId) {
       selfAction('You cannot delete your own account');
     }
-    await this.checks.assertNotLastSuperAdmin(before, 'delete');
 
-    const admin = await this.repo.update(id, {
-      status: 'DELETED',
-      deletedAt: new Date(),
-    });
+    const admin = await this.checks.updateUnlessLastSuperAdmin(
+      id,
+      { status: 'DELETED', deletedAt: new Date() },
+      'delete',
+    );
     await this.repo.revokeRefreshTokens(id);
 
     await this.audit.record({

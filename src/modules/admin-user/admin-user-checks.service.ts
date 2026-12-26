@@ -7,6 +7,7 @@ import { AdminRoleRepository } from './admin-role.repository';
 import { AdminUserRepository } from './admin-user.repository';
 import { notFound, SUPER_ADMIN_SLUG } from './admin-user.support';
 import { ErrorCode } from '../../common/errors/error-codes';
+import type { Prisma } from '../../generated/prisma/client';
 
 /** What an account change is checked against: role, branch, last super admin. */
 @Injectable()
@@ -34,20 +35,31 @@ export class AdminUserChecksService {
   }
 
   /**
-   * Refuses the action when `admin` is the last active super admin. Checked
-   * for delete, suspend and role change — all three remove the last person who
-   * could undo it.
+   * Makes a change that takes `id` out of the active super admins, unless it
+   * is the last one. For delete, suspend and role change: all three remove the
+   * last person who could undo it.
+   *
+   * The account is read again, checked and written under one lock, so two
+   * super admins cannot remove each other at the same moment.
    */
-  async assertNotLastSuperAdmin(
-    admin: { id: string; role: { slug: string } },
+  updateUnlessLastSuperAdmin(
+    id: string,
+    data: Prisma.AdminUserUpdateInput,
     verb: string,
   ) {
-    if (admin.role.slug !== SUPER_ADMIN_SLUG) return;
-    if ((await this.repo.countActiveSuperAdmins(admin.id)) === 0) {
-      throw new ConflictException({
-        code: ErrorCode.ADMIN_LAST_SUPER_ADMIN,
-        message: `This is the only active super admin, so you cannot ${verb} it. Promote another admin first.`,
-      });
-    }
+    return this.repo.whileSuperAdminsStay(async (tx) => {
+      const admin = await this.repo.find(id, false, tx);
+      if (!admin) notFound('Admin user');
+      if (
+        admin.role.slug === SUPER_ADMIN_SLUG &&
+        (await this.repo.countActiveSuperAdmins(id, tx)) === 0
+      ) {
+        throw new ConflictException({
+          code: ErrorCode.ADMIN_LAST_SUPER_ADMIN,
+          message: `This is the only active super admin, so you cannot ${verb} it. Promote another admin first.`,
+        });
+      }
+      return this.repo.update(id, data, tx);
+    });
   }
 }

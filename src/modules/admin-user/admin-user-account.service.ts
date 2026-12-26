@@ -11,6 +11,7 @@ import {
 import { RoleAccessService } from './role-access.service';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
+import type { Prisma } from '../../generated/prisma/client';
 import type {
   CreateAdminUserDto,
   UpdateAdminUserDto,
@@ -72,23 +73,21 @@ export class AdminUserAccountService {
     const before = await this.reads.get(id);
     await this.access.assertMayManage(actor.adminUserId, before.role);
 
-    if (dto.roleId && dto.roleId !== before.roleId) {
+    const newRoleId = dto.roleId !== before.roleId ? dto.roleId : undefined;
+    if (newRoleId) {
       if (id === actor.adminUserId) {
         selfAction('You cannot change your own role');
       }
-      const role = await this.checks.requireRole(dto.roleId);
+      const role = await this.checks.requireRole(newRoleId);
       await this.access.assertMayGive(actor.adminUserId, role);
-      await this.checks.assertNotLastSuperAdmin(before, 'change the role of');
     }
 
     if (dto.branchId) await this.checks.requireUsableBranch(dto.branchId);
 
-    const admin = await this.repo.update(id, {
+    const changes: Prisma.AdminUserUpdateInput = {
       ...(dto.name !== undefined ? { name: dto.name } : {}),
       ...(dto.mobile !== undefined ? { mobile: dto.mobile } : {}),
-      ...(dto.roleId !== undefined
-        ? { role: { connect: { id: dto.roleId } } }
-        : {}),
+      ...(newRoleId ? { role: { connect: { id: newRoleId } } } : {}),
       // Null is every branch — head office.
       ...(dto.branchId !== undefined
         ? {
@@ -97,7 +96,14 @@ export class AdminUserAccountService {
               : { disconnect: true },
           }
         : {}),
-    });
+    };
+    const admin = newRoleId
+      ? await this.checks.updateUnlessLastSuperAdmin(
+          id,
+          changes,
+          'change the role of',
+        )
+      : await this.repo.update(id, changes);
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
