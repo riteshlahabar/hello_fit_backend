@@ -85,6 +85,11 @@ export class ManualGateway implements PaymentGateway {
     });
   }
 
+  /** It keeps nothing, and gives no real money back. */
+  findRefund(): Promise<GatewayRefund | null> {
+    return Promise.resolve(null);
+  }
+
   /** Exposed so tests and the dev client can produce a valid signature. */
   sign(payload: string): string {
     return createHmac('sha256', DEV_SECRET).update(payload).digest('hex');

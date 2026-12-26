@@ -29,6 +29,10 @@ import { PaymentService } from './payment.service';
 import { ReceiptController } from './receipt/receipt.controller';
 import { ReceiptRepository } from './receipt/receipt.repository';
 import { ReceiptService } from './receipt/receipt.service';
+import { NotificationModule } from '../notification/notification.module';
+import { RefundOutcomeService } from './refund-outcome.service';
+import { RefundRetryService } from './refund-retry.service';
+import { RefundTriesService } from './refund-tries.service';
 import { RefundService } from './refund.service';
 import { SessionCanceller } from './session-canceller';
 import { SourceRefundService } from './source-refund.service';
@@ -74,7 +78,7 @@ const gatewayProvider = {
 };
 
 @Module({
-  imports: [BookingModule, CouponModule, WalletModule],
+  imports: [BookingModule, CouponModule, NotificationModule, WalletModule],
   controllers: [
     AdminCancelController,
     AdminPaymentController,
@@ -102,6 +106,9 @@ const gatewayProvider = {
     PaymentWebhookService,
     WebhookEventRepository,
     RefundService,
+    RefundOutcomeService,
+    RefundRetryService,
+    RefundTriesService,
     SessionCanceller,
     SourceRefundService,
     InvoiceService,

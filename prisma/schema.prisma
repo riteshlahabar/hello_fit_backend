@@ -1763,6 +1763,7 @@ model Refund {
   booking    Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   session    BookingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   approvedBy AdminUser?      @relation(fields: [approvedById], references: [id], onDelete: SetNull)
+  send       RefundSend?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1770,6 +1771,27 @@ model Refund {
   @@index([bookingId])
   @@index([status])
   @@map("refunds")
+}
+
+/// The sending of one refund through the gateway, written with the refund.
+/// **A refund without this row is never sent again**: every one made before
+/// 26-12-2026 has none, because finance may have paid it by hand.
+model RefundSend {
+  refundId         String    @id @map("refund_id") @db.Uuid
+  /// The payment it goes back to. Null: nothing was paid through the gateway.
+  gatewayPaymentId String?   @map("gateway_payment_id") @db.VarChar(120)
+  tries            Int       @default(0)
+  /// When it is tried again, or is taken as interrupted. Null: finished.
+  nextTryAt        DateTime? @map("next_try_at")
+  /// Idempotency key of a request whose answer is not known, so the money may
+  /// have gone. The next request must carry the same one.
+  openKey          String?   @map("open_key") @db.VarChar(60)
+
+  refund Refund @relation(fields: [refundId], references: [id], onDelete: Cascade)
+
+  @@index([nextTryAt])
+  @@index([gatewayPaymentId])
+  @@map("refund_sends")
 }
 
 /// Legacy commission table. **Unreachable since 19 Nov 2026**: commission is

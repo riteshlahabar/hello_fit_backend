@@ -21,6 +21,12 @@ export const MONEY_EVENTS = {
     customer: PUSH_SMS_EMAIL,
     admin: IN_APP,
   },
+  /** The gateway did not take it and it is not tried again (26-12-2026). */
+  'refund.failed': {
+    description: 'Refund could not be sent',
+    variables: ['bookingCode', 'amount', 'reason'],
+    admin: IN_APP,
+  },
   'wallet.credited': {
     description: 'Wallet credited',
     variables: ['amount', 'balance', 'reason'],

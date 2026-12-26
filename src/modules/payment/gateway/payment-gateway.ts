@@ -34,6 +34,20 @@ export interface GatewayRefund {
   status: 'PENDING' | 'PROCESSED' | 'FAILED';
 }
 
+/**
+ * The gateway answered no: **this request gave nothing back**. Any other error
+ * from `refund` leaves it open whether the money went.
+ */
+export class RefundRefused extends Error {
+  constructor(
+    message: string,
+    /** The same request can never succeed, however often it is sent. */
+    readonly permanent: boolean,
+  ) {
+    super(message);
+  }
+}
+
 export interface PaymentGateway {
   readonly name: string;
 
@@ -62,9 +76,21 @@ export interface PaymentGateway {
   /** Verifies an inbound webhook's signature against the raw body. */
   verifyWebhookSignature(rawBody: string, signature: string): boolean;
 
+  /**
+   * Gives money back once per `refundId`. A request whose answer was lost is
+   * sent again with the same `idempotencyKey` and the same amount.
+   */
   refund(input: {
     paymentId: string;
     amount: number;
-    notes?: Record<string, string>;
+    /** Our refund row's id; `findRefund` looks for it. */
+    refundId: string;
+    idempotencyKey: string;
   }): Promise<GatewayRefund>;
+
+  /** The refund it made for our `refundId`, or null when there is none. */
+  findRefund(input: {
+    paymentId: string;
+    refundId: string;
+  }): Promise<GatewayRefund | null>;
 }

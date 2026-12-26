@@ -2,6 +2,7 @@
 import type {
   AssignmentPolicy,
   PaymentPolicy,
+  RefundRetryPolicy,
   RefundSlabs,
   ReschedulePolicy,
   SchedulingPolicy,
@@ -25,6 +26,7 @@ export interface HelloFitSettings {
   assignment: AssignmentPolicy;
   scheduling: SchedulingPolicy;
   payment: PaymentPolicy;
+  refundRetry: RefundRetryPolicy;
   payout: PayoutPolicy;
   review: ReviewPolicy;
   sessionCode: SessionCodePolicy;

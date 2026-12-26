@@ -11,6 +11,7 @@ import { PAID_STATUSES, wasPaid } from '../booking/paid-status';
 import { isCancelledWhole } from '../booking/session-counts';
 import { lateReasonText } from './payment-claim';
 import { lockBooking } from './refund-limit';
+import { RefundTriesService } from './refund-tries.service';
 import { SourceRefundService } from './source-refund.service';
 
 export interface LateRefund {
@@ -33,6 +34,7 @@ export class LatePaymentService {
   constructor(
     private readonly booking: BookingService,
     private readonly source: SourceRefundService,
+    private readonly tries: RefundTriesService,
     private readonly notifier: BookingNotifications,
   ) {}
 
@@ -47,6 +49,7 @@ export class LatePaymentService {
   async refuseIfGone(
     tx: Prisma.TransactionClient,
     bookingId: string,
+    gatewayPaymentId: string,
   ): Promise<LateRefund | null> {
     // First: a cancel, or the job that ends the hold, may be at work on it.
     await lockBooking(tx, bookingId);
@@ -84,6 +87,7 @@ export class LatePaymentService {
       },
       select: { id: true },
     });
+    await this.tries.open(tx, refund.id, bookingId, gatewayPaymentId);
     await tx.booking.updateMany({
       where: { id: bookingId, paymentStatus: { notIn: PAID_STATUSES } },
       data: { paymentStatus: 'FAILED', holdExpiresAt: null },
@@ -96,17 +100,11 @@ export class LatePaymentService {
   async sendBack(
     booking: { id: string; code: string },
     refund: LateRefund,
-    gatewayPaymentId: string,
   ): Promise<void> {
     this.logger.warn(
       `${booking.code} was paid too late (${refund.reason}): sending ${refund.amount} back`,
     );
-    await this.source.send(
-      refund.id,
-      booking.id,
-      refund.amount,
-      gatewayPaymentId,
-    );
+    await this.source.send(refund.id);
     await this.notifier.paymentFailed(
       booking.id,
       lateReasonText(refund.reason, refund.amount),

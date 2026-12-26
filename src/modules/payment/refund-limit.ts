@@ -46,15 +46,70 @@ export function refundable(
   return toRupees(Math.max(0, Math.min(toPaise(wanted), left)));
 }
 
+/**
+ * Money that is back with the customer, on its way, or **may** be: a failed
+ * refund whose last request got no answer still counts.
+ */
+const COUNTS = {
+  OR: [
+    { status: { notIn: DEAD_REFUNDS } },
+    { status: 'FAILED', send: { openKey: { not: null } } },
+  ],
+} satisfies Prisma.RefundWhereInput;
+
 /** The refunds of a booking that count against what may still be given back. */
 export function earlierRefunds(
   db: Pick<Tx, 'refund'>,
   bookingId: string,
+  exceptId?: string,
 ): Promise<EarlierRefund[]> {
   return db.refund.findMany({
-    where: { bookingId, status: { notIn: DEAD_REFUNDS } },
+    where: { bookingId, ...COUNTS, ...(exceptId && { id: { not: exceptId } }) },
     select: { sessionId: true, amount: true },
   });
+}
+
+/**
+ * Whether a refund recorded earlier may still be sent. While it stood failed,
+ * its session may have been refunded another way. Call it with the booking
+ * locked.
+ */
+export async function isStillOwed(
+  tx: Tx,
+  refund: {
+    id: string;
+    bookingId: string;
+    sessionId: string | null;
+    amount: unknown;
+    payable: unknown;
+    gatewayPaymentId: string;
+  },
+): Promise<boolean> {
+  const wanted = toPaise(Number(refund.amount));
+
+  // A late payment's refund is of no session, and each is of its own payment.
+  if (refund.sessionId) {
+    const earlier = await earlierRefunds(tx, refund.bookingId, refund.id);
+    const left = refundable(
+      earlier,
+      refund.sessionId,
+      refund.payable,
+      Number(refund.amount),
+    );
+    if (toPaise(left) < wanted) return false;
+  }
+
+  const { gatewayPaymentId } = refund;
+  const payment = await tx.payment.findUnique({
+    where: { gatewayPaymentId },
+    select: { amount: true },
+  });
+  const { _sum } = await tx.refund.aggregate({
+    where: { id: { not: refund.id }, AND: [COUNTS, { send: { gatewayPaymentId } }] },
+    _sum: { amount: true },
+  });
+  const given = toPaise(Number(_sum.amount ?? 0));
+  return given + wanted <= toPaise(Number(payment?.amount ?? 0));
 }
 
 /** `refundable` from the database. Call it with the booking locked. */

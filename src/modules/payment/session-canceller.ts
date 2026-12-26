@@ -6,6 +6,7 @@ import type {
 } from '../booking/refund.calculator';
 import { WalletService } from '../wallet/wallet.service';
 import { refundableNow } from './refund-limit';
+import { RefundTriesService } from './refund-tries.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type { SessionStatus } from '../../generated/prisma/enums';
 
@@ -57,7 +58,10 @@ const WITHHOLDS_EARNING: CancelledBy[] = [
  */
 @Injectable()
 export class SessionCanceller {
-  constructor(private readonly wallet: WalletService) {}
+  constructor(
+    private readonly wallet: WalletService,
+    private readonly tries: RefundTriesService,
+  ) {}
 
   async cancel(tx: Prisma.TransactionClient, request: CancelRequest) {
     const { session, booking, outcome, mode } = request;
@@ -123,6 +127,8 @@ export class SessionCanceller {
         ...(mode === 'WALLET' ? { processedAt: new Date() } : {}),
       },
     });
+
+    if (mode === 'SOURCE') await this.tries.open(tx, refund.id, booking.id);
 
     const walletEntry =
       mode === 'WALLET'

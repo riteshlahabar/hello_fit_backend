@@ -58,7 +58,11 @@ export class PaymentSettlementService {
       });
       if (captured.count === 0) return 'REPLAY' as const;
 
-      const refund = await this.late.refuseIfGone(tx, booking.id);
+      const refund = await this.late.refuseIfGone(
+        tx,
+        booking.id,
+        input.gatewayPaymentId,
+      );
       if (refund) return { kind: 'LATE' as const, refund };
 
       // Paid another way meanwhile. The gateway has the money, so the capture
@@ -92,7 +96,7 @@ export class PaymentSettlementService {
     }
 
     if (settled.kind === 'LATE') {
-      await this.late.sendBack(booking, settled.refund, input.gatewayPaymentId);
+      await this.late.sendBack(booking, settled.refund);
       return {
         paymentId: input.paymentId,
         status: 'CAPTURED' as const,

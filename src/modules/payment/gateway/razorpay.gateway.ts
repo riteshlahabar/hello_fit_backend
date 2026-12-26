@@ -8,6 +8,8 @@ import type {
   GatewayRefund,
   PaymentGateway,
 } from './payment-gateway';
+import { fromPaise, toPaise } from './razorpay-money';
+import { findRefund, sendRefund } from './razorpay-refunds';
 import { RazorpayClient } from './razorpay.client';
 import { OTHER_ORDER, WRONG_SIGNATURE, refused } from './refused-payment';
 
@@ -114,32 +116,16 @@ export class RazorpayGateway implements PaymentGateway {
     return safeEqual(expected, signature);
   }
 
-  async refund(input: {
-    paymentId: string;
-    amount: number;
-    notes?: Record<string, string>;
-  }): Promise<GatewayRefund> {
-    const body = await this.client.request(
-      'POST',
-      `/payments/${input.paymentId}/refund`,
-      { amount: toPaise(input.amount), notes: input.notes },
-    );
+  refund(input: Parameters<PaymentGateway['refund']>[0]): Promise<GatewayRefund> {
+    return sendRefund(this.client, input);
+  }
 
-    return {
-      refundId: body.id as string,
-      amount: fromPaise(body.amount as number),
-      status:
-        body.status === 'processed'
-          ? 'PROCESSED'
-          : body.status === 'failed'
-            ? 'FAILED'
-            : 'PENDING',
-    };
+  findRefund(
+    input: Parameters<PaymentGateway['findRefund']>[0],
+  ): Promise<GatewayRefund | null> {
+    return findRefund(this.client, input);
   }
 }
-
-const toPaise = (rupees: number): number => Math.round(rupees * 100);
-const fromPaise = (paise: number): number => Math.round(paise) / 100;
 
 const mapStatus = (status: string): GatewayPaymentDetails['status'] => {
   switch (status) {

@@ -107,7 +107,7 @@ export class RefundService {
     });
 
     if (result.refund && mode === 'SOURCE') {
-      await this.source.send(result.refund.id, booking.id, result.amount);
+      await this.source.send(result.refund.id);
     }
 
     const status = statusFor(params.cancelledBy);

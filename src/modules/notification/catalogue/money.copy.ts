@@ -26,6 +26,13 @@ export const MONEY_COPY: CopyByEvent = {
       deepLink: '/admin/refunds',
     },
   },
+  'refund.failed': {
+    ADMIN: {
+      title: 'Refund failed',
+      body: '₹{{amount}} for {{bookingCode}} was not sent back. {{reason}}',
+      deepLink: '/admin/payments',
+    },
+  },
   'wallet.credited': {
     CUSTOMER: {
       title: 'Wallet credited',

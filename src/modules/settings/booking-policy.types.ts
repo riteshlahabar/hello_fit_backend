@@ -97,6 +97,19 @@ export interface SchedulingPolicy {
   openWhenNoRules: boolean;
 }
 
+/** Trying a refund to the card or UPI again when the gateway did not take it. */
+export interface RefundRetryPolicy {
+  /** Tries in all, the first one included. */
+  maxTries: number;
+  /** Minutes to wait after the 1st, 2nd, ... failed try. The last one repeats. */
+  pausesMinutes: number[];
+  /**
+   * A try with no result after this long was interrupted. Keep it well above
+   * the few half-minute gateway calls one try can take.
+   */
+  stuckAfterMinutes: number;
+}
+
 export interface PaymentPolicy {
   /** Unpaid bookings expire and release their slots (spec 3.1). */
   slotHoldMinutes: number;

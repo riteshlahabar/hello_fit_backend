@@ -9,6 +9,27 @@ import type { EnvVars } from '../../../config/env.validation';
 
 const API = 'https://api.razorpay.com/v1';
 
+/** Razorpay answered with an error. A lost answer is any other error. */
+export class RazorpayError extends ServiceUnavailableException {
+  constructor(
+    readonly httpStatus: number,
+    description: string | undefined,
+  ) {
+    super({
+      code: ErrorCode.INTERNAL_ERROR,
+      message:
+        description ??
+        'The payment provider is unavailable. Please try again.',
+    });
+  }
+}
+
+export interface RequestOptions {
+  headers?: Record<string, string>;
+  /** Gives up waiting. Razorpay may still have done what was asked. */
+  timeoutMs?: number;
+}
+
 /** The authenticated HTTP call to Razorpay, and the keys it needs. */
 @Injectable()
 export class RazorpayClient {
@@ -21,6 +42,7 @@ export class RazorpayClient {
     method: 'GET' | 'POST',
     path: string,
     body?: unknown,
+    { headers, timeoutMs }: RequestOptions = {},
   ): Promise<Record<string, unknown>> {
     const auth = Buffer.from(`${this.keyId()}:${this.keySecret()}`).toString(
       'base64',
@@ -31,7 +53,9 @@ export class RazorpayClient {
       headers: {
         Authorization: `Basic ${auth}`,
         'Content-Type': 'application/json',
+        ...headers,
       },
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
 
@@ -43,12 +67,10 @@ export class RazorpayClient {
         `Razorpay ${method} ${path} failed: ${response.status} ${JSON.stringify(error)}`,
       );
 
-      throw new ServiceUnavailableException({
-        code: ErrorCode.INTERNAL_ERROR,
-        message:
-          (error.description as string) ??
-          'The payment provider is unavailable. Please try again.',
-      });
+      throw new RazorpayError(
+        response.status,
+        error.description as string | undefined,
+      );
     }
 
     return json;
