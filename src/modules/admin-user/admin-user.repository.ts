@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { oneAtATime } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type { UserStatus } from '../../generated/prisma/enums';
@@ -27,6 +28,8 @@ const SAFE_SELECT = {
   branch: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true, email: true } },
 } satisfies Prisma.AdminUserSelect;
+
+type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class AdminUserRepository {
@@ -70,8 +73,8 @@ export class AdminUserRepository {
     return { rows, total };
   }
 
-  find(id: string, includeDeleted = false) {
-    return this.prisma.adminUser.findFirst({
+  find(id: string, includeDeleted = false, db: Tx = this.prisma) {
+    return db.adminUser.findFirst({
       where: { id, ...(includeDeleted ? {} : { deletedAt: null }) },
       select: SAFE_SELECT,
     });
@@ -96,8 +99,8 @@ export class AdminUserRepository {
     return this.prisma.adminUser.create({ data, select: SAFE_SELECT });
   }
 
-  update(id: string, data: Prisma.AdminUserUpdateInput) {
-    return this.prisma.adminUser.update({
+  update(id: string, data: Prisma.AdminUserUpdateInput, db: Tx = this.prisma) {
+    return db.adminUser.update({
       where: { id },
       data,
       select: SAFE_SELECT,
@@ -106,10 +109,11 @@ export class AdminUserRepository {
 
   /**
    * Active super admins, optionally excluding one. Guards the "do not lock
-   * everyone out" rule on delete, suspend and role change.
+   * everyone out" rule on delete, suspend and role change, and means something
+   * only inside `whileSuperAdminsStay`.
    */
-  countActiveSuperAdmins(excludeId?: string) {
-    return this.prisma.adminUser.count({
+  countActiveSuperAdmins(excludeId: string | undefined, db: Tx) {
+    return db.adminUser.count({
       where: {
         deletedAt: null,
         status: 'ACTIVE',
@@ -117,6 +121,11 @@ export class AdminUserRepository {
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
     });
+  }
+
+  /** Runs `body` while no other request can take a super admin away. */
+  whileSuperAdminsStay<R>(body: (tx: Tx) => Promise<R>): Promise<R> {
+    return oneAtATime(this.prisma, 'super-admins', body);
   }
 
   /** Revokes every refresh token for an admin being suspended or removed. */

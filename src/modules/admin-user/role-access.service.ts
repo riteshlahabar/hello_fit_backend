@@ -42,19 +42,24 @@ export class RoleAccessService {
     }
   }
 
-  /** Before putting these permissions into a role. */
-  async assertMayGrant(callerId: string, permissionIds: string[]) {
-    if (!permissionIds.length) return;
-    const caller = await this.repo.accessOf(callerId);
-    const missing = missingPermissions(
-      caller,
-      await this.repo.permissionsByIds(permissionIds),
-    );
+  /** Before renaming, describing or deleting `role` itself. */
+  async assertMayChangeRole(callerId: string, role: RoleRef): Promise<void> {
+    const missing = await this.missingFor(callerId, role);
     if (missing.length) {
       this.refuse(
-        `You cannot give permissions you do not have: ${describePermissions(missing)}.`,
+        `You cannot change the role ${role.name}: it has permissions you do not have (${describePermissions(missing)}).`,
       );
     }
+  }
+
+  /** Before putting these permissions into a role. */
+  assertMayGrant(callerId: string, permissionIds: string[]) {
+    return this.assertHolds(callerId, permissionIds, 'give');
+  }
+
+  /** Before taking these permissions out of a role. */
+  assertMayTake(callerId: string, permissionIds: string[]) {
+    return this.assertHolds(callerId, permissionIds, 'take away');
   }
 
   /** `canGive` on each role: what the panel offers in its role list. */
@@ -82,11 +87,28 @@ export class RoleAccessService {
     }));
   }
 
+  private async assertHolds(
+    callerId: string,
+    permissionIds: string[],
+    verb: string,
+  ): Promise<void> {
+    if (!permissionIds.length) return;
+    const missing = missingPermissions(
+      await this.repo.accessOf(callerId),
+      await this.repo.permissionsByIds(permissionIds),
+    );
+    if (missing.length) {
+      this.refuse(
+        `You cannot ${verb} permissions you do not have: ${describePermissions(missing)}.`,
+      );
+    }
+  }
+
   private async missingFor(callerId: string, role: RoleRef) {
     const caller = await this.repo.accessOf(callerId);
     if (caller.isSuperAdmin) return [];
     if (role.slug === SUPER_ADMIN_SLUG) {
-      this.refuse('Only a super admin can manage a super admin account');
+      this.refuse('Only a super admin can manage a super admin');
     }
     return missingPermissions(caller, await this.repo.permissionsOf(role.id));
   }
