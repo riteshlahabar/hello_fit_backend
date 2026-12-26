@@ -2,7 +2,12 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AdminUserReadService } from './admin-user-read.service';
 import { AdminUserRepository } from './admin-user.repository';
-import { BCRYPT_ROUNDS, notFound, type AdminActor } from './admin-user.support';
+import {
+  BCRYPT_ROUNDS,
+  notFound,
+  selfAction,
+  type AdminActor,
+} from './admin-user.support';
 import { RoleAccessService } from './role-access.service';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -26,6 +31,9 @@ export class AdminUserPasswordService {
    * revoked: a password reset usually means the old one is compromised, and
    * leaving live refresh tokens behind defeats the reset.
    *
+   * Not for one's own account: `changeOwnPassword` asks for the current
+   * password, and this route must not be a way around that.
+   *
    * The new password is never echoed back and never written to the audit row.
    */
   async resetPassword(
@@ -34,6 +42,12 @@ export class AdminUserPasswordService {
     actor: AdminActor,
   ) {
     const target = await this.reads.get(id);
+    // `target.id`, not the `id` from the URL, which may be in capitals.
+    if (target.id === actor.adminUserId) {
+      selfAction(
+        'To change your own password you must give the current one. Use change password instead.',
+      );
+    }
     await this.access.assertMayManage(actor.adminUserId, target.role);
 
     await this.repo.update(id, {
