@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { AvailabilityService } from '../availability/availability.service';
+import { lockTrainerSlots } from '../availability/trainer-slot-lock';
 import { AssignmentNotifications } from './assignment.notifications';
 
 /** A teacher saying yes: the last clash check, then the session is theirs. */
@@ -45,24 +47,26 @@ export class OfferAcceptService {
       });
     }
 
-    // The teacher may have been assigned something else since the offer was
-    // made, so the clash check runs again at the moment of acceptance.
-    const free = await this.availability.isSlotStillFree({
-      instructorId,
-      date: offer.session.sessionDate,
-      fromMinute: offer.session.fromMinute,
-      toMinute: offer.session.toMinute,
-      excludeSessionId: offer.sessionId,
-    });
-
-    if (!free) {
-      throw new ConflictException({
-        code: ErrorCode.DUPLICATE_RESOURCE,
-        message: 'You now have a clashing session for this slot',
-      });
-    }
-
     const accepted = await this.prisma.$transaction(async (tx) => {
+      await lockTrainerSlots(tx, instructorId);
+
+      // The teacher may have been assigned something else since the offer was
+      // made, so the clash check runs again at the moment of acceptance.
+      const free = await this.availability.isSlotStillFree(tx, {
+        instructorId,
+        date: offer.session.sessionDate,
+        fromMinute: offer.session.fromMinute,
+        toMinute: offer.session.toMinute,
+        excludeSessionId: offer.sessionId,
+      });
+
+      if (!free) {
+        throw new ConflictException({
+          code: ErrorCode.DUPLICATE_RESOURCE,
+          message: 'You now have a clashing session for this slot',
+        });
+      }
+
       const updated = await tx.assignment.update({
         where: { id: offerId },
         data: { response: 'ACCEPTED', respondedAt: new Date() },
@@ -96,7 +100,7 @@ export class OfferAcceptService {
       });
 
       return updated;
-    });
+    }, QUEUED_TRANSACTION);
 
     // §3.9: the customer is told a provider accepted. The session now carries
     // the teacher, so the emitter reads the name back off it.

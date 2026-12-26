@@ -1,7 +1,6 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ErrorCode } from '../../../common/errors/error-codes';
 import type { EnvVars } from '../../../config/env.validation';
 import type {
   GatewayOrder,
@@ -10,6 +9,7 @@ import type {
   PaymentGateway,
 } from './payment-gateway';
 import { RazorpayClient } from './razorpay.client';
+import { OTHER_ORDER, WRONG_SIGNATURE, refused } from './refused-payment';
 
 /**
  * Razorpay implementation. Uses the REST API over fetch rather than the SDK:
@@ -31,6 +31,10 @@ export class RazorpayGateway implements PaymentGateway {
     private readonly client: RazorpayClient,
   ) {}
 
+  publicKey(): string {
+    return this.client.keyId();
+  }
+
   async createOrder(input: {
     amount: number;
     currency: string;
@@ -51,7 +55,7 @@ export class RazorpayGateway implements PaymentGateway {
       orderId: body.id as string,
       amount: fromPaise(body.amount as number),
       currency: body.currency as string,
-      publicKey: this.client.keyId(),
+      publicKey: this.publicKey(),
     };
   }
 
@@ -70,10 +74,7 @@ export class RazorpayGateway implements PaymentGateway {
       .digest('hex');
 
     if (!safeEqual(expected, input.signature)) {
-      throw new ServiceUnavailableException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Payment signature verification failed',
-      });
+      return refused(input, WRONG_SIGNATURE);
     }
 
     const payment = await this.client.request(
@@ -83,10 +84,7 @@ export class RazorpayGateway implements PaymentGateway {
     );
 
     if (payment.order_id !== input.orderId) {
-      throw new ServiceUnavailableException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Payment does not belong to this order',
-      });
+      return refused(input, OTHER_ORDER);
     }
 
     return {

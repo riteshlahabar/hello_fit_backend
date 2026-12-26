@@ -36,7 +36,9 @@ export class PaymentOrderService {
       });
     }
 
-    const existing = await this.repo.findCreated(bookingId);
+    await this.unpaid.assertNothingPending(bookingId);
+
+    const existing = await this.repo.findLatest(bookingId, 'CREATED');
 
     if (existing?.gatewayOrderId) {
       return {
@@ -44,6 +46,7 @@ export class PaymentOrderService {
         orderId: existing.gatewayOrderId,
         amount: Number(existing.amount),
         currency: 'INR',
+        publicKey: this.gateway.publicKey(),
         gateway: this.gateway.name,
       };
     }

@@ -6,6 +6,7 @@ import type {
   GatewayRefund,
   PaymentGateway,
 } from './payment-gateway';
+import { WRONG_SIGNATURE, refused } from './refused-payment';
 
 /**
  * Stand-in gateway used when no Razorpay credentials are configured, so the
@@ -16,12 +17,17 @@ import type {
  * Selection happens in PaymentModule, which refuses to use this in production.
  */
 const DEV_SECRET = 'hellofit-development-only';
+const DEV_KEY = 'dev_key';
 
 @Injectable()
 export class ManualGateway implements PaymentGateway {
   readonly name = 'MANUAL';
 
   private readonly logger = new Logger(ManualGateway.name);
+
+  publicKey(): string {
+    return DEV_KEY;
+  }
 
   createOrder(input: {
     amount: number;
@@ -38,7 +44,7 @@ export class ManualGateway implements PaymentGateway {
       orderId,
       amount: input.amount,
       currency: input.currency,
-      publicKey: 'dev_key',
+      publicKey: DEV_KEY,
     });
   }
 
@@ -53,11 +59,15 @@ export class ManualGateway implements PaymentGateway {
   }): Promise<GatewayPaymentDetails> {
     const expected = this.sign(`${input.orderId}|${input.paymentId}`);
 
+    if (!safeEqual(expected, input.signature)) {
+      return Promise.resolve(refused(input, WRONG_SIGNATURE));
+    }
+
     return Promise.resolve({
       paymentId: input.paymentId,
       orderId: input.orderId,
       amount: 0, // The caller uses the booking amount; dev mode cannot confirm it.
-      status: safeEqual(expected, input.signature) ? 'CAPTURED' : 'FAILED',
+      status: 'CAPTURED',
       method: 'development',
       raw: { gateway: 'MANUAL', note: 'development only' },
     });

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { BookingService } from '../booking/booking.service';
@@ -65,7 +66,7 @@ export class PaymentSettlementService {
       });
 
       return { invoice, sessions };
-    });
+    }, QUEUED_TRANSACTION);
 
     if (settled === 'REPLAY') {
       return {

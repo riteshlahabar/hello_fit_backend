@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { AvailabilityService } from '../availability/availability.service';
+import { lockTrainerSlots } from '../availability/trainer-slot-lock';
 import { AssignmentNotifications } from './assignment.notifications';
 
 /** Ops placing a teacher by hand. */
@@ -41,25 +43,28 @@ export class AdminAssignService {
       });
     }
 
-    if (!params.force) {
-      const free = await this.availability.isSlotStillFree({
-        instructorId: params.instructorId,
-        date: session.sessionDate,
-        fromMinute: session.fromMinute,
-        toMinute: session.toMinute,
-        excludeSessionId: session.id,
-      });
-
-      if (!free) {
-        throw new ConflictException({
-          code: ErrorCode.DUPLICATE_RESOURCE,
-          message:
-            'That teacher is not available for this slot. Pass force to override.',
-        });
-      }
-    }
-
     const assignment = await this.prisma.$transaction(async (tx) => {
+      // Forced or not: a customer booking this trainer now must see the result.
+      await lockTrainerSlots(tx, params.instructorId);
+
+      if (!params.force) {
+        const free = await this.availability.isSlotStillFree(tx, {
+          instructorId: params.instructorId,
+          date: session.sessionDate,
+          fromMinute: session.fromMinute,
+          toMinute: session.toMinute,
+          excludeSessionId: session.id,
+        });
+
+        if (!free) {
+          throw new ConflictException({
+            code: ErrorCode.DUPLICATE_RESOURCE,
+            message:
+              'That teacher is not available for this slot. Pass force to override.',
+          });
+        }
+      }
+
       const created = await tx.assignment.create({
         data: {
           sessionId: params.sessionId,
@@ -100,7 +105,7 @@ export class AdminAssignService {
       });
 
       return created;
-    });
+    }, QUEUED_TRANSACTION);
 
     // Ops placing a teacher is the same news to the customer as a provider
     // accepting — spec 3.3 says notify both sides, and the event is one.

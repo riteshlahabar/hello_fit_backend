@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import {
@@ -6,7 +7,9 @@ import {
   type CouponApplication,
 } from '../coupon/coupon.service';
 import type { PreparedAnswer } from '../questionnaire/answer.rules';
+import { nextBookingCode } from './booking-code';
 import type { Occurrence } from './booking-occurrences';
+import { BookingSlotCheckService } from './booking-slot-check.service';
 import type { QuoteBreakup } from './pricing.calculator';
 import type { PricingBasis } from './pricing.resolver';
 import { mintSessionCodes } from './session-codes';
@@ -32,6 +35,7 @@ export class BookingWriterService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coupons: CouponService,
+    private readonly slotCheck: BookingSlotCheckService,
   ) {}
 
   async write(draft: BookingDraft) {
@@ -41,9 +45,18 @@ export class BookingWriterService {
     const { service, pkg, addons } = basis;
 
     return this.prisma.$transaction(async (tx) => {
+      // First, and in here: the time stays this customer's until the commit.
+      await this.slotCheck.assertTeacherFree(
+        tx,
+        dto,
+        service.id,
+        address.id,
+        occurrences,
+      );
+
       const created = await tx.booking.create({
         data: {
-          code: await this.nextBookingCode(tx),
+          code: await nextBookingCode(tx),
           customerId,
           serviceId: service.id,
           packageId: pkg?.id,
@@ -132,18 +145,6 @@ export class BookingWriterService {
       });
 
       return { ...created, sessions };
-    });
-  }
-
-  /**
-   * Sequential, human-quotable code (HF-000123). Derived from the row count
-   * inside the transaction; a collision would surface as a unique-constraint
-   * violation rather than a silently duplicated code.
-   */
-  private async nextBookingCode(
-    tx: Pick<PrismaService, 'booking'>,
-  ): Promise<string> {
-    const count = await tx.booking.count();
-    return `HF-${String(count + 1).padStart(6, '0')}`;
+    }, QUEUED_TRANSACTION);
   }
 }

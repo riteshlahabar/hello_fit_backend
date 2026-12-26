@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { OCCUPYING_STATUSES } from './occupying-statuses';
@@ -31,18 +32,22 @@ export class SlotDaysService {
     private readonly settings: SettingsService,
   ) {}
 
-  async load(query: SlotDaysQuery): Promise<TeacherDays[]> {
+  /** `db` is the caller's transaction, when the answer decides a write in it. */
+  async load(
+    query: SlotDaysQuery,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<TeacherDays[]> {
     const saved = this.settings.get('scheduling');
     const policy = query.ignoreLeadTime
       ? { ...saved, minLeadTimeMinutes: 0 }
       : saved;
 
     const [service, address] = await Promise.all([
-      this.prisma.service.findFirst({
+      db.service.findFirst({
         where: { id: query.serviceId, isActive: true, deletedAt: null },
         select: { id: true, durationMin: true },
       }),
-      this.prisma.address.findFirst({
+      db.address.findFirst({
         where: { id: query.addressId, deletedAt: null },
         select: { id: true, areaId: true, cityId: true },
       }),
@@ -62,7 +67,7 @@ export class SlotDaysService {
 
     const [holidays, teachers] = await Promise.all([
       // A holiday that blocks booking closes the whole day for that city.
-      this.prisma.holiday.findMany({
+      db.holiday.findMany({
         where: {
           date: days,
           blocksBooking: true,
@@ -70,7 +75,7 @@ export class SlotDaysService {
         },
         select: { date: true },
       }),
-      this.prisma.instructorProfile.findMany({
+      db.instructorProfile.findMany({
         where: {
           deletedAt: null,
           status: 'ACTIVE',

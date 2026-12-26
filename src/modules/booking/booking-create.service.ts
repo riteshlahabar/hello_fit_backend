@@ -10,7 +10,6 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
 import { buildOccurrences } from './booking-occurrences';
 import { BookingQuoteService } from './booking-quote.service';
-import { BookingSlotCheckService } from './booking-slot-check.service';
 import { BookingWriterService } from './booking-writer.service';
 import { BookingNotifications } from './booking.notifications';
 import {
@@ -30,7 +29,6 @@ export class BookingCreateService {
     private readonly settings: SettingsService,
     private readonly pricing: PricingResolver,
     private readonly quotes: BookingQuoteService,
-    private readonly slotCheck: BookingSlotCheckService,
     private readonly writer: BookingWriterService,
     private readonly notifier: BookingNotifications,
     private readonly questionnaire: QuestionAnswerService,
@@ -111,13 +109,6 @@ export class BookingCreateService {
       breakup.grossAmount,
       sessionCount,
       freeSessionCount,
-    );
-
-    await this.slotCheck.assertTeacherFree(
-      dto,
-      service.id,
-      address.id,
-      occurrences,
     );
 
     const holdExpiresAt = new Date(

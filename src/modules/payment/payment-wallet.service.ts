@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BookingService } from '../booking/booking.service';
 import { markBookingPaid } from '../booking/mark-paid';
@@ -30,6 +31,7 @@ export class PaymentWalletService {
       customerId,
       bookingId,
     );
+    await this.unpaid.assertNothingPending(booking.id);
     const amount = Number(booking.payable);
 
     const paid = await this.prisma.$transaction(async (tx) => {
@@ -70,7 +72,7 @@ export class PaymentWalletService {
       });
 
       return { sessions, payment, invoice };
-    });
+    }, QUEUED_TRANSACTION);
 
     const confirmed = await this.booking.offerPaidSessions(
       booking,

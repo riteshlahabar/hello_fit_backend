@@ -20,6 +20,11 @@ export interface GatewayPaymentDetails {
   amount: number;
   status: 'CAPTURED' | 'AUTHORIZED' | 'FAILED';
   method?: string;
+  /**
+   * Set with `FAILED` when the report itself was refused — a wrong signature,
+   * another order's payment. `paymentId` is then only what the client claimed.
+   */
+  refusal?: string;
   raw: Record<string, unknown>;
 }
 
@@ -32,6 +37,9 @@ export interface GatewayRefund {
 export interface PaymentGateway {
   readonly name: string;
 
+  /** The key the client SDK opens an order with; never the secret. */
+  publicKey(): string;
+
   createOrder(input: {
     amount: number;
     currency: string;
@@ -43,6 +51,7 @@ export interface PaymentGateway {
   /**
    * Confirms a client-reported payment really happened, by signature and by
    * asking the gateway. Never trust the client's word that it succeeded.
+   * A report that does not hold is an answer (`FAILED`), not an exception.
    */
   verifyPayment(input: {
     orderId: string;

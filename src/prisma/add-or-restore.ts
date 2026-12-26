@@ -1,5 +1,6 @@
 import type { Prisma } from '../generated/prisma/client';
 import { isUniqueViolation } from '../common/errors/unique-violation';
+import { holdLock } from './advisory-lock';
 import type { PrismaService } from './prisma.service';
 
 type Tx = Prisma.TransactionClient;
@@ -19,7 +20,7 @@ export function oneAtATime<R>(
 ): Promise<R> {
   return prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      await holdLock(tx, key);
       return body(tx);
     },
     { timeout, maxWait: timeout },

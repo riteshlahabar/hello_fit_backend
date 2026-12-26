@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
+import type { PaymentState } from '../../generated/prisma/enums';
 
 /** The payment and booking queries that run outside a transaction. */
 @Injectable()
@@ -28,9 +29,9 @@ export class PaymentRepository {
     });
   }
 
-  async findCreated(bookingId: string) {
+  async findLatest(bookingId: string, status: PaymentState) {
     return this.prisma.payment.findFirst({
-      where: { bookingId, status: 'CREATED' },
+      where: { bookingId, status },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -39,10 +40,18 @@ export class PaymentRepository {
     return this.prisma.payment.create({ data });
   }
 
-  async findByIdempotencyKey(idempotencyKey: string) {
-    return this.prisma.payment.findUnique({
-      where: { idempotencyKey },
-      select: { id: true, status: true, bookingId: true },
+  /** The payment an earlier verify settled or refused, on this customer's own booking. */
+  async findReplay(
+    customerId: string,
+    bookingId: string,
+    idempotencyKey: string,
+  ) {
+    return this.prisma.payment.findFirst({
+      where: {
+        idempotencyKey,
+        booking: { id: bookingId, customerId, deletedAt: null },
+      },
+      select: { id: true, status: true },
     });
   }
 
@@ -62,7 +71,19 @@ export class PaymentRepository {
     });
   }
 
-  async update(id: string, data: Prisma.PaymentUncheckedUpdateInput) {
-    return this.prisma.payment.update({ where: { id }, data });
+  /**
+   * Records a result unless the payment has moved on to one of `unless`: the
+   * webhook can settle it while the verify is still asking the gateway.
+   */
+  async record(
+    id: string,
+    unless: PaymentState[],
+    data: Prisma.PaymentUncheckedUpdateManyInput,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.payment.updateMany({
+      where: { id, status: { notIn: unless } },
+      data,
+    });
+    return count > 0;
   }
 }
