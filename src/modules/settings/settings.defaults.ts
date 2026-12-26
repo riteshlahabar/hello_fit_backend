@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
   },
   payment: {
     slotHoldMinutes: 15,
+    orderOpeningSeconds: 20,
     taxPercent: 18,
     freeTravelRadiusKm: 5,
     travelSlabs: [

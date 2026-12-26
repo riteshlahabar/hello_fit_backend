@@ -37,10 +37,6 @@ export class PaymentRepository {
     });
   }
 
-  async create(data: Prisma.PaymentUncheckedCreateInput) {
-    return this.prisma.payment.create({ data });
-  }
-
   /** The payment an earlier verify settled or refused, on this customer's own booking. */
   async findReplay(
     customerId: string,

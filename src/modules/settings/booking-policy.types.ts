@@ -113,6 +113,8 @@ export interface RefundRetryPolicy {
 export interface PaymentPolicy {
   /** Unpaid bookings expire and release their slots (spec 3.1). */
   slotHoldMinutes: number;
+  /** How long the gateway gets to open an order. */
+  orderOpeningSeconds: number;
   taxPercent: number;
   /** Free travel radius; beyond it the distance slabs apply. */
   freeTravelRadiusKm: number;

@@ -122,6 +122,7 @@
     "smoke:travel-races": "node -r dotenv/config test/smoke-travel-races.mjs",
     "smoke:late-payment": "node -r dotenv/config test/smoke-late-payment.mjs",
     "smoke:late-payment-races": "node -r dotenv/config test/smoke-late-payment-races.mjs",
+    "smoke:order-races": "node -r dotenv/config test/smoke-order-races.mjs",
     "smoke:refund-retry": "node -r dotenv/config test/smoke-refund-retry.mjs",
     "smoke:refund-retry-races": "node -r dotenv/config test/smoke-refund-retry-races.mjs",
     "smoke:wallet-first-call": "node -r dotenv/config test/smoke-wallet-first-call.mjs",

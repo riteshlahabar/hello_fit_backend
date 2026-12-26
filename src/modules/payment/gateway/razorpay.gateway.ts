@@ -42,8 +42,9 @@ export class RazorpayGateway implements PaymentGateway {
     currency: string;
     receipt: string;
     notes?: Record<string, string>;
+    timeoutMs: number;
   }): Promise<GatewayOrder> {
-    const body = await this.client.request('POST', '/orders', {
+    const order = {
       amount: toPaise(input.amount),
       currency: input.currency,
       receipt: input.receipt,
@@ -51,6 +52,10 @@ export class RazorpayGateway implements PaymentGateway {
       // Capture automatically: a separate capture step adds a failure mode
       // with no benefit for a single-shot session payment.
       payment_capture: 1,
+    };
+    const { timeoutMs } = input;
+    const body = await this.client.request('POST', '/orders', order, {
+      timeoutMs,
     });
 
     return {

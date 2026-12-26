@@ -60,6 +60,8 @@ export interface PaymentGateway {
     /** Our booking code, so the gateway dashboard is reconcilable. */
     receipt: string;
     notes?: Record<string, string>;
+    /** Gives up waiting for the answer after this. */
+    timeoutMs: number;
   }): Promise<GatewayOrder>;
 
   /**

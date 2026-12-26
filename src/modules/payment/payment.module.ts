@@ -16,6 +16,7 @@ import { RazorpayClient } from './gateway/razorpay.client';
 import { RazorpayGateway } from './gateway/razorpay.gateway';
 import { InvoiceService } from './invoice.service';
 import { LatePaymentService } from './late-payment.service';
+import { OrderOpeningRepository } from './order-opening.repository';
 import { PaymentDevSettleService } from './payment-dev-settle.service';
 import { PaymentOrderService } from './payment-order.service';
 import { PaymentSettlementService } from './payment-settlement.service';
@@ -97,6 +98,7 @@ const gatewayProvider = {
     PaymentService,
     PaymentRepository,
     UnpaidBookingService,
+    OrderOpeningRepository,
     PaymentOrderService,
     PaymentDevSettleService,
     PaymentVerifyService,
