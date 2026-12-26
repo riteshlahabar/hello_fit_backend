@@ -19,7 +19,7 @@
  * - **A green build does not prove a Prisma query runs** — all four routes
  *   are actually requested, including the raw-free day bucketing.
  */
-import { smoke } from './smoke-harness.mjs';
+import { shown, smoke } from './smoke-harness.mjs';
 
 const s = smoke();
 const today = s.day();
@@ -30,7 +30,7 @@ await s.withAdmin(async () => {
   // No range → the last 30 days ending today.
   const def = await s.call('GET', '/admin/reports/bookings');
   s.check('defaults to 30 days', def?.data?.range?.days, 30);
-  s.check('default range ends today', def?.data?.range?.to, today);
+  s.check('default range ends today', def?.data?.range?.to, shown(today));
   s.check('one row per day', def?.data?.rows?.length, 30);
 
   s.section('range is inclusive at both ends');
@@ -41,9 +41,9 @@ await s.withAdmin(async () => {
   );
   s.check('a single day is 1 day, not 0', oneDay?.data?.range?.days, 1);
   s.check('and yields exactly one row', oneDay?.data?.rows?.length, 1);
-  s.check('whose date is that day', oneDay?.data?.rows?.[0]?.date, today);
-  s.check('echoed from unshifted', oneDay?.data?.range?.from, today);
-  s.check('echoed to unshifted', oneDay?.data?.range?.to, today);
+  s.check('whose date is that day', oneDay?.data?.rows?.[0]?.date, shown(today));
+  s.check('echoed from unshifted', oneDay?.data?.range?.from, shown(today));
+  s.check('echoed to unshifted', oneDay?.data?.range?.to, shown(today));
 
   const week = await s.call(
     'GET',
@@ -119,6 +119,17 @@ await s.withAdmin(async () => {
   s.check('no bookings in 2000', old?.data?.totals?.bookings, 0);
   s.check('no sessions in 2000', old?.data?.totals?.sessions, 0);
   s.check('still 7 zero rows', old?.data?.rows?.length, 7);
+
+  // Across a month end, where the text order is not the day order.
+  const dmy = await s.call(
+    'GET',
+    '/admin/reports/bookings?from=30-01-2000&to=02-02-2000',
+  );
+  s.check(
+    'dd-mm-yyyy is taken as well as ISO, rows in day order',
+    dmy?.data?.rows?.map((r) => r.date),
+    ['30-01-2000', '31-01-2000', '01-02-2000', '02-02-2000'],
+  );
 
   const oldAccounts = await s.call(
     'GET',

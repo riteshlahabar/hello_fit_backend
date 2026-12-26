@@ -21,6 +21,7 @@
  * Everything it creates is removed at the end, including the throwaway admin.
  */
 import { withTemporaryAdmin } from './admin-fixture.mjs';
+import { shown } from './smoke-harness.mjs';
 
 const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:3000/api/v1';
 const SUFFIX = Date.now().toString(36).toUpperCase().slice(-6);
@@ -103,7 +104,7 @@ await withTemporaryAdmin(async (fx) => {
   created.push(pct?.data?.id);
   check('code is upper-cased on save', pct?.data?.code, `PCT${SUFFIX}`);
   check('discountValue comes back a number', typeof pct?.data?.discountValue, 'number');
-  check('validFrom is a calendar day, not an instant', pct?.data?.validFrom, day(0));
+  check('validFrom is a calendar day, not an instant', pct?.data?.validFrom, shown(day(0)));
   check('a window of exactly today reads as valid', pct?.data?.validity, 'valid');
   check('usedCount starts at zero', pct?.data?.usedCount, 0);
   check('active by default', pct?.data?.isActive, true);
@@ -467,7 +468,11 @@ await withTemporaryAdmin(async (fx) => {
     discountValue: 50,
     maxDiscount: 400,
     description: 'now half off',
+    validFrom: shown(day(0)),
+    validTo: day(0),
   });
+  check('dd-mm-yyyy is taken as well as ISO', edited?.data?.validFrom, shown(day(0)));
+  check('and ISO still is', edited?.data?.validTo, shown(day(0)));
   check('new discountValue stored', edited?.data?.discountValue, 50);
   check('new ceiling stored', edited?.data?.maxDiscount, 400);
 

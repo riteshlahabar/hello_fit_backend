@@ -45,6 +45,9 @@ export function day(offset = 0) {
   return `${d.getFullYear()}-${month}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The same day the way a response prints it: `dd-mm-yyyy`. */
+export const shown = (iso) => iso.split('-').reverse().join('-');
+
 export function smoke() {
   const tokens = { admin: '', customer: '', instructor: '' };
   let pass = 0;
