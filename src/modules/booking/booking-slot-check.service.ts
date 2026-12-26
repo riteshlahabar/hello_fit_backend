@@ -1,6 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
+import type { Prisma } from '../../generated/prisma/client';
 import { AvailabilityService } from '../availability/availability.service';
+import { lockTrainerSlots } from '../availability/trainer-slot-lock';
 import type { Occurrence } from './booking-occurrences';
 import { PackageSlotsService } from './package-slots.service';
 import type { CreateBookingDto } from './dto/booking.dto';
@@ -13,7 +15,12 @@ export class BookingSlotCheckService {
     private readonly packageSlots: PackageSlotsService,
   ) {}
 
+  /**
+   * Runs inside the transaction that then writes the sessions: the trainer is
+   * locked before the look, so nobody can take the time in between.
+   */
   async assertTeacherFree(
+    tx: Prisma.TransactionClient,
     dto: CreateBookingDto,
     serviceId: string,
     addressId: string,
@@ -22,8 +29,10 @@ export class BookingSlotCheckService {
     // If the customer picked a specific teacher, confirm they are still free
     // for every occurrence before taking any money.
     if (dto.instructorId) {
+      await lockTrainerSlots(tx, dto.instructorId);
+
       for (const occurrence of occurrences) {
-        const free = await this.availability.isSlotStillFree({
+        const free = await this.availability.isSlotStillFree(tx, {
           instructorId: dto.instructorId,
           date: occurrence.date,
           fromMinute: occurrence.fromMinute,
@@ -48,6 +57,7 @@ export class BookingSlotCheckService {
     // the last session as much as the first (client, 15-12-2026).
     if (dto.instructorId) {
       await this.packageSlots.assertAvailable(
+        tx,
         {
           serviceId,
           addressId,

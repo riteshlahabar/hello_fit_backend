@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { calendarDayOf } from '../../common/dates/calendar';
@@ -40,26 +41,30 @@ export class AvailabilityService {
   }
 
   /**
-   * Re-checks one teacher against one slot. Called inside the booking
-   * transaction, because the slot list the customer saw may be seconds stale.
+   * Re-checks one teacher against one slot, because the slot list the customer
+   * saw may be seconds stale. Called inside the transaction that writes the
+   * session, with `lockTrainerSlots` held: that keeps the answer true.
    */
-  async isSlotStillFree(params: SlotCheck): Promise<boolean> {
+  async isSlotStillFree(
+    tx: Prisma.TransactionClient,
+    params: SlotCheck,
+  ): Promise<boolean> {
     const dayStart = calendarDayOf(params.date);
 
-    const instructor = await this.prisma.instructorProfile.findFirst({
+    const instructor = await tx.instructorProfile.findFirst({
       where: { id: params.instructorId, deletedAt: null, status: 'ACTIVE' },
       select: { dailySessionCap: true, sessionGapMin: true },
     });
 
     if (!instructor) return false;
 
-    const buffer = (await this.isAlreadyTheirs(params, dayStart))
+    const buffer = (await this.isAlreadyTheirs(tx, params, dayStart))
       ? 0
       : sessionGapOf(instructor.sessionGapMin, this.settings.get('scheduling'));
 
     // One query: any session whose buffered window overlaps the requested
     // window means the teacher is unavailable.
-    const clashing = await this.prisma.bookingSession.count({
+    const clashing = await tx.bookingSession.count({
       where: {
         instructorId: params.instructorId,
         sessionDate: dayStart,
@@ -73,7 +78,7 @@ export class AvailabilityService {
 
     if (clashing > 0) return false;
 
-    const onLeave = await this.prisma.leave.count({
+    const onLeave = await tx.leave.count({
       where: {
         instructorId: params.instructorId,
         status: 'APPROVED',
@@ -84,7 +89,7 @@ export class AvailabilityService {
 
     if (onLeave > 0) return false;
 
-    const sessionsToday = await this.prisma.bookingSession.count({
+    const sessionsToday = await tx.bookingSession.count({
       where: {
         instructorId: params.instructorId,
         sessionDate: dayStart,
@@ -103,12 +108,13 @@ export class AvailabilityService {
    * or raised since must not leave a paid booking nobody can accept.
    */
   private async isAlreadyTheirs(
+    tx: Prisma.TransactionClient,
     params: SlotCheck,
     sessionDate: Date,
   ): Promise<boolean> {
     if (!params.excludeSessionId) return false;
 
-    const held = await this.prisma.bookingSession.count({
+    const held = await tx.bookingSession.count({
       where: {
         id: params.excludeSessionId,
         instructorId: params.instructorId,

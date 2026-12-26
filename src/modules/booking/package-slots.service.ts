@@ -3,6 +3,7 @@ import { addCalendarDays, todayCalendar } from '../../common/dates/calendar';
 import { formatClock } from '../../common/dates/clock';
 import { formatDate } from '../../common/dates/format';
 import { ErrorCode } from '../../common/errors/error-codes';
+import type { Prisma } from '../../generated/prisma/client';
 import { assertBookableDate } from '../availability/bookable-date';
 import {
   startsForAllDays,
@@ -74,15 +75,19 @@ export class PackageSlotsService {
 
   /** The booking's own check: every session inside published availability. */
   async assertAvailable(
+    tx: Prisma.TransactionClient,
     query: PackageSlotsQuery,
     sessions: Array<{ date: Date; fromMinute: number }>,
   ): Promise<void> {
-    const [teacher] = await this.days.load({
-      ...query,
-      from: sessions[0].date,
-      to: sessions[sessions.length - 1].date,
-      ignoreLeadTime: true,
-    });
+    const [teacher] = await this.days.load(
+      {
+        ...query,
+        from: sessions[0].date,
+        to: sessions[sessions.length - 1].date,
+        ignoreLeadTime: true,
+      },
+      tx,
+    );
 
     const missing = sessions.find(
       ({ date, fromMinute }) =>
