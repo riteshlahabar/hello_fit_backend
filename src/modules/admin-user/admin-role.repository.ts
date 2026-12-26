@@ -1,6 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { addOrRestore, oneAtATime } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
-import type { Prisma } from '../../generated/prisma/client';
+import type { Prisma, Role } from '../../generated/prisma/client';
+import {
+  findHolder,
+  freeFromDeleted,
+  replacePermissions,
+  ROLE_NAMES,
+} from './admin-role-names';
+
+interface NewRole {
+  name: string;
+  slug: string;
+  description: string | null;
+}
 
 /** Prisma access for roles and permissions. */
 @Injectable()
@@ -29,18 +42,47 @@ export class AdminRoleRepository {
     });
   }
 
-  findRoleByNameOrSlug(name: string, slug: string) {
-    return this.prisma.role.findFirst({
-      where: { OR: [{ name }, { slug }], deletedAt: null },
+  /**
+   * Adds a role with exactly these permissions. A deleted role that still
+   * holds the name or slug comes back instead, without its old permissions.
+   * Null when a live role has either.
+   */
+  addRole(values: NewRole, permissionIds: string[]) {
+    return addOrRestore<Role>(this.prisma, ROLE_NAMES, {
+      find: (tx) => findHolder(tx, values.name, values.slug),
+      restore: async (tx, id) => {
+        await freeFromDeleted(tx, values, id);
+        await replacePermissions(tx, id, permissionIds);
+        return tx.role.update({
+          where: { id },
+          data: { ...values, deletedAt: null },
+        });
+      },
+      create: async (tx) => {
+        const role = await tx.role.create({ data: values });
+        await replacePermissions(tx, role.id, permissionIds);
+        return role;
+      },
     });
-  }
-
-  createRole(data: Prisma.RoleCreateInput) {
-    return this.prisma.role.create({ data });
   }
 
   updateRole(id: string, data: Prisma.RoleUpdateInput) {
     return this.prisma.role.update({ where: { id }, data });
+  }
+
+  /** As `updateRole`, with a new name. Null when a live role has that name. */
+  renameRole(
+    id: string,
+    data: { name: string; description?: string | null },
+  ): Promise<Role | null> {
+    return oneAtATime(this.prisma, ROLE_NAMES, async (tx) => {
+      const taken = await tx.role.findFirst({
+        where: { name: data.name, id: { not: id }, deletedAt: null },
+      });
+      if (taken) return null;
+      await freeFromDeleted(tx, { name: data.name }, id);
+      return tx.role.update({ where: { id }, data });
+    });
   }
 
   countAdminsWithRole(roleId: string) {
@@ -49,20 +91,10 @@ export class AdminRoleRepository {
     });
   }
 
-  /**
-   * Replaces a role's permissions in one transaction. Delete-then-insert
-   * rather than a diff: the set is small, and a half-applied diff would leave
-   * a role with permissions nobody chose.
-   */
+  /** Replaces a role's permissions in one transaction. */
   async setRolePermissions(roleId: string, permissionIds: string[]) {
     return this.prisma.$transaction(async (tx) => {
-      await tx.rolePermission.deleteMany({ where: { roleId } });
-      if (permissionIds.length) {
-        await tx.rolePermission.createMany({
-          data: permissionIds.map((permissionId) => ({ roleId, permissionId })),
-          skipDuplicates: true,
-        });
-      }
+      await replacePermissions(tx, roleId, permissionIds);
       return tx.role.findUniqueOrThrow({
         where: { id: roleId },
         include: { rolePermissions: { include: { permission: true } } },

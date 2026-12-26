@@ -20,33 +20,28 @@ export class AdminRoleService {
   ) {}
 
   async createRole(dto: CreateRoleDto, actor: AdminActor) {
-    if (await this.repo.findRoleByNameOrSlug(dto.name, dto.slug)) {
-      throw new ConflictException({
-        code: ErrorCode.DUPLICATE_RESOURCE,
-        message: 'A role with that name or slug already exists',
-      });
-    }
-
     const permissionIds = dto.permissionIds ?? [];
     await this.permissions.assertPermissionsExist(permissionIds);
     await this.access.assertMayGrant(actor.adminUserId, permissionIds);
 
-    const role = await this.repo.createRole({
-      name: dto.name,
-      slug: dto.slug,
-      description: dto.description,
-      // isSystem stays false: only the seed creates built-in roles.
-    });
-
-    if (permissionIds.length) {
-      await this.repo.setRolePermissions(role.id, permissionIds);
-    }
+    // isSystem stays false: only the seed creates built-in roles.
+    const saved = await this.repo.addRole(
+      {
+        name: dto.name,
+        slug: dto.slug,
+        description: dto.description ?? null,
+      },
+      permissionIds,
+    );
+    if (!saved) alreadyExists('A role with that name or slug already exists');
+    const role = saved.row;
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
-      action: 'role.created',
+      action: saved.before ? 'role.restored' : 'role.created',
       entityType: 'Role',
       entityId: role.id,
+      before: saved.before,
       after: { ...role, permissionIds },
       ipAddress: actor.ipAddress,
       requestId: actor.requestId,
@@ -68,12 +63,13 @@ export class AdminRoleService {
       });
     }
 
-    const role = await this.repo.updateRole(id, {
-      ...(dto.name !== undefined ? { name: dto.name } : {}),
-      ...(dto.description !== undefined
-        ? { description: dto.description }
-        : {}),
-    });
+    const changes =
+      dto.description !== undefined ? { description: dto.description } : {};
+    const role =
+      dto.name !== undefined
+        ? await this.repo.renameRole(id, { ...changes, name: dto.name })
+        : await this.repo.updateRole(id, changes);
+    if (!role) alreadyExists('A role with that name already exists');
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
@@ -123,4 +119,8 @@ export class AdminRoleService {
 
     return { id, deleted: true };
   }
+}
+
+function alreadyExists(message: string): never {
+  throw new ConflictException({ code: ErrorCode.DUPLICATE_RESOURCE, message });
 }
