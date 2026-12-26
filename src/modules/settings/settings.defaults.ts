@@ -78,6 +78,7 @@ export const DEFAULT_SETTINGS: HelloFitSettings = {
     // an empty gateway balance or a bad key can be put right meanwhile.
     pausesMinutes: [5, 30, 120, 360, 1440, 2880],
     stuckAfterMinutes: 15,
+    askPendingEveryMinutes: 60,
   },
   payout: {
     disputeWindowHours: 48,

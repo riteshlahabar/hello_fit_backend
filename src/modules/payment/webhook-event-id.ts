@@ -3,6 +3,15 @@ import { createHash } from 'node:crypto';
 /** `webhook_events.event_id` is VarChar(160). */
 const MAX_LENGTH = 160;
 
+/** The parts of a gateway's event that are read here. */
+export interface WebhookEvent {
+  id?: string;
+  event?: string;
+  payload?: Partial<
+    Record<'payment' | 'refund', { entity?: Record<string, unknown> }>
+  >;
+}
+
 /**
  * The id one webhook delivery is remembered by.
  *
@@ -10,21 +19,18 @@ const MAX_LENGTH = 160;
  * event, different for every event. Without the header the id is built from
  * the payment **and the event type** — `payment.authorized` and
  * `payment.captured` carry the same payment id, and keyed on that alone the
- * capture was dropped as a repeat of the authorisation.
+ * capture was dropped as a repeat of the authorisation. A refund event goes by
+ * its refund: the refunds of one package share their payment.
  */
 export function webhookEventId(
   header: string | undefined,
-  event: {
-    id?: string;
-    event?: string;
-    payload?: { payment?: { entity?: Record<string, unknown> } };
-  },
+  event: WebhookEvent,
   rawBody: string,
 ): string {
   const given = header?.trim();
   if (given) return fit(given);
 
-  const entityId = event.payload?.payment?.entity?.id;
+  const entityId = (event.payload?.refund ?? event.payload?.payment)?.entity?.id;
   const subject =
     event.id ??
     (typeof entityId === 'string' ? entityId : undefined) ??

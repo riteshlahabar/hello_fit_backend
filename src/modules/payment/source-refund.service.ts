@@ -7,7 +7,7 @@ import {
   type PaymentGateway,
 } from './gateway/payment-gateway';
 import { RefundOutcomeService } from './refund-outcome.service';
-import { GATEWAY_FAILED, failedTry } from './refund-retry';
+import { GATEWAY_FAILED, failedTry, minutesAfter } from './refund-retry';
 import { RefundTriesService, type RefundTry } from './refund-tries.service';
 
 /**
@@ -57,7 +57,9 @@ export class SourceRefundService {
       return;
     }
     // Not inside the `try`: money that went must never be recorded as failed.
-    await this.outcomes.sent(tried, refund);
+    const { askPendingEveryMinutes } = this.settings.get('refundRetry');
+    const askAt = minutesAfter(now, askPendingEveryMinutes);
+    await this.outcomes.sent(tried, refund, askAt);
   }
 
   /**

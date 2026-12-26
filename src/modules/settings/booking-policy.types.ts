@@ -108,6 +108,8 @@ export interface RefundRetryPolicy {
    * the few half-minute gateway calls one try can take.
    */
   stuckAfterMinutes: number;
+  /** How often the gateway is asked after a refund it has not finished. */
+  askPendingEveryMinutes: number;
 }
 
 export interface PaymentPolicy {

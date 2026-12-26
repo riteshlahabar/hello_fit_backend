@@ -10,10 +10,12 @@ import {
   PAYMENT_GATEWAY,
   type PaymentGateway,
 } from './gateway/payment-gateway';
+import { refundReport } from './gateway/refund-report';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentRepository } from './payment.repository';
+import { PendingRefundService } from './pending-refund.service';
 import { willNeverSucceed } from './webhook-retry';
-import { webhookEventId } from './webhook-event-id';
+import { webhookEventId, type WebhookEvent } from './webhook-event-id';
 import { WebhookEventRepository } from './webhook-event.repository';
 
 /** Inbound gateway webhooks. */
@@ -26,6 +28,7 @@ export class PaymentWebhookService {
     private readonly events: WebhookEventRepository,
     private readonly repo: PaymentRepository,
     private readonly settlement: PaymentSettlementService,
+    private readonly pendingRefunds: PendingRefundService,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
   ) {}
 
@@ -50,11 +53,7 @@ export class PaymentWebhookService {
       });
     }
 
-    const event = JSON.parse(rawBody) as {
-      event?: string;
-      payload?: { payment?: { entity?: Record<string, unknown> } };
-      id?: string;
-    };
+    const event = JSON.parse(rawBody) as WebhookEvent;
 
     const eventId = webhookEventId(eventIdHeader, event, rawBody);
 
@@ -108,10 +107,9 @@ export class PaymentWebhookService {
     }
   }
 
-  private async processWebhookEvent(event: {
-    event?: string;
-    payload?: { payment?: { entity?: Record<string, unknown> } };
-  }): Promise<void> {
+  private async processWebhookEvent(event: WebhookEvent): Promise<void> {
+    const refund = refundReport(event);
+    if (refund) return this.pendingRefunds.reported(refund);
     if (event.event !== 'payment.captured') return;
 
     const entity = event.payload?.payment?.entity;

@@ -1781,7 +1781,8 @@ model RefundSend {
   /// The payment it goes back to. Null: nothing was paid through the gateway.
   gatewayPaymentId String?   @map("gateway_payment_id") @db.VarChar(120)
   tries            Int       @default(0)
-  /// When it is tried again, or is taken as interrupted. Null: finished.
+  /// When it is tried again, or is taken as interrupted; while `PROCESSING`,
+  /// when the gateway is asked after it. Null: finished.
   nextTryAt        DateTime? @map("next_try_at")
   /// Idempotency key of a request whose answer is not known, so the money may
   /// have gone. The next request must carry the same one.

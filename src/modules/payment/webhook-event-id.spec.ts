@@ -18,6 +18,16 @@ describe('webhookEventId', () => {
     expect(authorized).not.toBe(captured);
   });
 
+  it('keeps two refunds of one payment apart', () => {
+    const refund = (id: string) => ({
+      event: 'refund.processed',
+      payload: { refund: { entity: { id } }, payment: { entity: { id: 'pay_1' } } },
+    });
+    const first = webhookEventId(undefined, refund('rfnd_1'), 'a');
+    expect(first).not.toBe(webhookEventId(undefined, refund('rfnd_2'), 'b'));
+    expect(first).toBe(webhookEventId(undefined, refund('rfnd_1'), 'c'));
+  });
+
   it('answers the same id when a delivery is repeated', () => {
     const once = webhookEventId(undefined, event('payment.captured'), 'a');
     const again = webhookEventId(undefined, event('payment.captured'), 'a');

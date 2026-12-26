@@ -16,6 +16,7 @@ import { NotificationTemplateRepository } from '../dist/modules/notification/not
 import { NotificationRepository } from '../dist/modules/notification/notification.repository.js';
 import { RazorpayClient } from '../dist/modules/payment/gateway/razorpay.client.js';
 import { RazorpayGateway } from '../dist/modules/payment/gateway/razorpay.gateway.js';
+import { PendingRefundService } from '../dist/modules/payment/pending-refund.service.js';
 import { RefundOutcomeService } from '../dist/modules/payment/refund-outcome.service.js';
 import { RefundRetryService } from '../dist/modules/payment/refund-retry.service.js';
 import { RefundService } from '../dist/modules/payment/refund.service.js';
@@ -41,10 +42,16 @@ export async function refundWorld() {
   let refundIds = [];
 
   /** Only this suite's rows: the fake must not "send" anybody else's. */
+  const own = async (ids) =>
+    (await db.refund.findMany({ where: { id: { in: ids }, bookingId: { in: made } }, select: { id: true } })).map((r) => r.id);
   class OwnTries extends RefundTriesService {
     async due(now) {
-      const rows = await db.refundSend.findMany({ where: { nextTryAt: { lte: now }, refund: { bookingId: { in: made } } } });
-      return rows.map((row) => row.refundId);
+      return own(await super.due(now, 1000));
+    }
+  }
+  class OwnPending extends PendingRefundService {
+    async due(now) {
+      return own(await super.due(now, 1000));
     }
   }
 
@@ -58,9 +65,11 @@ export async function refundWorld() {
     );
     const tries = new OwnTries(db, settings);
     const gateway = new RazorpayGateway(config, new RazorpayClient(config));
-    const source = new SourceRefundService(tries, new RefundOutcomeService(db, emitter), settings, gateway);
+    const outcomes = new RefundOutcomeService(db, emitter);
+    const source = new SourceRefundService(tries, outcomes, settings, gateway);
+    const pending = new OwnPending(db, settings, outcomes, gateway);
     const canceller = new SessionCanceller(new WalletService(db), tries);
-    return { tries, gateway, source, job: new RefundRetryService(tries, source), refunds: new RefundService(db, settings, canceller, source) };
+    return { tries, gateway, source, job: new RefundRetryService(tries, source, pending), refunds: new RefundService(db, settings, canceller, source) };
   }
 
   async function paid(extra) {

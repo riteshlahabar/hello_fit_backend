@@ -134,10 +134,10 @@ try {
   const three = await paid({ packageId: pkg.id, weekdays: [1, 3, 5] });
   razorpay.plan(three.pay, NO_BALANCE, 'lost', 'pending');
   for (const n of [0, 1, 2]) await cancelWith(one, three, { n });
-  s.check('one sent, two waiting', await state(three), ['FAILED 1 waits PAID', 'FAILED 1 waits PAID', 'PROCESSING 1 ended PAID']);
+  s.check('one sent, two waiting', await state(three), ['FAILED 1 waits PAID', 'FAILED 1 waits PAID', 'PROCESSING 1 waits PAID']);
   await one.job.sweep(inMinutes(6));
   s.check('each once, all that was paid', [amounts(three).length, amounts(three).reduce((a, b) => a + b, 0)], [3, Number(three.payable) * 100]);
-  s.check('the one on its way is not yet counted', await state(three), ['COMPLETED 2 ended PARTIALLY_REFUNDED', 'COMPLETED 2 ended PARTIALLY_REFUNDED', 'PROCESSING 1 ended PARTIALLY_REFUNDED']);
+  s.check('the one on its way is not yet counted', await state(three), ['COMPLETED 2 ended PARTIALLY_REFUNDED', 'COMPLETED 2 ended PARTIALLY_REFUNDED', 'PROCESSING 1 waits PARTIALLY_REFUNDED']);
 
   s.section("the API's own job, within a minute");
   const real = await paid();

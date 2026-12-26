@@ -32,6 +32,7 @@ import { ReceiptController } from './receipt/receipt.controller';
 import { ReceiptRepository } from './receipt/receipt.repository';
 import { ReceiptService } from './receipt/receipt.service';
 import { NotificationModule } from '../notification/notification.module';
+import { PendingRefundService } from './pending-refund.service';
 import { RefundOutcomeService } from './refund-outcome.service';
 import { RefundRetryService } from './refund-retry.service';
 import { RefundTriesService } from './refund-tries.service';
@@ -113,6 +114,7 @@ const gatewayProvider = {
     WebhookEventRepository,
     RefundService,
     RefundOutcomeService,
+    PendingRefundService,
     RefundRetryService,
     RefundTriesService,
     SessionCanceller,

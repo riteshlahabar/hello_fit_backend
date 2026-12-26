@@ -36,6 +36,7 @@ function world(settle: () => Promise<unknown>) {
     events as never,
     repo as never,
     { settle } as never,
+    { reported: jest.fn() } as never,
     { name: 'RAZORPAY', verifyWebhookSignature: () => true } as never,
   );
   const deliver = () => service.handleWebhook(BODY, 'signed', 'evt_1');

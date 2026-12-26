@@ -51,7 +51,11 @@ describe('SourceRefundService', () => {
     w.gateway.findRefund.mockResolvedValue(MADE);
     await w.service.retry('r1', new Date());
     expect(w.gateway.refund).not.toHaveBeenCalled();
-    expect(w.outcomes.sent).toHaveBeenCalledWith(expect.anything(), MADE);
+    expect(w.outcomes.sent).toHaveBeenCalledWith(
+      expect.anything(),
+      MADE,
+      expect.any(Date),
+    );
   });
 
   it('sends nothing when it cannot ask', async () => {

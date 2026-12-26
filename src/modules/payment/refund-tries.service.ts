@@ -78,7 +78,11 @@ export class RefundTriesService {
   /** Refunds to try now, the longest waiting first. */
   async due(now: Date, limit: number): Promise<string[]> {
     const rows = await this.prisma.refundSend.findMany({
-      where: { nextTryAt: { lte: now } },
+      // One the gateway has is only asked after (`pending-refund.service.ts`).
+      where: {
+        nextTryAt: { lte: now },
+        refund: { status: { not: 'PROCESSING' } },
+      },
       orderBy: { nextTryAt: 'asc' },
       take: limit,
       select: { refundId: true },

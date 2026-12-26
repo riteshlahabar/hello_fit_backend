@@ -72,8 +72,13 @@ export function fakeRazorpay() {
     return () => { globalThis.fetch = real; };
   }
 
+  /** What becomes of a payment's `pending` refunds: `processed` or `failed`. */
+  function finish(paymentId, status) {
+    for (const refund of refunds.filter((r) => r.payment_id === paymentId && r.status === 'pending')) refund.status = status;
+  }
+
   return {
-    install,
+    install, finish,
     plan: (paymentId, ...next) => plans.set(paymentId, next),
     blind: (paymentId, times) => blind.set(paymentId, times),
     slow: (ms) => { slow = ms; },
