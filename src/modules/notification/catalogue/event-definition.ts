@@ -29,4 +29,11 @@ export const PUSH: ChannelSet = ['PUSH'];
 export const PUSH_IN_APP: ChannelSet = ['PUSH', 'IN_APP'];
 export const IN_APP: ChannelSet = ['IN_APP'];
 export const PUSH_SMS: ChannelSet = ['PUSH', 'SMS'];
+export const PUSH_SMS_IN_APP: ChannelSet = ['PUSH', 'SMS', 'IN_APP'];
 export const PUSH_SMS_EMAIL: ChannelSet = ['PUSH', 'SMS', 'EMAIL'];
+export const PUSH_SMS_EMAIL_IN_APP: ChannelSet = [
+  'PUSH',
+  'SMS',
+  'EMAIL',
+  'IN_APP',
+];

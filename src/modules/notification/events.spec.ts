@@ -36,11 +36,20 @@ describe('the spec chapter 9 matrix', () => {
     expect(channelsFor('offer.created', 'ADMIN')).toEqual([]);
   });
 
+  it('lists a confirmed and a failed payment on the notifications page', () => {
+    expect(channelsFor('booking.payment_failed', 'CUSTOMER')).toEqual([
+      'PUSH',
+      'SMS',
+      'IN_APP',
+    ]);
+  });
+
   it('matches the spec on booking confirmed — push, SMS and the invoice email', () => {
     expect(channelsFor('booking.confirmed', 'CUSTOMER')).toEqual([
       'PUSH',
       'SMS',
       'EMAIL',
+      'IN_APP',
     ]);
     expect(channelsFor('booking.confirmed', 'ADMIN')).toEqual(['IN_APP']);
   });

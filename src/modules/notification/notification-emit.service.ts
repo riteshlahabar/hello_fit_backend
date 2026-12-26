@@ -39,7 +39,12 @@ export class NotificationEmitService {
     input: EmitInput = {},
   ) {
     const { outbox, inApp } = await this.prepare(eventKey, input);
-    await this.write({ outbox, inApp });
+    // All of it or none: news half written would never be told again.
+    if (outbox.length > 0 && inApp.length > 0) {
+      await this.outbox.together((tx) => this.write({ outbox, inApp }, tx));
+    } else {
+      await this.write({ outbox, inApp });
+    }
 
     this.logger.debug(
       `emit ${eventKey}: ${outbox.length} queued, ${inApp.length} in-app`,

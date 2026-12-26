@@ -17,12 +17,17 @@ Logger.overrideLogger(false);
 const { s, db, w, stamp, made, ask, book, held, late, webhook, verify, left, told, remove } = await lateWorld();
 const NAME = `smoke_no_news_${stamp}`;
 const inMinutes = (minutes) => new Date(Date.now() + minutes * 60_000);
+/** The customer's notifications page: what it lists of one booking. */
+async function page({ code }, eventKey) {
+  const list = await s.call('GET', '/app/notifications?limit=100', undefined, 200, 'customer');
+  return list.data.filter((n) => n.eventKey === eventKey && n.body.includes(code)).map((n) => [n.title, n.deepLink]);
+}
 const paidStatus = async (booking) => (await left(booking)).booking;
 
-async function breakNews() {
+async function breakNews(table = 'notification_outbox') {
   await db.$executeRawUnsafe(`CREATE FUNCTION ${NAME}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
     IF NEW.user_id = '${w.customerUserId}' THEN RAISE EXCEPTION 'no notifications today'; END IF; RETURN NEW; END $$`);
-  await db.$executeRawUnsafe(`CREATE TRIGGER ${NAME} BEFORE INSERT ON notification_outbox FOR EACH ROW EXECUTE FUNCTION ${NAME}()`);
+  await db.$executeRawUnsafe(`CREATE TRIGGER ${NAME} BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ${NAME}()`);
 }
 const mendNews = () => db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${NAME}() CASCADE`);
 
@@ -53,6 +58,16 @@ try {
   await db.bookingSession.updateMany({ where: { bookingId: lateOne.id }, data: { cancelReason: 'by hand' } });
   await db.booking.update({ where: { id: lateOne.id }, data: { cancelReason: 'by hand' } });
 
+  s.section('on the notifications page');
+  s.check('confirmed', await page(fine, 'booking.confirmed'), [['Booking confirmed', `/bookings/${fine.code}`]]);
+  const both = await held(9);
+  await Promise.all([webhook(both), verify(both), webhook(both, 'again')]);
+  s.check('once, though webhook and verify both came', (await page(both, 'booking.confirmed')).length, 1);
+  const refused = await held(10);
+  const no = { bookingId: refused.id, gatewayOrderId: refused.orderId, gatewayPaymentId: `pay_bad_${stamp}`, signature: 'no', idempotencyKey: `bad-${stamp}` };
+  for (const n of [1, 2]) s.check(`not verified, try ${n}`, (await ask('/app/customer/payments/verify', no)).status, 400);
+  s.check('failed, once', await page(refused, 'booking.payment_failed'), [['Payment not completed', `/bookings/${refused.code}`]]);
+
   s.section('the news cannot be written');
   const [hook, app] = [await held(5), await held(6)];
   const wallet = await book();
@@ -76,9 +91,18 @@ try {
   await Promise.all([one.sweep(inMinutes(6)), two.sweep(inMinutes(6))]);
   s.check('each once, by two processes', await news(), [1, 1, 1, 1]);
   await one.sweep(inMinutes(7));
+  s.check('and on the page', [(await page(hook, 'booking.confirmed')).length, (await page(lateOne, 'booking.payment_failed')).length], [1, 1]);
   s.check('and never again', [await news(), await told(fine, 'booking.confirmed')], [[1, 1, 1, 1], 1]);
   const { body } = await db.notificationOutbox.findFirst({ where: { eventKey: 'booking.payment_failed', channel: 'PUSH', body: { contains: lateOne.code }, userId: w.customerUserId } });
   s.check('with the reason', body.includes('after this booking was cancelled'), true);
+
+  s.section('only half of it could be written');
+  const half = await held(11);
+  await breakNews('in_app_notifications');
+  s.check('settled, and nothing written', [await webhook(half), await paidStatus(half), await told(half, 'booking.confirmed')], [201, 'PAID', 0]);
+  await mendNews();
+  await one.sweep(inMinutes(6));
+  s.check('told later, all of it, once', [await told(half, 'booking.confirmed'), (await page(half, 'booking.confirmed')).length], [1, 1]);
 
   s.section('nothing to say');
   const off = await held(8);

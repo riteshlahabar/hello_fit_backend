@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { QUEUED_TRANSACTION } from '../../prisma/advisory-lock';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type {
@@ -23,6 +24,10 @@ export class NotificationRepository {
     db: Pick<Prisma.TransactionClient, 'notificationOutbox'> = this.prisma,
   ) {
     return db.notificationOutbox.createMany({ data: rows });
+  }
+
+  together(write: (tx: Prisma.TransactionClient) => Promise<void>) {
+    return this.prisma.$transaction(write, QUEUED_TRANSACTION);
   }
 
   /** Everything due, oldest first. The dispatch cron's only query. */

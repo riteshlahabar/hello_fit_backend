@@ -56,10 +56,11 @@ await withPayoutFixture(async (fx) => {
     check('every event is listed', events?.meta?.count >= 30, true);
 
     const confirmed = events?.data?.find((e) => e.eventKey === 'booking.confirmed');
-    check('booking.confirmed routes push+SMS+email to the customer', confirmed?.channels?.customer, [
+    check('booking.confirmed routes push+SMS+email+in-app to the customer', confirmed?.channels?.customer, [
       'PUSH',
       'SMS',
       'EMAIL',
+      'IN_APP',
     ]);
     check('and in-app to the admin', confirmed?.channels?.admin, ['IN_APP']);
     check('it declares its placeholders', confirmed?.variables?.includes('bookingCode'), true);

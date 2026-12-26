@@ -3,7 +3,8 @@ import {
   PUSH,
   PUSH_IN_APP,
   PUSH_SMS,
-  PUSH_SMS_EMAIL,
+  PUSH_SMS_EMAIL_IN_APP,
+  PUSH_SMS_IN_APP,
   type EventDefinition,
 } from './event-definition';
 
@@ -18,13 +19,13 @@ export const BOOKING_EVENTS = {
   'booking.confirmed': {
     description: 'Payment succeeded and the booking is confirmed',
     variables: ['bookingCode', 'sessionDate', 'fromTime', 'invoiceNo'],
-    customer: PUSH_SMS_EMAIL,
+    customer: PUSH_SMS_EMAIL_IN_APP,
     admin: IN_APP,
   },
   'booking.payment_failed': {
     description: 'Payment failed or the slot hold expired',
     variables: ['bookingCode', 'reason'],
-    customer: PUSH_SMS,
+    customer: PUSH_SMS_IN_APP,
     admin: IN_APP,
   },
 
