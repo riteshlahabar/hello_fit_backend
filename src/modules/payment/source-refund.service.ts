@@ -21,9 +21,19 @@ export class SourceRefundService {
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
   ) {}
 
-  async send(refundId: string, bookingId: string, amount: number): Promise<void> {
+  /** `paidWith` when the caller knows which payment, not just the latest. */
+  async send(
+    refundId: string,
+    bookingId: string,
+    amount: number,
+    paidWith?: string,
+  ): Promise<void> {
     const payment = await this.prisma.payment.findFirst({
-      where: { bookingId, status: 'CAPTURED', gatewayPaymentId: { not: null } },
+      where: {
+        bookingId,
+        status: 'CAPTURED',
+        gatewayPaymentId: paidWith ?? { not: null },
+      },
       orderBy: { paidAt: 'desc' },
       select: { gatewayPaymentId: true },
     });

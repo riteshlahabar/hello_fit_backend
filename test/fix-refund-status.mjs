@@ -42,7 +42,8 @@ const owed = () => db.$queryRaw`
   WHERE b.payment_status IN ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED')
     AND s.status IN ('CANCELLED_BY_ADMIN', 'CANCELLED_BY_TEACHER', 'NO_SHOW_TEACHER')
     AND s.session_value > 0
-    AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.session_id = s.id
+    -- A payment that came too late is refunded whole, on no session.
+    AND NOT EXISTS (SELECT 1 FROM refunds r WHERE (r.session_id = s.id OR (r.booking_id = b.id AND r.session_id IS NULL))
                     AND r.status NOT IN ('FAILED', 'REJECTED'))
   GROUP BY b.id ORDER BY b.created_at`;
 

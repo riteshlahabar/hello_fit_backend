@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { addOrRestore } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PAID_AFTER_CANCEL } from '../booking/late-payment';
 import { PAID_STATUSES } from '../booking/paid-status';
 import type { Prisma } from '../../generated/prisma/client';
 
@@ -118,7 +119,8 @@ export class CouponRepository {
    * (`AdminCancelService`, CouponService.release). Such a booking stays unpaid
    * with all its sessions `CANCELLED_BY_ADMIN`. A hold that ran out leaves the
    * same sessions but is `FAILED`, and gives nothing back; nor does a
-   * customer's own cancel.
+   * customer's own cancel. Money that still came for the cancelled booking and
+   * went straight back does not use the coupon again.
    */
   countRedemptionsBy(couponId: string, customerId: string) {
     return this.prisma.booking.count({
@@ -127,8 +129,11 @@ export class CouponRepository {
         customerId,
         deletedAt: null,
         NOT: {
-          paymentStatus: { notIn: [...PAID_STATUSES, 'FAILED'] },
           sessions: { every: { status: 'CANCELLED_BY_ADMIN' } },
+          OR: [
+            { paymentStatus: { notIn: [...PAID_STATUSES, 'FAILED'] } },
+            { refunds: { some: { slabApplied: PAID_AFTER_CANCEL } } },
+          ],
         },
       },
     });

@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { AdminBookingsService } from './admin-bookings.service';
 import { BookingCreateService } from './booking-create.service';
 import { BookingPaymentService } from './booking-payment.service';
+import { BookingReviveService } from './booking-revive.service';
 import { BookingQuoteService } from './booking-quote.service';
 import { CustomerBookingsService } from './customer-bookings.service';
 import type { PaidSession } from './mark-paid';
+import type { Prisma } from '../../generated/prisma/client';
 import type { CreateBookingDto, QuoteBookingDto } from './dto/booking.dto';
 import type { ListBookingsQueryDto } from './dto/admin-booking.dto';
 
@@ -18,6 +20,7 @@ export class BookingService {
     private readonly quotes: BookingQuoteService,
     private readonly creates: BookingCreateService,
     private readonly payments: BookingPaymentService,
+    private readonly revival: BookingReviveService,
     private readonly customerSide: CustomerBookingsService,
     private readonly adminSide: AdminBookingsService,
   ) {}
@@ -50,6 +53,10 @@ export class BookingService {
     invoiceNo?: string,
   ) {
     return this.payments.offerPaidSessions(booking, sessions, invoiceNo);
+  }
+
+  reviveReleased(tx: Prisma.TransactionClient, bookingId: string) {
+    return this.revival.revive(tx, bookingId);
   }
 
   listForCustomer(

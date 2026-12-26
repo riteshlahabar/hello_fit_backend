@@ -5,6 +5,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { BookingService } from '../booking/booking.service';
 import { markBookingPaid } from '../booking/mark-paid';
 import { InvoiceService } from './invoice.service';
+import { LatePaymentService } from './late-payment.service';
 import { BY_SYSTEM, alreadyPaid } from './payment-claim';
 import { PaymentRepository } from './payment.repository';
 
@@ -19,6 +20,7 @@ export class PaymentSettlementService {
     private readonly repo: PaymentRepository,
     private readonly booking: BookingService,
     private readonly invoices: InvoiceService,
+    private readonly late: LatePaymentService,
   ) {}
 
   /**
@@ -28,6 +30,9 @@ export class PaymentSettlementService {
    *
    * Payment and booking are each claimed by a conditional update, so the two
    * callers arriving together settle once.
+   *
+   * Nothing left to confirm: the money goes back instead, once for the same
+   * reason (`late-payment.service.ts`), and the answer says `refunded`.
    */
   async settle(input: {
     paymentId: string;
@@ -53,6 +58,9 @@ export class PaymentSettlementService {
       });
       if (captured.count === 0) return 'REPLAY' as const;
 
+      const refund = await this.late.refuseIfGone(tx, booking.id);
+      if (refund) return { kind: 'LATE' as const, refund };
+
       // Paid another way meanwhile. The gateway has the money, so the capture
       // above is kept as a record; there is no second invoice.
       const sessions = await markBookingPaid(tx, booking.id, BY_SYSTEM);
@@ -65,7 +73,7 @@ export class PaymentSettlementService {
         total: Number(booking.payable),
       });
 
-      return { invoice, sessions };
+      return { kind: 'PAID' as const, invoice, sessions };
     }, QUEUED_TRANSACTION);
 
     if (settled === 'REPLAY') {
@@ -81,6 +89,15 @@ export class PaymentSettlementService {
         `Payment ${input.paymentId} was captured for ${booking.code}, which was already paid — it needs refunding by hand`,
       );
       throw alreadyPaid();
+    }
+
+    if (settled.kind === 'LATE') {
+      await this.late.sendBack(booking, settled.refund, input.gatewayPaymentId);
+      return {
+        paymentId: input.paymentId,
+        status: 'CAPTURED' as const,
+        refunded: true,
+      };
     }
 
     const { invoice } = settled;

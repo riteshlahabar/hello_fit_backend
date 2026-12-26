@@ -17,8 +17,12 @@ describe('CouponRepository.countRedemptionsBy', () => {
         deletedAt: null,
         NOT: {
           // Paid, refunded and expired holds stay used, as in `usedCount`.
-          paymentStatus: { notIn: ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED'] },
           sessions: { every: { status: 'CANCELLED_BY_ADMIN' } },
+          OR: [
+            { paymentStatus: { notIn: ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED'] } },
+            // Its money came after the cancel and went back.
+            { refunds: { some: { slabApplied: 'PAID_AFTER_CANCEL' } } },
+          ],
         },
       },
     });

@@ -22,6 +22,14 @@ export const wasPaid = (status: PaymentStatus): boolean =>
  * a package with one session refunded would ask for its money again. They are
  * told `PAID`, as before refunds had a status; the refund itself is on
  * `GET app/customer/refunds`.
+ *
+ * One paid too late never became a booking, so its refund does not make it a
+ * paid one: it stays `FAILED`, "not paid in time", as it was before the money.
  */
-export const customerPaymentStatus = (status: PaymentStatus): PaymentStatus =>
-  wasPaid(status) ? 'PAID' : status;
+export const customerPaymentStatus = (
+  status: PaymentStatus,
+  isLateRefund = false,
+): PaymentStatus => {
+  if (isLateRefund) return 'FAILED';
+  return wasPaid(status) ? 'PAID' : status;
+};

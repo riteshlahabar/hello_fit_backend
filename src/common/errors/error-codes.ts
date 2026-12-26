@@ -90,6 +90,8 @@ export const ErrorCode = {
   // Payments
   /** The gateway holds the money but has not captured it yet: ask again later. */
   PAYMENT_PENDING: 'PAYMENT_PENDING',
+  /** The money came too late to book anything, and all of it goes back. */
+  PAYMENT_REFUNDED: 'PAYMENT_REFUNDED',
 
   // Payouts
   /** The requested payout status is not reachable from the current one. */

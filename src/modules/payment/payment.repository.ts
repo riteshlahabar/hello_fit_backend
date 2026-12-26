@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type { PaymentState } from '../../generated/prisma/enums';
+import { LATE_REFUND } from '../booking/late-payment';
 
 /** The payment and booking queries that run outside a transaction. */
 @Injectable()
@@ -61,6 +62,14 @@ export class PaymentRepository {
         bookingId,
         gatewayOrderId,
       },
+    });
+  }
+
+  /** The refund of a payment that came too late, when this booking had one. */
+  async findLateRefund(bookingId: string) {
+    return this.prisma.refund.findFirst({
+      where: { bookingId, ...LATE_REFUND },
+      select: { slabApplied: true, amount: true },
     });
   }
 

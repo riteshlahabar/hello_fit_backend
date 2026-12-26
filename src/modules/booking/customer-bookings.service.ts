@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { todayCalendar } from '../../common/dates/calendar';
 import { QuestionAnswerService } from '../questionnaire/question-answer.service';
+import { ITS_LATE_REFUND } from './late-payment';
 import { customerPaymentStatus } from './paid-status';
 import { withCustomerCodes } from './session-codes';
 
@@ -60,6 +61,7 @@ export class CustomerBookingsService {
         createdAt: true,
         // Present only when a payment raised one: "View receipt" needs it.
         invoices: { select: { id: true }, take: 1 },
+        refunds: ITS_LATE_REFUND,
         service: {
           select: { id: true, name: true, durationMin: true, categoryId: true },
         },
@@ -95,9 +97,9 @@ export class CustomerBookingsService {
     });
 
     return this.questionnaire.withAnswersDue(
-      bookings.map((booking) => ({
+      bookings.map(({ refunds: late, ...booking }) => ({
         ...booking,
-        paymentStatus: customerPaymentStatus(booking.paymentStatus),
+        paymentStatus: customerPaymentStatus(booking.paymentStatus, late.length > 0),
         sessions: booking.sessions.map(withCustomerCodes),
       })),
     );
@@ -125,6 +127,7 @@ export class CustomerBookingsService {
           },
         },
         addons: { include: { addon: { select: { name: true } } } },
+        refunds: ITS_LATE_REFUND,
       },
     });
 
@@ -139,9 +142,10 @@ export class CustomerBookingsService {
     const afterBookingAnswered =
       await this.questionnaire.afterBookingAnswered(booking.id);
 
+    const { refunds: late, ...shown } = booking;
     return {
-      ...booking,
-      paymentStatus: customerPaymentStatus(booking.paymentStatus),
+      ...shown,
+      paymentStatus: customerPaymentStatus(booking.paymentStatus, late.length > 0),
       sessions: booking.sessions.map(withCustomerCodes),
       afterBookingAnswered,
     };

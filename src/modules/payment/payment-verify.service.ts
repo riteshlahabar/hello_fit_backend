@@ -13,10 +13,18 @@ import {
   type PaymentGateway,
 } from './gateway/payment-gateway';
 import { orderIdempotencyKey } from './idempotency-key';
-import { notVerified, stillBeingConfirmed } from './payment-claim';
+import { notVerified, paidTooLate, stillBeingConfirmed } from './payment-claim';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentRepository } from './payment.repository';
 import { UnpaidBookingService } from './unpaid-booking.service';
+
+export interface ReportedPayment {
+  bookingId: string;
+  gatewayOrderId: string;
+  gatewayPaymentId: string;
+  signature: string;
+  idempotencyKey?: string;
+}
 
 /** Confirming a payment the client reports. */
 @Injectable()
@@ -39,17 +47,19 @@ export class PaymentVerifyService {
    * original result — the refusal too — instead of charging or confirming
    * twice. The webhook does the same work, so whichever arrives first wins and
    * the other is a no-op.
+   *
+   * Whoever settled it, a payment that came too late for its booking is not a
+   * confirmation: the customer is told that the money goes back.
    */
-  async verifyPayment(
-    customerId: string,
-    input: {
-      bookingId: string;
-      gatewayOrderId: string;
-      gatewayPaymentId: string;
-      signature: string;
-      idempotencyKey?: string;
-    },
-  ) {
+  async verifyPayment(customerId: string, input: ReportedPayment) {
+    const result = await this.confirm(customerId, input);
+
+    const late = await this.repo.findLateRefund(input.bookingId);
+    if (late) throw paidTooLate(late);
+    return result;
+  }
+
+  private async confirm(customerId: string, input: ReportedPayment) {
     const idempotencyKey =
       input.idempotencyKey &&
       orderIdempotencyKey(input.gatewayOrderId, input.idempotencyKey);
@@ -71,7 +81,7 @@ export class PaymentVerifyService {
       }
     }
 
-    const booking = await this.unpaid.requireUnpaidBooking(
+    const booking = await this.unpaid.requirePayable(
       customerId,
       input.bookingId,
     );

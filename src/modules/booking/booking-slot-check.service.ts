@@ -21,7 +21,7 @@ export class BookingSlotCheckService {
    */
   async assertTeacherFree(
     tx: Prisma.TransactionClient,
-    dto: CreateBookingDto,
+    dto: Pick<CreateBookingDto, 'instructorId'>,
     serviceId: string,
     addressId: string,
     occurrences: Occurrence[],

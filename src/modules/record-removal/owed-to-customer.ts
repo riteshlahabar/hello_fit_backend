@@ -1,4 +1,5 @@
 import { paidForSession, toPaise, toRupees } from '../booking/paid-share';
+import { LATE_REFUND } from '../booking/late-payment';
 import { wasPaid } from '../booking/paid-status';
 import { earlierRefunds, refundable } from '../payment/refund-limit';
 import type { Prisma } from '../../generated/prisma/client';
@@ -31,7 +32,7 @@ export async function owedToCustomer(
       },
     },
   });
-  if (!wasPaid(booking.paymentStatus)) return 0;
+  if (!wasPaid(booking.paymentStatus)) return lateMoneyOwed(tx, bookingId);
 
   const refunds = await earlierRefunds(tx, bookingId);
   let owed = 0;
@@ -45,4 +46,16 @@ export async function owedToCustomer(
   }
 
   return toRupees(owed);
+}
+
+/** Money that came too late for the booking and has not gone back yet. */
+async function lateMoneyOwed(
+  tx: Prisma.TransactionClient,
+  bookingId: string,
+): Promise<number> {
+  const { _sum } = await tx.refund.aggregate({
+    where: { bookingId, ...LATE_REFUND, status: { not: 'COMPLETED' } },
+    _sum: { amount: true },
+  });
+  return Number(_sum.amount ?? 0);
 }

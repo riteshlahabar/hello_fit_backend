@@ -2,7 +2,7 @@ import { customerPaymentStatus, wasPaid } from '../booking/paid-status';
 import { planAdminCancel, type CancellableBooking } from './admin-cancel.plan';
 import { DEFAULT_SETTINGS } from '../settings/settings.defaults';
 import { refundable } from './refund-limit';
-import { statusAfterRefunds } from './refund-status';
+import { statusAfterRefunds, updateRefundStatus } from './refund-status';
 import { shownStateOf } from './shown-payment-state';
 
 const slabs = DEFAULT_SETTINGS.refundSlabs;
@@ -86,11 +86,35 @@ describe('who is told what', () => {
     expect(wasPaid('FAILED')).toBe(false);
     expect(customerPaymentStatus('PARTIALLY_REFUNDED')).toBe('PAID');
     expect(customerPaymentStatus('UNPAID')).toBe('UNPAID');
+    // Paid too late and sent back: there never was a booking.
+    expect(customerPaymentStatus('REFUNDED', true)).toBe('FAILED');
   });
 
   it('splits a captured payment by its booking', () => {
     expect(shownStateOf('CAPTURED', 'PAID')).toBe('CAPTURED');
     expect(shownStateOf('CAPTURED', 'REFUNDED')).toBe('REFUNDED');
     expect(shownStateOf('FAILED', 'REFUNDED')).toBe('FAILED');
+  });
+});
+
+describe('updateRefundStatus of a booking paid too late', () => {
+  const after = (refunded: number | null) => {
+    const update = jest.fn();
+    const tx = {
+      booking: {
+        findUniqueOrThrow: () => Promise.resolve({ payable: '944', paymentStatus: 'FAILED' }),
+        update,
+      },
+      refund: { aggregate: () => Promise.resolve({ _sum: { amount: refunded } }) },
+    };
+    return updateRefundStatus(tx as never, 'booking-1').then((status) => ({ status, writes: update.mock.calls.length }));
+  };
+
+  it('is never paid while the gateway still has the money, or refused', async () => {
+    await expect(after(null)).resolves.toEqual({ status: 'FAILED', writes: 0 });
+  });
+
+  it('is refunded once it went back', async () => {
+    await expect(after(944)).resolves.toEqual({ status: 'REFUNDED', writes: 1 });
   });
 });

@@ -20,6 +20,13 @@ const LOST: readonly SessionStatus[] = [
   'NO_SHOW_TEACHER',
 ];
 
+/** Called off by somebody, before it could take place. */
+const CALLED_OFF: readonly SessionStatus[] = [
+  'CANCELLED_BY_CUSTOMER',
+  'CANCELLED_BY_TEACHER',
+  'CANCELLED_BY_ADMIN',
+];
+
 const ENDED: readonly SessionStatus[] = [COMPLETED, ...LOST];
 
 export interface SessionCounts {
@@ -37,6 +44,12 @@ export interface SessionCounts {
 /** Whether a session is still to be delivered. */
 export const isSessionLeft = (status: string): boolean =>
   !(ENDED as readonly string[]).includes(status);
+
+/** Nothing of the booking is left, done or missed: there is nothing to pay for. */
+export const isCancelledWhole = (
+  sessions: ReadonlyArray<{ status: string }>,
+): boolean =>
+  sessions.every((s) => (CALLED_OFF as readonly string[]).includes(s.status));
 
 export function countSessions(
   sessions: ReadonlyArray<{ status: string }>,

@@ -27,7 +27,9 @@ function world(answer: Partial<GatewayPaymentDetails>, row = {}) {
     status: 'CREATED',
     ...row,
   };
+  const late: { refund: object | null } = { refund: null };
   const repo = {
+    findLateRefund: jest.fn(() => Promise.resolve(late.refund)),
     findReplay: jest.fn((customerId: string, _booking: string, key: string) =>
       Promise.resolve(
         customerId === 'owner' && payment.idempotencyKey === key
@@ -44,7 +46,7 @@ function world(answer: Partial<GatewayPaymentDetails>, row = {}) {
     }),
   };
   const unpaid = {
-    requireUnpaidBooking: jest.fn((customerId: string, id: string) =>
+    requirePayable: jest.fn((customerId: string, id: string) =>
       customerId === 'owner'
         ? Promise.resolve({ id })
         : Promise.reject(new Error('Booking not found')),
@@ -72,7 +74,7 @@ function world(answer: Partial<GatewayPaymentDetails>, row = {}) {
     notifier as never,
     gateway as never,
   );
-  return { service, payment, settlement, notifier, gateway };
+  return { service, payment, late, settlement, notifier, gateway };
 }
 
 describe('PaymentVerifyService', () => {
@@ -152,6 +154,27 @@ describe('PaymentVerifyService', () => {
       expect(w.notifier.paymentFailed).not.toHaveBeenCalled();
     },
   );
+
+  it('says the money goes back when it came too late, a repeat too', async () => {
+    const w = world({ status: 'CAPTURED' });
+    w.settlement.settle.mockImplementationOnce(() => {
+      Object.assign(w.payment, { status: 'CAPTURED', idempotencyKey: STORED_KEY });
+      w.late.refund = { slabApplied: 'PAID_AFTER_HOLD', amount: '944' };
+      return Promise.resolve({ status: 'CAPTURED', refunded: true });
+    });
+    for (let n = 0; n < 2; n += 1) {
+      await expect(
+        w.service.verifyPayment('owner', REPORT),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'PAYMENT_REFUNDED',
+          message: expect.stringContaining('₹944.00 will be sent back'),
+        },
+      });
+    }
+    expect(w.settlement.settle).toHaveBeenCalledTimes(1);
+  });
 
   it("does not answer for another customer's key", async () => {
     const w = world(

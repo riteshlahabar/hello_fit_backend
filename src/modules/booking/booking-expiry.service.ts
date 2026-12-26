@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BookingNotifications } from './booking.notifications';
+import { HOLD_RAN_OUT } from './late-payment';
 
 /**
  * Releases slots held by bookings that were never paid for (spec 3.1 step 10:
@@ -48,7 +49,7 @@ export class BookingExpiryService {
           where: { id: booking.id, paymentStatus: 'UNPAID' },
           data: {
             paymentStatus: 'FAILED',
-            cancelReason: 'Payment not completed within the hold window',
+            cancelReason: HOLD_RAN_OUT,
             holdExpiresAt: null,
           },
         });
@@ -58,7 +59,7 @@ export class BookingExpiryService {
           where: { bookingId: booking.id, status: 'PENDING_PAYMENT' },
           data: {
             status: 'CANCELLED_BY_ADMIN',
-            cancelReason: 'Payment not completed within the hold window',
+            cancelReason: HOLD_RAN_OUT,
           },
         });
 

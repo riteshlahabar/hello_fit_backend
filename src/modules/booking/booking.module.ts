@@ -12,6 +12,7 @@ import { BookingExpiryService } from './booking-expiry.service';
 import { BookingNotifications } from './booking.notifications';
 import { BookingPaymentService } from './booking-payment.service';
 import { BookingQuoteService } from './booking-quote.service';
+import { BookingReviveService } from './booking-revive.service';
 import { BookingService } from './booking.service';
 import { BookingSlotCheckService } from './booking-slot-check.service';
 import { BookingWriterService } from './booking-writer.service';
@@ -35,6 +36,7 @@ import { PricingResolver } from './pricing.resolver';
     BookingSlotCheckService,
     BookingWriterService,
     BookingPaymentService,
+    BookingReviveService,
     CustomerBookingsService,
     AdminBookingsService,
     BookingExpiryService,
