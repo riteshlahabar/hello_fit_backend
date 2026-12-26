@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { EmitInput } from './emit-input';
+import type { EmitInput, PreparedNotification } from './emit-input';
 import type { NotificationEventKey } from './events';
 import { InAppNotificationService } from './in-app-notification.service';
 import { NotificationEmitService } from './notification-emit.service';
 import { NotificationPreferenceService } from './notification-preference.service';
+import type { Prisma } from '../../generated/prisma/client';
 import type { NotificationChannel } from '../../generated/prisma/enums';
 
 export type { EmitInput, EmitTarget } from './emit-input';
@@ -34,6 +35,18 @@ export class NotificationService {
     input: EmitInput = {},
   ) {
     return this.emitter.emit(eventKey, input);
+  }
+
+  /**
+   * For news that must not be lost: `prepare` it before the transaction, then
+   * `write` it inside, with the change it tells of.
+   */
+  prepare(eventKey: NotificationEventKey, input: EmitInput) {
+    return this.emitter.prepare(eventKey, input);
+  }
+
+  write(prepared: PreparedNotification, tx: Prisma.TransactionClient) {
+    return this.emitter.write(prepared, tx);
   }
 
   listInApp(userId: string, unreadOnly: boolean, page: number, limit: number) {

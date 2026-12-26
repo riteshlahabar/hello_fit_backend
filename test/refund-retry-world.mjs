@@ -58,7 +58,7 @@ export async function refundWorld() {
     );
     const tries = new OwnTries(db, settings);
     const gateway = new RazorpayGateway(config, new RazorpayClient(config));
-    const source = new SourceRefundService(tries, new RefundOutcomeService(db), settings, emitter, gateway);
+    const source = new SourceRefundService(tries, new RefundOutcomeService(db, emitter), settings, gateway);
     const canceller = new SessionCanceller(new WalletService(db), tries);
     return { tries, gateway, source, job: new RefundRetryService(tries, source), refunds: new RefundService(db, settings, canceller, source) };
   }

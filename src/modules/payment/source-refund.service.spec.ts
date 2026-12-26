@@ -24,21 +24,19 @@ function world(tried: Partial<RefundTry> | null = {}) {
   );
   const outcomes = {
     sent: jest.fn(),
-    failed: jest.fn().mockResolvedValue(true),
+    failed: jest.fn(),
   };
   const gateway = {
     refund: jest.fn().mockResolvedValue(MADE),
     findRefund: jest.fn().mockResolvedValue(null),
   };
-  const emit = jest.fn();
   const service = new SourceRefundService(
     { claim } as never,
     outcomes as never,
     { get: () => DEFAULT_SETTINGS.refundRetry } as never,
-    { emit } as never,
     gateway as never,
   );
-  return { service, claim, outcomes, gateway, emit };
+  return { service, claim, outcomes, gateway };
 }
 
 describe('SourceRefundService', () => {
@@ -76,33 +74,15 @@ describe('SourceRefundService', () => {
     expect(w.outcomes.failed).not.toHaveBeenCalled();
   });
 
-  it('tells the admins when it gives up, not while it will try again', async () => {
-    const w = world();
-    w.gateway.refund.mockRejectedValueOnce(new RefundRefused('No', false));
-    await w.service.send('r1');
-    expect(w.emit).not.toHaveBeenCalled();
-    w.gateway.refund.mockRejectedValueOnce(FINAL);
-    await w.service.send('r1');
-    expect(w.emit).toHaveBeenCalledWith(
-      'refund.failed',
-      expect.objectContaining({ admin: { permission: 'finance:edit' } }),
-    );
-  });
-
-  it('tells nobody when its word came too late', async () => {
-    const w = world();
-    w.gateway.refund.mockRejectedValue(FINAL);
-    w.outcomes.failed.mockResolvedValue(false);
-    await w.service.send('r1');
-    expect(w.emit).not.toHaveBeenCalled();
-  });
-
   it('sends nothing past the last try, but looks', async () => {
     const w = world({ number: 8, stop: 'The last try was interrupted.' });
     await w.service.retry('r1', new Date());
     expect(w.gateway.findRefund).toHaveBeenCalled();
     expect(w.gateway.refund).not.toHaveBeenCalled();
-    expect(w.emit).toHaveBeenCalled();
+    expect(w.outcomes.failed).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ nextTryAt: null }),
+    );
   });
 
   it('takes a refund the gateway could not carry out as failed for good', async () => {

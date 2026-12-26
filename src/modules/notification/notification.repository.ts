@@ -18,8 +18,11 @@ export class NotificationRepository {
    * event fanning out to three audiences on four channels is a dozen rows and
    * this sits on the request path of a booking.
    */
-  enqueue(rows: Prisma.NotificationOutboxUncheckedCreateInput[]) {
-    return this.prisma.notificationOutbox.createMany({ data: rows });
+  enqueue(
+    rows: Prisma.NotificationOutboxUncheckedCreateInput[],
+    db: Pick<Prisma.TransactionClient, 'notificationOutbox'> = this.prisma,
+  ) {
+    return db.notificationOutbox.createMany({ data: rows });
   }
 
   /** Everything due, oldest first. The dispatch cron's only query. */

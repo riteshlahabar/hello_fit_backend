@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { EmitInput, EmitTarget } from './emit-input';
+import type {
+  EmitInput,
+  EmitTarget,
+  PreparedNotification,
+} from './emit-input';
 import {
   ALL_EVENTS_SENTINEL,
   channelsFor,
@@ -34,12 +38,35 @@ export class NotificationEmitService {
     eventKey: NotificationEventKey | (string & {}),
     input: EmitInput = {},
   ) {
+    const { outbox, inApp } = await this.prepare(eventKey, input);
+    await this.write({ outbox, inApp });
+
+    this.logger.debug(
+      `emit ${eventKey}: ${outbox.length} queued, ${inApp.length} in-app`,
+    );
+    return { queued: outbox.length, inApp: inApp.length };
+  }
+
+  /** With a `tx`, the news is written if and only if what it tells of is. */
+  async write(
+    { outbox, inApp }: PreparedNotification,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (outbox.length > 0) await this.outbox.enqueue(outbox, tx);
+    if (inApp.length > 0) await this.inApp.createInApp(inApp, tx);
+  }
+
+  /** Reads only, so that it can be done before a transaction opens. */
+  async prepare(
+    eventKey: NotificationEventKey | (string & {}),
+    input: EmitInput = {},
+  ): Promise<PreparedNotification> {
     const def = eventDefinition(eventKey);
     if (!def) {
       // A typo in an event key is a programming error, but it must not take a
       // booking down with it. Loud log, no throw.
       this.logger.error(`emit() called with unknown event key: ${eventKey}`);
-      return { queued: 0, inApp: 0 };
+      return { outbox: [], inApp: [] };
     }
 
     const outbox: Prisma.NotificationOutboxUncheckedCreateInput[] = [];
@@ -138,12 +165,6 @@ export class NotificationEmitService {
       }
     }
 
-    if (outbox.length > 0) await this.outbox.enqueue(outbox);
-    if (inApp.length > 0) await this.inApp.createInApp(inApp);
-
-    this.logger.debug(
-      `emit ${eventKey}: ${outbox.length} queued, ${inApp.length} in-app`,
-    );
-    return { queued: outbox.length, inApp: inApp.length };
+    return { outbox, inApp };
   }
 }

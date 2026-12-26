@@ -7,8 +7,11 @@ import type { Prisma } from '../../generated/prisma/client';
 export class InAppNotificationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  createInApp(rows: Prisma.InAppNotificationUncheckedCreateInput[]) {
-    return this.prisma.inAppNotification.createMany({ data: rows });
+  createInApp(
+    rows: Prisma.InAppNotificationUncheckedCreateInput[],
+    db: Pick<Prisma.TransactionClient, 'inAppNotification'> = this.prisma,
+  ) {
+    return db.inAppNotification.createMany({ data: rows });
   }
 
   async listInApp(userId: string, unreadOnly: boolean, skip: number, take: number) {

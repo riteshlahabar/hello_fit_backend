@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { NotificationService } from '../notification/notification.service';
 import { SettingsService } from '../settings/settings.service';
 import {
   PAYMENT_GATEWAY,
@@ -10,9 +9,6 @@ import {
 import { RefundOutcomeService } from './refund-outcome.service';
 import { GATEWAY_FAILED, failedTry } from './refund-retry';
 import { RefundTriesService, type RefundTry } from './refund-tries.service';
-
-/** Whoever may mark a booking paid may handle money that did not go back. */
-const HANDLES_PAYMENTS = 'finance:edit';
 
 /**
  * Sends a recorded refund back to the card or UPI it was paid with.
@@ -29,7 +25,6 @@ export class SourceRefundService {
     private readonly tries: RefundTriesService,
     private readonly outcomes: RefundOutcomeService,
     private readonly settings: SettingsService,
-    private readonly notifications: NotificationService,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway,
   ) {}
 
@@ -102,26 +97,12 @@ export class SourceRefundService {
       this.settings.get('refundRetry'),
       now,
     );
-    const isRecorded = await this.outcomes.failed(tried, outcome);
     this.logError(
       `Refund ${tried.refundId}, try ${tried.number}: ${outcome.reason}`,
       error,
     );
-    if (!isRecorded || outcome.nextTryAt) return;
-
-    // Only the try that ended it gets here, so they are told once.
-    try {
-      await this.notifications.emit('refund.failed', {
-        admin: { permission: HANDLES_PAYMENTS },
-        data: {
-          bookingCode: tried.bookingCode,
-          amount: tried.amount.toFixed(2),
-          reason: outcome.reason,
-        },
-      });
-    } catch (unsent) {
-      this.logError(`Nobody was told of refund ${tried.refundId}`, unsent);
-    }
+    // Could not be recorded: it counts as interrupted, and is tried again.
+    await this.outcomes.failed(tried, outcome);
   }
 
   private logError(text: string, error: unknown): void {

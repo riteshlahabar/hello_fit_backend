@@ -1,3 +1,11 @@
+import type { Prisma } from '../../generated/prisma/client';
+
+/** One event, rendered: the rows that tell of it. */
+export interface PreparedNotification {
+  outbox: Prisma.NotificationOutboxUncheckedCreateInput[];
+  inApp: Prisma.InAppNotificationUncheckedCreateInput[];
+}
+
 /** Who should hear about an event. At least one field must be set. */
 export interface EmitTarget {
   /** `User.id` directly. */
