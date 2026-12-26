@@ -1,0 +1,98 @@
+/**
+ * A payment is settled whether or not its news can be written, and the
+ * customer is told as soon as it can be (26-12-2026).
+ *
+ * While "broken", a trigger refuses this suite's own customer any
+ * notification. It names that one user, and goes with the suite.
+ *
+ *   npm run smoke:payment-news
+ */
+import { Logger } from '@nestjs/common';
+import { DEFAULT_SETTINGS } from '../dist/modules/settings/settings.defaults.js';
+import { lateWorld } from './late-payment-world.mjs';
+
+// What cannot be written is logged with its stack.
+Logger.overrideLogger(false);
+
+const { s, db, w, stamp, made, ask, book, held, late, webhook, verify, left, told, remove } = await lateWorld();
+const NAME = `smoke_no_news_${stamp}`;
+const inMinutes = (minutes) => new Date(Date.now() + minutes * 60_000);
+const paidStatus = async (booking) => (await left(booking)).booking;
+
+async function breakNews() {
+  await db.$executeRawUnsafe(`CREATE FUNCTION ${NAME}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    IF NEW.user_id = '${w.customerUserId}' THEN RAISE EXCEPTION 'no notifications today'; END IF; RETURN NEW; END $$`);
+  await db.$executeRawUnsafe(`CREATE TRIGGER ${NAME} BEFORE INSERT ON notification_outbox FOR EACH ROW EXECUTE FUNCTION ${NAME}()`);
+}
+const mendNews = () => db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${NAME}() CASCADE`);
+
+/** The job, as one API process has it, over this suite's bookings only. */
+async function job() {
+  const load = async (path, name) => (await import(`../dist/modules/${path}.js`))[name];
+  const make = async (path, name, ...args) => new (await load(path, name))(...args);
+  const n = 'notification/';
+  const emitter = await make(`${n}notification-emit.service`, 'NotificationEmitService',
+    await make(`${n}notification.repository`, 'NotificationRepository', db),
+    await make(`${n}in-app-notification.repository`, 'InAppNotificationRepository', db),
+    await make(`${n}notification-preference.repository`, 'NotificationPreferenceRepository', db),
+    await make(`${n}notification-recipient.service`, 'NotificationRecipientService', await make(`${n}notification-recipient.repository`, 'NotificationRecipientRepository', db)),
+    await make(`${n}notification-copy.service`, 'NotificationCopyService', await make(`${n}notification-template.repository`, 'NotificationTemplateRepository', db)));
+  const context = await make(`${n}notification-context.service`, 'NotificationContextService', db);
+  const Untold = await load('payment/untold-payment.repository', 'UntoldPaymentRepository');
+  class Own extends Untold {
+    async find(...args) { return (await super.find(...args)).filter((row) => made.includes(row.bookingId)); }
+  }
+  return make('payment/payment-news.service', 'PaymentNewsService', new Own(db),
+    await make('booking/booking.notifications', 'BookingNotifications', emitter, context), { get: (key) => DEFAULT_SETTINGS[key] });
+}
+
+try {
+  const fine = await held(3);
+  s.check('told at once', [await webhook(fine), await told(fine, 'booking.confirmed')], [201, 1]);
+  const lateOne = await late(4);
+  await db.bookingSession.updateMany({ where: { bookingId: lateOne.id }, data: { cancelReason: 'by hand' } });
+  await db.booking.update({ where: { id: lateOne.id }, data: { cancelReason: 'by hand' } });
+
+  s.section('the news cannot be written');
+  const [hook, app] = [await held(5), await held(6)];
+  const wallet = await book();
+  const wrong = await held(7);
+  await db.walletAccount.upsert({ where: { customerId: w.customerId }, create: { customerId: w.customerId, balance: 944 }, update: { balance: 944 } });
+  await breakNews();
+  s.check('the webhook is answered', [await webhook(hook), await paidStatus(hook)], [201, 'PAID']);
+  s.check('the verify too', [(await verify(app)).status, await paidStatus(app)], [201, 'PAID']);
+  s.check('and the wallet', [(await ask('/app/customer/payments/wallet', { bookingId: wallet.id })).status, await paidStatus(wallet)], [201, 'PAID']);
+  s.check('one paid too late goes back', [await webhook(lateOne), (await left(lateOne)).refunds], [201, ['944 SOURCE COMPLETED PAID_AFTER_CANCEL']]);
+  s.check('one that proves nothing is refused as ever', (await ask('/app/customer/payments/verify', { bookingId: wrong.id, gatewayOrderId: wrong.orderId, gatewayPaymentId: `pay_no_${stamp}`, signature: 'no' })).status, 400);
+
+  s.section('told later');
+  const news = async () => [await told(hook, 'booking.confirmed'), await told(app, 'booking.confirmed'), await told(wallet, 'booking.confirmed'), await told(lateOne, 'booking.payment_failed')];
+  const [one, two] = [await job(), await job()];
+  await one.sweep(inMinutes(6));
+  s.check('not while it still cannot be', await news(), [0, 0, 0, 0]);
+  await mendNews();
+  await one.sweep(inMinutes(4));
+  s.check('not before 5 minutes', await news(), [0, 0, 0, 0]);
+  await Promise.all([one.sweep(inMinutes(6)), two.sweep(inMinutes(6))]);
+  s.check('each once, by two processes', await news(), [1, 1, 1, 1]);
+  await one.sweep(inMinutes(7));
+  s.check('and never again', [await news(), await told(fine, 'booking.confirmed')], [[1, 1, 1, 1], 1]);
+  const { body } = await db.notificationOutbox.findFirst({ where: { eventKey: 'booking.payment_failed', channel: 'PUSH', body: { contains: lateOne.code }, userId: w.customerUserId } });
+  s.check('with the reason', body.includes('after this booking was cancelled'), true);
+
+  s.section('nothing to say');
+  const off = await held(8);
+  await webhook(off);
+  await db.notificationOutbox.deleteMany({ where: { userId: w.customerUserId, body: { contains: off.code } } });
+  await db.bookingSession.updateMany({ where: { bookingId: off.id }, data: { status: 'CANCELLED_BY_ADMIN' } });
+  await one.sweep(inMinutes(6));
+  s.check('a booking cancelled since', await told(off, 'booking.confirmed'), 0);
+  await db.bookingSession.updateMany({ where: { bookingId: off.id }, data: { status: 'CONFIRMED' } });
+  await one.sweep(inMinutes(60 * 25));
+  s.check('a payment of the day before', await told(off, 'booking.confirmed'), 0);
+} finally {
+  await mendNews();
+  await remove();
+}
+
+s.done();

@@ -18,6 +18,7 @@ import { InvoiceService } from './invoice.service';
 import { LatePaymentService } from './late-payment.service';
 import { OrderOpeningRepository } from './order-opening.repository';
 import { PaymentDevSettleService } from './payment-dev-settle.service';
+import { PaymentNewsService } from './payment-news.service';
 import { PaymentOrderService } from './payment-order.service';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentVerifyService } from './payment-verify.service';
@@ -38,6 +39,7 @@ import { RefundService } from './refund.service';
 import { SessionCanceller } from './session-canceller';
 import { SourceRefundService } from './source-refund.service';
 import { UnpaidBookingService } from './unpaid-booking.service';
+import { UntoldPaymentRepository } from './untold-payment.repository';
 import { WebhookEventRepository } from './webhook-event.repository';
 import type { EnvVars } from '../../config/env.validation';
 
@@ -105,6 +107,8 @@ const gatewayProvider = {
     PaymentWalletService,
     PaymentSettlementService,
     LatePaymentService,
+    PaymentNewsService,
+    UntoldPaymentRepository,
     PaymentWebhookService,
     WebhookEventRepository,
     RefundService,

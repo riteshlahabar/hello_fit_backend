@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { NotificationService } from '../notification/notification.service';
 import { NotificationContextService } from '../notification/notification-context.service';
 
@@ -11,11 +11,15 @@ import { NotificationContextService } from '../notification/notification-context
  * first occurrence, formatted for a human); folding that into the create
  * transaction would mean a push decides whether a booking commits.
  *
- * Every method is fire-and-forget: `NotificationService.emit` catches its own
- * errors and only writes outbox rows, so a dead FCM cannot fail a payment.
+ * `emit` only writes outbox rows, so a dead FCM cannot fail a payment. The
+ * writing can fail too: the news of a payment is then logged, never thrown,
+ * because the money is settled by now. `payment-news.service.ts` tells the
+ * customer later.
  */
 @Injectable()
 export class BookingNotifications {
+  private readonly logger = new Logger(BookingNotifications.name);
+
   constructor(
     private readonly notifications: NotificationService,
     private readonly context: NotificationContextService,
@@ -40,31 +44,49 @@ export class BookingNotifications {
    * Paid and confirmed. `invoiceNo` comes from the caller because only the
    * payment path holds it — the admin "mark paid" route raises no invoice.
    */
-  async confirmed(bookingId: string, invoiceNo: string | null) {
-    const booking = await this.context.forBooking(bookingId);
-    if (!booking) return;
+  async confirmed(bookingId: string, invoiceNo: string | null): Promise<void> {
+    await this.neverThrow(bookingId, async () => {
+      const booking = await this.context.forBooking(bookingId);
+      if (!booking) return;
 
-    await this.notifications.emit('booking.confirmed', {
-      customer: { customerId: booking.customerId },
-      admin: true,
-      data: {
-        bookingCode: booking.bookingCode,
-        sessionDate: booking.sessionDate,
-        fromTime: booking.fromTime,
-        invoiceNo: invoiceNo ?? '',
-      },
+      await this.notifications.emit('booking.confirmed', {
+        customer: { customerId: booking.customerId },
+        admin: true,
+        data: {
+          bookingCode: booking.bookingCode,
+          sessionDate: booking.sessionDate,
+          fromTime: booking.fromTime,
+          invoiceNo: invoiceNo ?? '',
+        },
+      });
     });
   }
 
   /** Gateway refused, or the hold ran out and the slot went back. */
-  async paymentFailed(bookingId: string, reason: string) {
-    const booking = await this.context.forBooking(bookingId);
-    if (!booking) return;
+  async paymentFailed(bookingId: string, reason: string): Promise<void> {
+    await this.neverThrow(bookingId, async () => {
+      const booking = await this.context.forBooking(bookingId);
+      if (!booking) return;
 
-    await this.notifications.emit('booking.payment_failed', {
-      customer: { customerId: booking.customerId },
-      admin: true,
-      data: { bookingCode: booking.bookingCode, reason },
+      await this.notifications.emit('booking.payment_failed', {
+        customer: { customerId: booking.customerId },
+        admin: true,
+        data: { bookingCode: booking.bookingCode, reason },
+      });
     });
+  }
+
+  private async neverThrow(
+    bookingId: string,
+    tell: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await tell();
+    } catch (error) {
+      this.logger.error(
+        `Nobody was told of the payment of booking ${bookingId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 }

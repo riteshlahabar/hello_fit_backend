@@ -115,6 +115,10 @@ export interface PaymentPolicy {
   slotHoldMinutes: number;
   /** How long the gateway gets to open an order. */
   orderOpeningSeconds: number;
+  /** A customer still not told of a payment is told after this long... */
+  newsAfterMinutes: number;
+  /** ...unless the payment is older than this. */
+  newsForMinutes: number;
   taxPercent: number;
   /** Free travel radius; beyond it the distance slabs apply. */
   freeTravelRadiusKm: number;
