@@ -24,7 +24,7 @@ export const BOOKING_EVENTS = {
   },
   'booking.payment_failed': {
     description: 'Payment failed or the slot hold expired',
-    variables: ['bookingCode', 'reason'],
+    variables: ['bookingCode', 'reason', 'slotStatus'],
     customer: PUSH_SMS_IN_APP,
     admin: IN_APP,
   },

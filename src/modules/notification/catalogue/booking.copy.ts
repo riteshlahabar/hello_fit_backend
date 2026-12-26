@@ -24,7 +24,7 @@ export const BOOKING_COPY: CopyByEvent = {
   'booking.payment_failed': {
     CUSTOMER: {
       title: 'Payment not completed',
-      body: 'We could not confirm booking {{bookingCode}}. {{reason}} Your slot has been released.',
+      body: 'We could not confirm booking {{bookingCode}}. {{reason}} {{slotStatus}}',
       deepLink: '/bookings/{{bookingCode}}',
     },
     ADMIN: {

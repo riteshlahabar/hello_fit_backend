@@ -1,6 +1,7 @@
 /**
- * A payment is settled whether or not its news can be written, and the
- * customer is told as soon as it can be (26-12-2026).
+ * A booking is made and a payment settled whether or not the news can be
+ * written, and of a payment the customer is told as soon as it can be
+ * (26-12-2026). A failed payment says what became of the slot.
  *
  * While "broken", a trigger refuses this suite's own customer any
  * notification. It names that one user, and goes with the suite.
@@ -22,6 +23,14 @@ async function page({ code }, eventKey) {
   const list = await s.call('GET', '/app/notifications?limit=100', undefined, 200, 'customer');
   return list.data.filter((n) => n.eventKey === eventKey && n.body.includes(code)).map((n) => [n.title, n.deepLink]);
 }
+/** What a failed payment says, once per channel that says it, the page too. */
+async function failedTexts({ code }) {
+  const where = { eventKey: 'booking.payment_failed', userId: w.customerUserId, body: { contains: code } };
+  const sent = await db.notificationOutbox.findMany({ where, orderBy: { channel: 'asc' } });
+  const listed = await db.inAppNotification.findMany({ where });
+  return [...sent.map((n) => [n.channel, n.body]), ...listed.map((n) => ['IN_APP', n.body])];
+}
+const onEach = (body) => ['PUSH', 'SMS', 'IN_APP'].map((channel) => [channel, body]);
 const paidStatus = async (booking) => (await left(booking)).booking;
 
 async function breakNews(table = 'notification_outbox') {
@@ -31,7 +40,7 @@ async function breakNews(table = 'notification_outbox') {
 }
 const mendNews = () => db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${NAME}() CASCADE`);
 
-/** The job, as one API process has it, over this suite's bookings only. */
+/** The jobs, as one API process has them; the news over this suite's bookings only. */
 async function job() {
   const load = async (path, name) => (await import(`../dist/modules/${path}.js`))[name];
   const make = async (path, name, ...args) => new (await load(path, name))(...args);
@@ -47,8 +56,10 @@ async function job() {
   class Own extends Untold {
     async find(...args) { return (await super.find(...args)).filter((row) => made.includes(row.bookingId)); }
   }
-  return make('payment/payment-news.service', 'PaymentNewsService', new Own(db),
-    await make('booking/booking.notifications', 'BookingNotifications', emitter, context), { get: (key) => DEFAULT_SETTINGS[key] });
+  const notifier = await make('booking/booking.notifications', 'BookingNotifications', emitter, context);
+  const news = await make('payment/payment-news.service', 'PaymentNewsService', new Own(db), notifier, { get: (key) => DEFAULT_SETTINGS[key] });
+  const holds = await make('booking/booking-expiry.service', 'BookingExpiryService', db, notifier);
+  return { sweep: (now) => news.sweep(now), endHolds: () => holds.expireUnpaidBookings() };
 }
 
 try {
@@ -67,6 +78,13 @@ try {
   const no = { bookingId: refused.id, gatewayOrderId: refused.orderId, gatewayPaymentId: `pay_bad_${stamp}`, signature: 'no', idempotencyKey: `bad-${stamp}` };
   for (const n of [1, 2]) s.check(`not verified, try ${n}`, (await ask('/app/customer/payments/verify', no)).status, 400);
   s.check('failed, once', await page(refused, 'booking.payment_failed'), [['Payment not completed', `/bookings/${refused.code}`]]);
+  s.check('and the slot is still held', await failedTexts(refused), onEach(`We could not confirm booking ${refused.code}. The payment could not be verified. Your slot is still held, so you can try again.`));
+  const { orderId } = (await ask('/app/customer/payments/order', { bookingId: refused.id })).data;
+  s.check('it can be paid again', [(await verify({ ...refused, orderId })).status, await paidStatus(refused)], [201, 'PAID']);
+  const unpaid = await held(12);
+  await db.booking.update({ where: { id: unpaid.id }, data: { holdExpiresAt: inMinutes(-1) } });
+  await (await job()).endHolds();
+  s.check('the hold ended: released', await failedTexts(unpaid), onEach(`We could not confirm booking ${unpaid.code}. Payment was not completed within the hold window. Your slot has been released.`));
 
   s.section('the news cannot be written');
   const [hook, app] = [await held(5), await held(6)];
@@ -74,6 +92,8 @@ try {
   const wrong = await held(7);
   await db.walletAccount.upsert({ where: { customerId: w.customerId }, create: { customerId: w.customerId, balance: 944 }, update: { balance: 944 } });
   await breakNews();
+  const quiet = await book();
+  s.check('a booking is made all the same, once', [await told(quiet, 'booking.created_payment_pending'), (await left(quiet)).sessions], [0, 'PENDING_PAYMENT']);
   s.check('the webhook is answered', [await webhook(hook), await paidStatus(hook)], [201, 'PAID']);
   s.check('the verify too', [(await verify(app)).status, await paidStatus(app)], [201, 'PAID']);
   s.check('and the wallet', [(await ask('/app/customer/payments/wallet', { bookingId: wallet.id })).status, await paidStatus(wallet)], [201, 'PAID']);
@@ -94,7 +114,7 @@ try {
   s.check('and on the page', [(await page(hook, 'booking.confirmed')).length, (await page(lateOne, 'booking.payment_failed')).length], [1, 1]);
   s.check('and never again', [await news(), await told(fine, 'booking.confirmed')], [[1, 1, 1, 1], 1]);
   const { body } = await db.notificationOutbox.findFirst({ where: { eventKey: 'booking.payment_failed', channel: 'PUSH', body: { contains: lateOne.code }, userId: w.customerUserId } });
-  s.check('with the reason', body.includes('after this booking was cancelled'), true);
+  s.check('with the reason, and the slot', [body.includes('after this booking was cancelled'), body.endsWith('Your slot has been released.')], [true, true]);
 
   s.section('only half of it could be written');
   const half = await held(11);

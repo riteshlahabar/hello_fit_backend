@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { formatDate } from '../../common/dates/format';
 import { formatClock } from '../../common/dates/clock';
+import { isCancelledWhole } from '../booking/session-counts';
 
 /**
  * The values every booking-lifecycle notification needs, loaded once.
@@ -107,8 +108,7 @@ export class NotificationContextService {
         payable: true,
         sessions: {
           orderBy: { sequence: 'asc' },
-          take: 1,
-          select: { sessionDate: true, fromMinute: true },
+          select: { sessionDate: true, fromMinute: true, status: true },
         },
       },
     });
@@ -124,6 +124,8 @@ export class NotificationContextService {
       payable: Number(booking.payable),
       sessionDate: first ? formatDate(first.sessionDate) : '',
       fromTime: first ? formatClock(first.fromMinute) : '',
+      /** Every session is cancelled: the booking holds no slot any more. */
+      isReleased: isCancelledWhole(booking.sessions),
     };
   }
 }
