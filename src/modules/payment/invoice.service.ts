@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import type { Prisma } from '../../generated/prisma/client';
-import { istWallClock } from '../../common/dates/timezone';
+import { nextInvoiceNumber } from './invoice-number';
 
 type Tx = Prisma.TransactionClient;
 
@@ -18,10 +18,6 @@ type Tx = Prisma.TransactionClient;
 export class InvoiceService {
   constructor(private readonly settings: SettingsService) {}
 
-  /**
-   * Numbered sequentially per financial year (April to March in India), which
-   * is what GST filing expects: HF/2026-27/000123.
-   */
   async createForBooking(
     tx: Tx,
     booking: {
@@ -33,13 +29,7 @@ export class InvoiceService {
     options?: { interState?: boolean },
   ) {
     const taxPercent = this.settings.get('payment').taxPercent;
-    const financialYear = currentFinancialYear();
-
-    const issuedThisYear = await tx.invoice.count({
-      where: { invoiceNo: { startsWith: `HF/${financialYear}/` } },
-    });
-
-    const invoiceNo = `HF/${financialYear}/${String(issuedThisYear + 1).padStart(6, '0')}`;
+    const invoiceNo = await nextInvoiceNumber(tx);
 
     const taxBreakup = options?.interState
       ? [{ type: 'IGST', percent: taxPercent, amount: booking.tax }]
@@ -78,20 +68,6 @@ export class InvoiceService {
       },
     });
   }
-}
-
-/**
- * April-to-March year, e.g. "2026-27".
- *
- * Read in IST, not the server's zone: the Indian financial year turns at
- * midnight on 1 April **in India**, and an invoice raised at 02:00 IST on
- * 01-04 would otherwise be numbered into the year that had just ended.
- */
-function currentFinancialYear(now = new Date()): string {
-  const ist = istWallClock(now);
-  const year = ist.getUTCFullYear();
-  const startYear = ist.getUTCMonth() >= 3 ? year : year - 1;
-  return `${startYear}-${String((startYear + 1) % 100).padStart(2, '0')}`;
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;

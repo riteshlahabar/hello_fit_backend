@@ -113,6 +113,7 @@
     "smoke:trainer-publish": "node -r dotenv/config test/smoke-trainer-publish.mjs",
     "smoke:security-prices": "node -r dotenv/config test/smoke-security-prices.mjs",
     "smoke:security-races": "node -r dotenv/config test/smoke-security-races.mjs",
+    "smoke:booking-races": "node -r dotenv/config test/smoke-booking-races.mjs",
     "smoke:admin-refunds": "node -r dotenv/config test/smoke-admin-refunds.mjs",
     "smoke:security-access": "node -r dotenv/config test/smoke-security-access.mjs",
     "smoke:security-admins": "node -r dotenv/config test/smoke-security-admins.mjs",
