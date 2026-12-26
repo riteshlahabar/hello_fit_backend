@@ -25,11 +25,18 @@ export class WalletService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async getOrCreate(customerId: string) {
-    return this.prisma.walletAccount.upsert({
+  /**
+   * `ON CONFLICT DO NOTHING` and then a read. Prisma's `upsert` looks first and
+   * inserts after, so of two first calls at once the second broke on the
+   * unique customer, and inside a refund it took the refund down with it.
+   */
+  async getOrCreate(customerId: string, db: Tx = this.prisma) {
+    await db.walletAccount.createMany({
+      data: { customerId, balance: 0 },
+      skipDuplicates: true,
+    });
+    return db.walletAccount.findUniqueOrThrow({
       where: { customerId },
-      create: { customerId, balance: 0 },
-      update: {},
       select: { id: true, customerId: true, balance: true },
     });
   }
@@ -118,12 +125,7 @@ export class WalletService {
     }
 
     const run = async (tx: Tx) => {
-      const account = await tx.walletAccount.upsert({
-        where: { customerId: params.customerId },
-        create: { customerId: params.customerId, balance: 0 },
-        update: {},
-        select: { id: true, balance: true },
-      });
+      const account = await this.getOrCreate(params.customerId, tx);
 
       const amount = round2(params.amount);
       const isDebit = params.direction === 'DEBIT';
