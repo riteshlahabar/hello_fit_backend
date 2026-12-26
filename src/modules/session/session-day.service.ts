@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import type { SessionStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { calendarDayOf, todayCalendar } from '../../common/dates/calendar';
@@ -109,22 +114,34 @@ export class SessionDayService {
   }
 
   private async transition(
-    session: { id: string; bookingId: string; status: string },
+    session: { id: string; bookingId: string; status: SessionStatus },
     to: 'EN_ROUTE',
     audit: { actorType: 'INSTRUCTOR'; actorId: string; reason: string },
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.bookingSession.update({
-        where: { id: session.id },
+      // Only from the status the caller checked, and only while it is still
+      // this trainer's: a cancel or a reassignment that landed since stands.
+      const claimed = await tx.bookingSession.updateMany({
+        where: {
+          id: session.id,
+          status: session.status,
+          instructorId: audit.actorId,
+        },
         data: { status: to },
-        select: { id: true, status: true },
       });
+
+      if (claimed.count === 0) {
+        throw new ConflictException({
+          code: ErrorCode.DUPLICATE_RESOURCE,
+          message: 'This session has just been updated. Refresh and check it.',
+        });
+      }
 
       await tx.bookingStatusHistory.create({
         data: {
           bookingId: session.bookingId,
           sessionId: session.id,
-          fromStatus: session.status as never,
+          fromStatus: session.status,
           toStatus: to,
           actorType: audit.actorType,
           actorId: audit.actorId,
@@ -132,7 +149,7 @@ export class SessionDayService {
         },
       });
 
-      return updated;
+      return { id: session.id, status: to };
     });
   }
 }
