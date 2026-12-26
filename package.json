@@ -121,6 +121,8 @@
     "smoke:admin-refunds": "node -r dotenv/config test/smoke-admin-refunds.mjs",
     "smoke:security-access": "node -r dotenv/config test/smoke-security-access.mjs",
     "smoke:security-admins": "node -r dotenv/config test/smoke-security-admins.mjs",
+    "smoke:admin-role-rules": "node -r dotenv/config test/smoke-admin-role-rules.mjs",
+    "smoke:last-super-admin": "node -r dotenv/config test/smoke-last-super-admin.mjs",
     "smoke:device-token": "node -r dotenv/config test/smoke-device-token.mjs",
     "smoke:firebase-auth": "node -r dotenv/config test/smoke-firebase-auth.mjs"
   },
