@@ -57,6 +57,7 @@ export class AdminRoleService {
 
   async updateRole(id: string, dto: UpdateRoleDto, actor: AdminActor) {
     const before = await this.reads.getRole(id);
+    await this.access.assertMayChangeRole(actor.adminUserId, before);
 
     // A built-in role's identity is referenced by the seed and by permission
     // checks; renaming it makes the two disagree.
@@ -90,6 +91,7 @@ export class AdminRoleService {
 
   async deleteRole(id: string, actor: AdminActor) {
     const before = await this.reads.getRole(id);
+    await this.access.assertMayChangeRole(actor.adminUserId, before);
 
     if (before.isSystem) {
       throw new ConflictException({

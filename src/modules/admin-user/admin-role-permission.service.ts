@@ -55,11 +55,15 @@ export class AdminRolePermissionService {
     }
 
     await this.assertPermissionsExist(dto.permissionIds);
-    // Only what is being added: a permission already there may stay.
-    const had = new Set(before.rolePermissions.map((rp) => rp.permissionId));
+    // Only what is added or taken away: a permission already there may stay.
+    const had = before.rolePermissions.map((rp) => rp.permissionId);
     await this.access.assertMayGrant(
       actor.adminUserId,
-      dto.permissionIds.filter((permissionId) => !had.has(permissionId)),
+      dto.permissionIds.filter((permissionId) => !had.includes(permissionId)),
+    );
+    await this.access.assertMayTake(
+      actor.adminUserId,
+      had.filter((permissionId) => !dto.permissionIds.includes(permissionId)),
     );
     const role = await this.repo.setRolePermissions(id, dto.permissionIds);
 
