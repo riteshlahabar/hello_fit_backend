@@ -53,6 +53,7 @@
     "smoke:admin-reviews": "node -r dotenv/config test/smoke-admin-reviews.mjs",
     "smoke:home-reviews": "node -r dotenv/config test/smoke-home-reviews.mjs",
     "smoke:review-standing": "node -r dotenv/config test/smoke-review-standing.mjs",
+    "smoke:review-window": "node -r dotenv/config test/smoke-review-window.mjs",
     "smoke:admin-payments": "node -r dotenv/config test/smoke-admin-payments.mjs",
     "smoke:admin-earnings": "node -r dotenv/config test/smoke-admin-earnings.mjs",
     "smoke:admin-dashboard": "node -r dotenv/config test/smoke-admin-dashboard.mjs",
