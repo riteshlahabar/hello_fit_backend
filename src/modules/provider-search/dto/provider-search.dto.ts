@@ -96,7 +96,7 @@ export class SearchProvidersQueryDto {
   @IsUUID('all', { each: true, message: 'each questionIds value must be a valid id' })
   questionIds?: string[];
 
-  /** Free-text over name and specialisations. */
+  /** Free text over name, skills and the services taught, capitals or not. */
   @IsOptional()
   @IsString()
   @MaxLength(120)

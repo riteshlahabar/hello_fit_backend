@@ -21,6 +21,7 @@
 import { smoke } from './smoke-harness.mjs';
 import { createProvider, removeProvider } from './provider-search-fixture.mjs';
 import { googleAreaChecks } from './provider-place-checks.mjs';
+import { hiddenTextChecks, textChecks } from './provider-text-checks.mjs';
 
 const s = smoke();
 const stamp = String(Date.now()).slice(-6);
@@ -94,6 +95,7 @@ s.check('price ceiling 900 keeps them', await listed('?maxPrice=900'), true);
 s.check('price ceiling 800 excludes them', await listed('?maxPrice=800'), false);
 s.check('name search matches', await listed(`?q=Smoke Provider ${stamp}`), true);
 s.check('a nonsense query does not', await listed('?q=zzzznotathing'), false);
+await textChecks(s, { made, stamp, listed });
 
 await googleAreaChecks(s, { made, stamp, listed });
 
@@ -122,6 +124,8 @@ await s.call('GET', '/providers?minRating=9', undefined, 400, 'none');
 await s.call('GET', '/providers?sessionFormat=CUSTOMER_HOME', undefined, 400, 'none');
 await s.call('GET', '/providers?categoryId=not-a-uuid', undefined, 400, 'none');
 await s.call('GET', '/providers/not-a-uuid', undefined, 400, 'none');
+
+await hiddenTextChecks(s, { made, stamp, listed });
 
 s.section('each way a provider must disappear again');
 

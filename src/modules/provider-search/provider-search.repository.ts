@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { servesPlace } from './provider-place';
+import { idsBySkill, textWhere } from './provider-text';
 import { PUBLIC_OFFERING, PUBLIC_PROVIDER } from './provider-visibility';
 import { OFFERING_PRICE_ORDER } from '../catalog/service-order';
 import type { Prisma } from '../../generated/prisma/client';
@@ -55,6 +56,7 @@ export class ProviderSearchRepository {
     query: SearchProvidersQueryDto,
     experienceIn?: string[],
     cityName?: string | null,
+    skilled: string[] = [],
   ): Prisma.InstructorProfileWhereInput {
     const offering = this.offeringWhere(query, { withPrice: true });
     const place = servesPlace({ areaId: query.areaId, cityId: query.cityId, cityName });
@@ -66,17 +68,11 @@ export class ProviderSearchRepository {
 
       ...(query.minRating ? { ratingAvg: { gte: query.minRating } } : {}),
 
-      // Under `AND`, because the text search below owns the top-level `OR`.
-      ...(place ? { AND: [place] } : {}),
-
-      ...(query.q
-        ? {
-            OR: [
-              { name: { contains: query.q, mode: 'insensitive' } },
-              { specialisations: { has: query.q } },
-            ],
-          }
-        : {}),
+      // Each narrows the list by itself, so neither may own a top-level `OR`.
+      AND: [
+        ...(place ? [place] : []),
+        ...(query.q ? [textWhere(query.q, offering, skilled)] : []),
+      ],
     };
   }
 
@@ -110,7 +106,8 @@ export class ProviderSearchRepository {
             select: { name: true },
           })
         : null;
-    const where = this.where(query, experienceIn, city?.name);
+    const skilled = query.q ? await idsBySkill(this.prisma, query.q) : [];
+    const where = this.where(query, experienceIn, city?.name, skilled);
 
     const [rows, total] = await Promise.all([
       this.prisma.instructorProfile.findMany({
