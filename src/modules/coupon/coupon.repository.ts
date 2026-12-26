@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { addOrRestore } from '../../prisma/add-or-restore';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PAID_STATUSES } from '../booking/paid-status';
 import type { Prisma } from '../../generated/prisma/client';
 
 export interface PageFilter {
@@ -109,14 +110,27 @@ export class CouponRepository {
   /**
    * How many times this customer has already redeemed this coupon. Counts
    * bookings rather than a separate ledger: `Booking.couponId` is set in the
-   * same transaction that increments `usedCount`, so the two cannot drift.
+   * same transaction that increments `usedCount`. Soft-deleted bookings are
+   * excluded.
    *
-   * Soft-deleted bookings are excluded — a cancelled booking gives the
-   * redemption back (see CouponService.release).
+   * So is a booking whose use was given back: `usedCount` goes down when an
+   * admin cancels every session of a booking never paid for
+   * (`AdminCancelService`, CouponService.release). Such a booking stays unpaid
+   * with all its sessions `CANCELLED_BY_ADMIN`. A hold that ran out leaves the
+   * same sessions but is `FAILED`, and gives nothing back; nor does a
+   * customer's own cancel.
    */
   countRedemptionsBy(couponId: string, customerId: string) {
     return this.prisma.booking.count({
-      where: { couponId, customerId, deletedAt: null },
+      where: {
+        couponId,
+        customerId,
+        deletedAt: null,
+        NOT: {
+          paymentStatus: { notIn: [...PAID_STATUSES, 'FAILED'] },
+          sessions: { every: { status: 'CANCELLED_BY_ADMIN' } },
+        },
+      },
     });
   }
 }

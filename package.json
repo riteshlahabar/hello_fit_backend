@@ -55,6 +55,7 @@
     "smoke:admin-earnings": "node -r dotenv/config test/smoke-admin-earnings.mjs",
     "smoke:admin-dashboard": "node -r dotenv/config test/smoke-admin-dashboard.mjs",
     "smoke:admin-coupons": "node -r dotenv/config test/smoke-admin-coupons.mjs",
+    "smoke:coupon-release": "node -r dotenv/config test/smoke-coupon-release.mjs",
     "smoke:serviceability": "node -r dotenv/config test/smoke-serviceability.mjs",
     "smoke:favourites": "node -r dotenv/config test/smoke-favourites.mjs",
     "smoke:billing": "node -r dotenv/config test/smoke-billing.mjs",
