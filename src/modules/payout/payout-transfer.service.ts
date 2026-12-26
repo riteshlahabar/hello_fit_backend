@@ -7,7 +7,7 @@ import { PAYOUT_GATEWAY, type PayoutGateway } from './gateway/payout-gateway';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
 import { payoutBeneficiary } from './payout-beneficiary';
-import { assertTransition } from './payout-transition';
+import { assertStillCurrent, assertTransition } from './payout-transition';
 import type { AdminActor } from '../instructor/instructor-actor';
 import type { PayoutStatus } from '../../generated/prisma/enums';
 
@@ -59,12 +59,14 @@ export class PayoutTransferService {
 
     assertTransition(payout.status, result.status as PayoutStatus);
 
-    const updated = await this.repo.updatePayout(payoutId, {
-      status: result.status,
-      ...(result.utr && { utr: result.utr }),
-      ...(result.status === 'PAID' && { paidAt: new Date() }),
-      ...(result.failureReason && { failureReason: result.failureReason }),
-    });
+    const updated = assertStillCurrent(
+      await this.repo.updatePayout(payoutId, payout.status, {
+        status: result.status,
+        ...(result.utr && { utr: result.utr }),
+        ...(result.status === 'PAID' && { paidAt: new Date() }),
+        ...(result.failureReason && { failureReason: result.failureReason }),
+      }),
+    );
 
     await this.audit.record({
       adminUserId: actor.adminUserId,

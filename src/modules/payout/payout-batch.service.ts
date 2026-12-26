@@ -16,7 +16,8 @@ import { isPayoutRunDay } from './payout.calculator';
  *
  * Re-running is safe: `generateForCycle` skips any teacher who already has a
  * batch for the cycle, so a server restarted mid-run picks up where it stopped
- * and nobody is paid twice.
+ * and nobody is paid twice. A run that never happened loses nothing either: the
+ * next one pays every older earning still waiting.
  *
  * Everything it creates is a `DRAFT`. No money moves until finance approves,
  * which is the whole point of the spec putting an approval step here.

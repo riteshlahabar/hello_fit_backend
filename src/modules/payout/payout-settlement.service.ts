@@ -3,7 +3,7 @@ import { PayoutLookupService } from './payout-lookup.service';
 import { PayoutRepository } from './payout.repository';
 import { AuditService } from '../audit/audit.service';
 import { NotificationService } from '../notification/notification.service';
-import { assertTransition } from './payout-transition';
+import { assertStillCurrent, assertTransition } from './payout-transition';
 import type { FailPayoutDto, MarkPayoutPaidDto } from './dto/payout.dto';
 import type { AdminActor } from '../instructor/instructor-actor';
 
@@ -30,11 +30,14 @@ export class PayoutSettlementService {
     const payout = await this.lookup.requirePayout(payoutId);
     assertTransition(payout.status, 'PAID');
 
-    const updated = await this.repo.markPaid({
-      payoutId,
-      utr: dto.utr,
-      paidAt: dto.paidAt ? new Date(dto.paidAt) : new Date(),
-    });
+    const updated = assertStillCurrent(
+      await this.repo.markPaid({
+        payoutId,
+        from: payout.status,
+        utr: dto.utr,
+        paidAt: dto.paidAt ? new Date(dto.paidAt) : new Date(),
+      }),
+    );
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
@@ -69,18 +72,20 @@ export class PayoutSettlementService {
   }
 
   /**
-   * The transfer bounced. The earnings are untouched — they were never moved
-   * out of `PAYABLE` — so a retry needs only `FAILED` → `APPROVED` once the
-   * bank details are fixed.
+   * The transfer bounced. The earnings stay on this payout, still `PAYABLE`,
+   * so no other batch can take them: they are paid by retrying this one,
+   * `FAILED` → `APPROVED`, once the bank details are fixed.
    */
   async fail(payoutId: string, dto: FailPayoutDto, actor: AdminActor) {
     const payout = await this.lookup.requirePayout(payoutId);
     assertTransition(payout.status, 'FAILED');
 
-    const updated = await this.repo.updatePayout(payoutId, {
-      status: 'FAILED',
-      failureReason: dto.reason,
-    });
+    const updated = assertStillCurrent(
+      await this.repo.updatePayout(payoutId, payout.status, {
+        status: 'FAILED',
+        failureReason: dto.reason,
+      }),
+    );
 
     await this.audit.record({
       adminUserId: actor.adminUserId,

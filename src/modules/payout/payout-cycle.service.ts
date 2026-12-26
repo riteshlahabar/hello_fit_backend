@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { parseCalendarDate, todayCalendar } from '../../common/dates/calendar';
-import { currentPayoutCycle, type PayoutCycle } from './payout.calculator';
+import { currentPayoutCycle, type PayoutRun } from './payout.calculator';
 import type { GeneratePayoutsDto } from './dto/payout.dto';
 
 /** Which range of dates a generation run pays. */
@@ -11,12 +11,15 @@ export class PayoutCycleService {
   constructor(private readonly settings: SettingsService) {}
 
   /**
-   * Explicit dates win; otherwise the cycle that most recently closed. Both
+   * Explicit dates win, and only the sessions between them count. Otherwise it
+   * is the cycle that most recently closed, plus everything older that is still
+   * unpaid: a session whose dispute window was open when its own week was paid,
+   * a total that was under the minimum, a draft that was deleted. Both
    * halves are parsed as calendar days — a payout cycle is a range of dates,
    * not of instants, and `new Date('2026-11-02')` would shift a day in any
    * UTC+ timezone.
    */
-  resolveCycle(dto: GeneratePayoutsDto): PayoutCycle {
+  resolveRun(dto: GeneratePayoutsDto): PayoutRun {
     if (dto.cycleFrom && dto.cycleTo) {
       const from = parseCalendarDate(dto.cycleFrom);
       const to = parseCalendarDate(dto.cycleTo);
@@ -26,7 +29,7 @@ export class PayoutCycleService {
           message: 'cycleFrom must not be after cycleTo',
         });
       }
-      return { from, to };
+      return { cycle: { from, to }, sessionsFrom: from };
     }
 
     if (dto.cycleFrom || dto.cycleTo) {
@@ -36,6 +39,9 @@ export class PayoutCycleService {
       });
     }
 
-    return currentPayoutCycle(this.settings.get('payout'), todayCalendar());
+    return {
+      cycle: currentPayoutCycle(this.settings.get('payout'), todayCalendar()),
+      sessionsFrom: null,
+    };
   }
 }

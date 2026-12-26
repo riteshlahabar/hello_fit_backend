@@ -29,7 +29,7 @@ export class EarningHoldService {
       throw new ConflictException({
         code: ErrorCode.EARNING_ALREADY_BATCHED,
         message:
-          'This earning is already in a payout. Delete the draft or fail the payout instead.',
+          'This earning is already in a payout. It can be held back only after that payout is deleted as a draft.',
       });
     }
 

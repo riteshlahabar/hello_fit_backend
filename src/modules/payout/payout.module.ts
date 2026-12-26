@@ -9,6 +9,7 @@ import { OwnPayoutService } from './own-payout.service';
 import { PayoutApprovalService } from './payout-approval.service';
 import { PayoutBatchService } from './payout-batch.service';
 import { PayoutCycleService } from './payout-cycle.service';
+import { PayoutDraftService } from './payout-draft.service';
 import { PayoutEarningRepository } from './payout-earning.repository';
 import { PayoutGenerationService } from './payout-generation.service';
 import { PayoutLookupService } from './payout-lookup.service';
@@ -59,6 +60,7 @@ const gatewayProvider = {
     PayoutService,
     PayoutGenerationService,
     PayoutCycleService,
+    PayoutDraftService,
     PayoutQueryService,
     PayoutLookupService,
     PayoutApprovalService,

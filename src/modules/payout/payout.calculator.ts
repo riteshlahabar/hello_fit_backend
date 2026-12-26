@@ -22,13 +22,25 @@ export interface PayoutCycle {
   to: Date;
 }
 
+/** What one generation run pays: the cycle it is for, and which sessions. */
+export interface PayoutRun {
+  cycle: PayoutCycle;
+  /**
+   * First session day the run looks at; the last is always `cycle.to`. Null
+   * reaches back to the oldest unpaid earning: what the automatic run does.
+   */
+  sessionsFrom: Date | null;
+}
+
 /**
  * The cycle that *closed* most recently on or before `asOf`.
  *
  * `payoutCycleDay` is the weekday the batch job runs (0 = Sunday), so the cycle
  * it pays is the seven days **ending the day before** — a batch run on Monday
  * pays Monday-to-Sunday just gone, never the day it runs. Including the run day
- * would pay sessions whose dispute window cannot possibly have closed yet.
+ * would pay sessions whose dispute window cannot possibly have closed yet; the
+ * cycle's own last days are often still inside theirs, and the next run pays
+ * those (`PayoutRun.sessionsFrom`).
  */
 export function currentPayoutCycle(
   policy: PayoutPolicy,

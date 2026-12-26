@@ -4,7 +4,7 @@ import { PayoutRepository } from './payout.repository';
 import { AuditService } from '../audit/audit.service';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { isPayoutEditable } from './payout.calculator';
-import { assertTransition } from './payout-transition';
+import { assertStillCurrent, assertTransition } from './payout-transition';
 import type { AdminActor } from '../instructor/instructor-actor';
 
 /** What finance decides about a draft: sign it off, or throw it away. */
@@ -21,13 +21,15 @@ export class PayoutApprovalService {
     const payout = await this.lookup.requirePayout(payoutId);
     assertTransition(payout.status, 'APPROVED');
 
-    const updated = await this.repo.updatePayout(payoutId, {
-      status: 'APPROVED',
-      approvedBy: { connect: { id: actor.adminUserId } },
-      approvedAt: new Date(),
-      // Clear a previous failure so the row does not show a stale reason.
-      failureReason: null,
-    });
+    const updated = assertStillCurrent(
+      await this.repo.updatePayout(payoutId, payout.status, {
+        status: 'APPROVED',
+        approvedById: actor.adminUserId,
+        approvedAt: new Date(),
+        // Clear a previous failure so the row does not show a stale reason.
+        failureReason: null,
+      }),
+    );
 
     await this.audit.record({
       adminUserId: actor.adminUserId,
@@ -59,7 +61,7 @@ export class PayoutApprovalService {
       });
     }
 
-    await this.repo.deleteDraft(payoutId);
+    assertStillCurrent(await this.repo.deleteDraft(payoutId));
 
     await this.audit.record({
       adminUserId: actor.adminUserId,

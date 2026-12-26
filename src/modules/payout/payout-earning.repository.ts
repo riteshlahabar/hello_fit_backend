@@ -3,38 +3,49 @@ import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import type { EarningStatus } from '../../generated/prisma/enums';
 
+/** Which earnings a run may take. `sessionsFrom: null` is "however old". */
+export interface PayableFilter {
+  sessionsFrom: Date | null;
+  sessionsTo: Date;
+  instructorId?: string;
+  now: Date;
+}
+
 /** Prisma queries for the earnings a payout is built from. No rules here. */
 @Injectable()
 export class PayoutEarningRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Earnings eligible for a cycle: payable, not withheld, not already in a
-   * batch, and belonging to a session inside the cycle dates.
+   * Earnings eligible for a run: payable, not withheld, not already in a
+   * batch, and belonging to a session inside the run's dates. The work list and
+   * each teacher's draft both ask here, so they cannot disagree.
    *
    * `payoutItem: null` is the load-bearing filter. `PayoutItem.earningId` is
    * unique so a double-add would throw, but throwing mid-batch after other rows
    * were written is a worse failure than never selecting it.
    */
-  findPayableEarnings(input: {
-    cycleFrom: Date;
-    cycleTo: Date;
-    instructorId?: string;
-    now: Date;
-  }) {
-    return this.prisma.earning.findMany({
-      where: {
-        status: 'PAYABLE',
-        payoutItem: null,
-        ...(input.instructorId && { instructorId: input.instructorId }),
-        // Belt and braces: the PENDING -> PAYABLE cron already respects the
-        // dispute window, but a hand-edited row must not slip through.
-        OR: [{ payableFrom: null }, { payableFrom: { lte: input.now } }],
-        session: {
-          sessionDate: { gte: input.cycleFrom, lte: input.cycleTo },
-          deletedAt: null,
+  private payableWhere(input: PayableFilter): Prisma.EarningWhereInput {
+    return {
+      status: 'PAYABLE',
+      payoutItem: null,
+      ...(input.instructorId && { instructorId: input.instructorId }),
+      // Belt and braces: the PENDING -> PAYABLE cron already respects the
+      // dispute window, but a hand-edited row must not slip through.
+      OR: [{ payableFrom: null }, { payableFrom: { lte: input.now } }],
+      session: {
+        sessionDate: {
+          ...(input.sessionsFrom && { gte: input.sessionsFrom }),
+          lte: input.sessionsTo,
         },
+        deletedAt: null,
       },
+    };
+  }
+
+  findPayableEarnings(input: PayableFilter) {
+    return this.prisma.earning.findMany({
+      where: this.payableWhere(input),
       orderBy: [{ instructorId: 'asc' }, { createdAt: 'asc' }],
       include: {
         session: {
@@ -131,23 +142,11 @@ export class PayoutEarningRepository {
     });
   }
 
-  /** Teachers with payable earnings in the cycle — the batch job's work list. */
-  async findInstructorsWithPayableEarnings(input: {
-    cycleFrom: Date;
-    cycleTo: Date;
-    now: Date;
-  }) {
+  /** Teachers with payable earnings in the run — the batch job's work list. */
+  async findInstructorsWithPayableEarnings(input: PayableFilter) {
     const rows = await this.prisma.earning.groupBy({
       by: ['instructorId'],
-      where: {
-        status: 'PAYABLE',
-        payoutItem: null,
-        OR: [{ payableFrom: null }, { payableFrom: { lte: input.now } }],
-        session: {
-          sessionDate: { gte: input.cycleFrom, lte: input.cycleTo },
-          deletedAt: null,
-        },
-      },
+      where: this.payableWhere(input),
     });
     return rows.map((r) => r.instructorId);
   }

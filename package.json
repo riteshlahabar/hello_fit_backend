@@ -37,6 +37,7 @@
     "smoke:register-role": "node -r dotenv/config test/smoke-register-role.mjs",
     "smoke:trainer-profile": "node -r dotenv/config test/smoke-trainer-profile.mjs",
     "smoke:payout": "node -r dotenv/config test/smoke-payout.mjs",
+    "smoke:payout-cycles": "node -r dotenv/config test/smoke-payout-cycles.mjs",
     "smoke:notification": "node -r dotenv/config test/smoke-notification.mjs",
     "smoke:masters": "node -r dotenv/config test/smoke-masters.mjs",
     "smoke:admin-trainer-page": "node -r dotenv/config test/smoke-admin-trainer-page.mjs",

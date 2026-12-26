@@ -156,7 +156,8 @@ export class AdminPayoutController {
   ) {
     return {
       data: await this.payouts.fail(id, dto, adminActorFrom(adminUserId, req)),
-      message: 'Payout marked failed. The earnings are back in the pool.',
+      message:
+        'Payout marked failed. Its earnings stay on it: approve it again to retry the transfer.',
     };
   }
 

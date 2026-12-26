@@ -16,15 +16,16 @@ import type {
 } from './dto/payout.dto';
 import type { AdminActor } from '../instructor/instructor-actor';
 
-export type { BatchResult } from './payout-generation.service';
+export type { BatchResult } from './payout-draft.service';
 
 /**
  * Payout batches (spec 3.7) — the last piece of Phase 3.
  *
  * The money path is: a completed session writes an `Earning` as `PENDING`; the
  * review-window cron flips it to `PAYABLE` once the dispute window closes; this
- * module gathers a week of `PAYABLE` earnings per teacher into a `Payout`,
- * applies TDS, and waits for finance to approve before anything is transferred.
+ * module gathers each teacher's unpaid `PAYABLE` earnings up to the end of the
+ * week into a `Payout`, applies TDS, and waits for finance to approve before
+ * anything is transferred.
  *
  * Two invariants everything here protects:
  *

@@ -72,8 +72,9 @@ export class ListEarningsQueryDto {
 
 /**
  * Generates batches for one cycle. With no dates it uses the cycle that most
- * recently closed, which is what the weekly job does — so running it by hand
- * reproduces the job exactly rather than being a different code path.
+ * recently closed plus every older unpaid earning, which is what the weekly job
+ * does — so running it by hand reproduces the job exactly rather than being a
+ * different code path. With both dates, only the sessions between them count.
  */
 export class GeneratePayoutsDto {
   @IsOptional()

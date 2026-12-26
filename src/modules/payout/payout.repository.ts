@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { isUniqueViolation } from '../../common/errors/unique-violation';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
+import type { PayoutStatus } from '../../generated/prisma/enums';
 
 /**
  * Prisma writes for payouts. No rules here.
@@ -9,6 +11,11 @@ import type { Prisma } from '../../generated/prisma/client';
  * earnings it contains must change together or not at all, and an earning must
  * never end up in two batches. Both are enforced inside the transaction rather
  * than hoped for.
+ *
+ * Every later change names the status it was decided on (`from`) and answers
+ * null when the payout has left it meanwhile. Two people acting together would
+ * otherwise overwrite each other, and a payout marked failed over a paid one
+ * could be retried and paid again.
  */
 @Injectable()
 export class PayoutRepository {
@@ -20,8 +27,11 @@ export class PayoutRepository {
    *
    * Earnings stay `PAYABLE` until the money actually leaves (`markPaid` sets
    * `PAID`). Flipping them here would make a `FAILED` payout look settled.
+   *
+   * Null when another run took the cycle or one of the earnings first: both are
+   * unique in the database, and nothing of this batch is kept.
    */
-  createBatch(input: {
+  async createBatch(input: {
     instructorId: string;
     cycleFrom: Date;
     cycleTo: Date;
@@ -31,6 +41,15 @@ export class PayoutRepository {
     net: number;
     items: Array<{ earningId: string; amount: number }>;
   }) {
+    try {
+      return await this.writeBatch(input);
+    } catch (error) {
+      if (isUniqueViolation(error)) return null;
+      throw error;
+    }
+  }
+
+  private writeBatch(input: Parameters<PayoutRepository['createBatch']>[0]) {
     return this.prisma.$transaction(async (tx) => {
       const payout = await tx.payout.create({
         data: {
@@ -63,8 +82,16 @@ export class PayoutRepository {
     });
   }
 
-  updatePayout(id: string, data: Prisma.PayoutUpdateInput) {
-    return this.prisma.payout.update({ where: { id }, data });
+  async updatePayout(
+    id: string,
+    from: PayoutStatus,
+    data: Prisma.PayoutUncheckedUpdateManyInput,
+  ) {
+    const [updated] = await this.prisma.payout.updateManyAndReturn({
+      where: { id, status: from },
+      data,
+    });
+    return updated ?? null;
   }
 
   /**
@@ -72,8 +99,19 @@ export class PayoutRepository {
    * atomically. These two must agree — an earning left `PAYABLE` under a paid
    * payout would be picked up by the next batch and paid twice.
    */
-  markPaid(input: { payoutId: string; utr: string; paidAt: Date }) {
+  markPaid(input: {
+    payoutId: string;
+    from: PayoutStatus;
+    utr: string;
+    paidAt: Date;
+  }) {
     return this.prisma.$transaction(async (tx) => {
+      const [paid] = await tx.payout.updateManyAndReturn({
+        where: { id: input.payoutId, status: input.from },
+        data: { status: 'PAID', utr: input.utr, paidAt: input.paidAt },
+      });
+      if (!paid) return null;
+
       const items = await tx.payoutItem.findMany({
         where: { payoutId: input.payoutId },
         select: { earningId: true },
@@ -84,10 +122,7 @@ export class PayoutRepository {
         data: { status: 'PAID' },
       });
 
-      return tx.payout.update({
-        where: { id: input.payoutId },
-        data: { status: 'PAID', utr: input.utr, paidAt: input.paidAt },
-      });
+      return paid;
     });
   }
 
@@ -96,7 +131,10 @@ export class PayoutRepository {
    * cascades on payout delete, so the earnings become selectable again simply
    * by the items going away — they were never moved out of `PAYABLE`.
    */
-  deleteDraft(payoutId: string) {
-    return this.prisma.payout.delete({ where: { id: payoutId } });
+  async deleteDraft(payoutId: string): Promise<boolean> {
+    const { count } = await this.prisma.payout.deleteMany({
+      where: { id: payoutId, status: 'DRAFT' },
+    });
+    return count > 0;
   }
 }
