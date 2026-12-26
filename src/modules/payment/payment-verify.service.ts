@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Inject,
   Injectable,
   Logger,
@@ -10,8 +9,11 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { BookingNotifications } from '../booking/booking.notifications';
 import {
   PAYMENT_GATEWAY,
+  type GatewayPaymentDetails,
   type PaymentGateway,
 } from './gateway/payment-gateway';
+import { orderIdempotencyKey } from './idempotency-key';
+import { notVerified, stillBeingConfirmed } from './payment-claim';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentRepository } from './payment.repository';
 import { UnpaidBookingService } from './unpaid-booking.service';
@@ -34,8 +36,9 @@ export class PaymentVerifyService {
    * Confirms a payment the client reports as complete.
    *
    * Idempotent on `idempotencyKey` (spec 8.1): a retried verify returns the
-   * original result instead of charging or confirming twice. The webhook does
-   * the same work, so whichever arrives first wins and the other is a no-op.
+   * original result — the refusal too — instead of charging or confirming
+   * twice. The webhook does the same work, so whichever arrives first wins and
+   * the other is a no-op.
    */
   async verifyPayment(
     customerId: string,
@@ -47,13 +50,23 @@ export class PaymentVerifyService {
       idempotencyKey?: string;
     },
   ) {
-    if (input.idempotencyKey) {
-      const replay = await this.repo.findByIdempotencyKey(input.idempotencyKey);
+    const idempotencyKey =
+      input.idempotencyKey &&
+      orderIdempotencyKey(input.gatewayOrderId, input.idempotencyKey);
 
-      if (replay) {
+    if (idempotencyKey) {
+      const replay = await this.repo.findReplay(
+        customerId,
+        input.bookingId,
+        idempotencyKey,
+      );
+
+      // Refused once and authorised since is not an answer yet: ask again.
+      if (replay && replay.status !== 'AUTHORIZED') {
         this.logger.log(
-          `Idempotent replay for key ${input.idempotencyKey} → payment ${replay.id}`,
+          `Idempotent replay for key ${idempotencyKey} → payment ${replay.id}`,
         );
+        if (replay.status === 'FAILED') throw notVerified();
         return { paymentId: replay.id, status: replay.status, replayed: true };
       }
     }
@@ -86,26 +99,11 @@ export class PaymentVerifyService {
     });
 
     if (details.status === 'FAILED') {
-      await this.repo.update(payment.id, {
-        status: 'FAILED',
-        gatewayPaymentId: input.gatewayPaymentId,
-        failureReason: 'Signature or capture verification failed',
-        rawPayload: details.raw as Prisma.InputJsonValue,
-        idempotencyKey: input.idempotencyKey,
-      });
+      return this.refuse(payment.id, booking.id, details, idempotencyKey);
+    }
 
-      // The slot stays held until the cron releases it, so this says the
-      // payment failed — not that the booking is gone (§3.9, "payment-related
-      // messages"). The hold expiry sends its own message when it fires.
-      await this.notifier.paymentFailed(
-        booking.id,
-        'The payment could not be verified.',
-      );
-
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Payment could not be verified',
-      });
+    if (details.status === 'AUTHORIZED') {
+      return this.awaitCapture(payment.id, details);
     }
 
     return this.settlement.settle({
@@ -114,7 +112,60 @@ export class PaymentVerifyService {
       gatewayPaymentId: details.paymentId,
       method: details.method,
       raw: details.raw,
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey,
     });
+  }
+
+  /**
+   * The gateway holds the money and captures it by itself, usually within
+   * seconds. The key is not stored: the same verify, sent again, asks again.
+   */
+  private async awaitCapture(paymentId: string, details: GatewayPaymentDetails) {
+    const recorded = await this.repo.record(paymentId, ['CAPTURED'], {
+      status: 'AUTHORIZED',
+      gatewayPaymentId: details.paymentId,
+      method: details.method,
+      rawPayload: details.raw as Prisma.InputJsonValue,
+    });
+
+    if (recorded) throw stillBeingConfirmed();
+
+    // The webhook captured it while we were asking.
+    return { paymentId, status: 'CAPTURED' as const, replayed: true };
+  }
+
+  private async refuse(
+    paymentId: string,
+    bookingId: string,
+    details: GatewayPaymentDetails,
+    idempotencyKey?: string,
+  ) {
+    const { refusal } = details;
+    const recorded = await this.repo.record(
+      paymentId,
+      // A report that proves nothing cannot undo what the gateway confirmed.
+      refusal ? ['CAPTURED', 'AUTHORIZED'] : ['CAPTURED'],
+      {
+        status: 'FAILED',
+        // Unique, so an unproven id is not written here: it could be another
+        // payment's, and that one could then never be settled.
+        ...(refusal ? {} : { gatewayPaymentId: details.paymentId }),
+        failureReason: refusal ?? 'Signature or capture verification failed',
+        rawPayload: details.raw as Prisma.InputJsonValue,
+        idempotencyKey,
+      },
+    );
+
+    // The slot stays held until the cron releases it, so this says the
+    // payment failed — not that the booking is gone (§3.9, "payment-related
+    // messages"). The hold expiry sends its own message when it fires.
+    if (recorded) {
+      await this.notifier.paymentFailed(
+        bookingId,
+        'The payment could not be verified.',
+      );
+    }
+
+    throw notVerified();
   }
 }

@@ -87,6 +87,10 @@ export const ErrorCode = {
   /** A signed download link that is expired, tampered with or never valid. */
   FILE_LINK_INVALID: 'FILE_LINK_INVALID',
 
+  // Payments
+  /** The gateway holds the money but has not captured it yet: ask again later. */
+  PAYMENT_PENDING: 'PAYMENT_PENDING',
+
   // Payouts
   /** The requested payout status is not reachable from the current one. */
   PAYOUT_TRANSITION_INVALID: 'PAYOUT_TRANSITION_INVALID',

@@ -12,14 +12,14 @@ export class WebhookEventRepository {
       where: {
         provider_eventId: { provider, eventId },
       },
-      select: { id: true, processedAt: true },
+      select: { id: true, processedAt: true, attempts: true },
     });
   }
 
   async create(data: Prisma.WebhookEventUncheckedCreateInput) {
     return this.prisma.webhookEvent.create({
       data,
-      select: { id: true, processedAt: true },
+      select: { id: true, processedAt: true, attempts: true },
     });
   }
 

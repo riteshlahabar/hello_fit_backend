@@ -31,6 +31,7 @@ export class PaymentWalletService {
       customerId,
       bookingId,
     );
+    await this.unpaid.assertNothingPending(booking.id);
     const amount = Number(booking.payable);
 
     const paid = await this.prisma.$transaction(async (tx) => {

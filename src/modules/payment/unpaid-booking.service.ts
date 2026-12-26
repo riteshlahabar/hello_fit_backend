@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { wasPaid } from '../booking/paid-status';
-import { alreadyPaid } from './payment-claim';
+import { alreadyPaid, stillBeingConfirmed } from './payment-claim';
 import { PaymentRepository } from './payment.repository';
 
 /** The check every payment starts with: this customer's booking, still unpaid. */
@@ -34,5 +34,12 @@ export class UnpaidBookingService {
     }
 
     return booking;
+  }
+
+  /** Before any new payment: money the gateway already holds must not be taken twice. */
+  async assertNothingPending(bookingId: string): Promise<void> {
+    if (await this.repo.findLatest(bookingId, 'AUTHORIZED')) {
+      throw stillBeingConfirmed();
+    }
   }
 }

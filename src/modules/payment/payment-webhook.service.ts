@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-codes';
 import {
@@ -11,6 +12,7 @@ import {
 } from './gateway/payment-gateway';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentRepository } from './payment.repository';
+import { willNeverSucceed } from './webhook-retry';
 import { webhookEventId } from './webhook-event-id';
 import { WebhookEventRepository } from './webhook-event.repository';
 
@@ -31,6 +33,9 @@ export class PaymentWebhookService {
    * Inbound gateway webhook. Signature is checked against the raw body, and
    * every event is recorded in `webhook_events` keyed on the provider's event
    * id — a replayed delivery is stored once and processed once (spec 8.1).
+   *
+   * One that fails is refused, so the gateway delivers it again and the stored
+   * row is processed then.
    */
   async handleWebhook(
     rawBody: string,
@@ -82,8 +87,6 @@ export class PaymentWebhookService {
 
       return { received: true, duplicate: false };
     } catch (error) {
-      // Stored, not swallowed: the row keeps the error and the attempt count
-      // so a retry job can pick it up.
       await this.events.update(record.id, {
         attempts: { increment: 1 },
         lastError: error instanceof Error ? error.message : String(error),
@@ -94,9 +97,14 @@ export class PaymentWebhookService {
         error instanceof Error ? error.stack : String(error),
       );
 
-      // Acknowledged anyway: the gateway must not retry forever on a bug our
-      // side. The stored row is the recovery path.
-      return { received: true, duplicate: false, deferred: true };
+      if (willNeverSucceed(error, record.attempts + 1)) {
+        return { received: true, duplicate: false, deferred: true };
+      }
+
+      throw new ServiceUnavailableException({
+        code: ErrorCode.INTERNAL_ERROR,
+        message: 'Event not processed. Please deliver it again.',
+      });
     }
   }
 
