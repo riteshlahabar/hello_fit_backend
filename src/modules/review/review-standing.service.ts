@@ -2,11 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import {
-  NEUTRAL_TRUST_SCORE,
-  clampTrustScore,
   needsLowRatingAlert,
   trustBandFor,
-  trustDeltaFor,
+  trustMoveFor,
 } from './review.calculator';
 
 /** What a published review does to a person: customer trust, trainer alert. */
@@ -20,24 +18,41 @@ export class ReviewStandingService {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Moves the customer's trust score and records why (spec 4.6). */
+  /**
+   * Moves the customer's trust score and records why (spec 4.6). The events
+   * already recorded say what this review has moved, so publishing it again
+   * does not count it twice.
+   */
   async applyTrustEvent(
     customerId: string,
     reviewId: string,
     rating: number,
   ) {
-    const delta = trustDeltaFor(rating);
-
     await this.prisma.$transaction(async (tx) => {
-      const profile = await tx.customerProfile.findUniqueOrThrow({
+      // Adds nothing, but holds the customer's row until this commits: two
+      // publishes at once take turns, and the second sees the first's event.
+      const profile = await tx.customerProfile.update({
         where: { id: customerId },
+        data: { trustScore: { increment: 0 } },
         select: { trustScore: true },
       });
 
-      const current = Number(profile.trustScore);
-      // A customer with no history starts neutral, not at zero.
-      const base = current === 0 ? NEUTRAL_TRUST_SCORE : current;
-      const next = clampTrustScore(base + delta);
+      const events = await tx.trustEvent.count({ where: { customerId } });
+      const own = await tx.trustEvent.aggregate({
+        where: { customerId, sourceReviewId: reviewId },
+        _count: true,
+        _sum: { delta: true },
+      });
+
+      const move = trustMoveFor({
+        score: Number(profile.trustScore),
+        hasHistory: events > 0,
+        alreadyMoved: own._count > 0 ? Number(own._sum.delta) : null,
+        rating,
+      });
+      if (!move) return;
+
+      const { delta, next } = move;
 
       const reviewCount = await tx.review.count({
         where: {

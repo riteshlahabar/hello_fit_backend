@@ -72,8 +72,9 @@ export class ReviewEditService {
       },
     });
 
-    // An edit changes the numbers, so a published aggregate must be redone.
-    if (updated.state === 'PUBLISHED') {
+    // It was in the average: either its numbers changed, or it was flagged and
+    // has to leave until a moderator approves it.
+    if (review.state === 'PUBLISHED') {
       await this.aggregates.recomputeAggregate(
         updated.subjectType,
         updated.subjectId,

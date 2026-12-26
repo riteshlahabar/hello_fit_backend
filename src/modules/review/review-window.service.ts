@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { ReviewService } from './review.service';
+import { unwrittenReviews } from './review-unwritten.rules';
 
 /**
  * Closes the review window (spec 4.4): publishes what was submitted, marks as
@@ -67,6 +68,9 @@ export class ReviewWindowService {
    * metric only (spec 4.4), so the row is created as EXPIRED rather than left
    * absent — otherwise "never asked" and "asked and ignored" are
    * indistinguishable.
+   *
+   * Only sessions still missing a side are read, longest closed first, so each
+   * run takes the next batch instead of the same finished ones again.
    */
   private async expireUnwritten(): Promise<void> {
     const { windowDays } = this.settings.get('review');
@@ -77,6 +81,10 @@ export class ReviewWindowService {
         status: 'COMPLETED',
         completedAt: { lte: cutoff },
         instructorId: { not: null },
+        OR: [
+          { reviews: { none: { authorType: 'CUSTOMER' } } },
+          { reviews: { none: { authorType: 'INSTRUCTOR' } } },
+        ],
       },
       select: {
         id: true,
@@ -85,48 +93,15 @@ export class ReviewWindowService {
         booking: { select: { customerId: true } },
         reviews: { select: { authorType: true } },
       },
+      orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
       take: 200,
     });
 
-    let created = 0;
-
-    for (const session of sessions) {
-      const written = new Set(session.reviews.map((r) => r.authorType));
-
-      const missing = (['CUSTOMER', 'INSTRUCTOR'] as const).filter(
-        (side) => !written.has(side),
-      );
-
-      for (const authorType of missing) {
-        await this.prisma.review.create({
-          data: {
-            sessionId: session.id,
-            bookingId: session.bookingId,
-            authorType,
-            authorId:
-              authorType === 'CUSTOMER'
-                ? session.booking.customerId
-                : (session.instructorId as string),
-            subjectType:
-              authorType === 'CUSTOMER'
-                ? ('INSTRUCTOR' as const)
-                : ('CUSTOMER' as const),
-            subjectId:
-              authorType === 'CUSTOMER'
-                ? (session.instructorId as string)
-                : session.booking.customerId,
-            direction:
-              authorType === 'CUSTOMER'
-                ? ('CUSTOMER_TO_INSTRUCTOR' as const)
-                : ('INSTRUCTOR_TO_CUSTOMER' as const),
-            // Nothing was rated; the row exists only to record the silence.
-            overallRating: 0,
-            state: 'EXPIRED',
-          },
-        });
-        created += 1;
-      }
-    }
+    // A side written since the read keeps its own row.
+    const { count: created } = await this.prisma.review.createMany({
+      data: sessions.flatMap(unwrittenReviews),
+      skipDuplicates: true,
+    });
 
     if (created > 0) {
       this.logger.log(`Marked ${created} review(s) EXPIRED (window closed)`);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EmitTarget } from './emit-input';
+import type { AdminTarget, EmitTarget } from './emit-input';
 import { NotificationRecipientRepository } from './notification-recipient.repository';
 
 /** Turns the target of an event into the people who get it. */
@@ -9,8 +9,8 @@ export class NotificationRecipientService {
 
   // Admins are AdminUser rows with no User and no devices, so they are
   // enqueued against `adminUserId` and get a different recipient shape.
-  async resolveAdmins(permission?: string) {
-    return (await this.repo.findAdminRecipients(permission)).map((a) => ({
+  async resolveAdmins(target?: AdminTarget) {
+    return (await this.repo.findAdminRecipients(target)).map((a) => ({
       adminUserId: a.id,
       userId: null,
       mobile: a.mobile,

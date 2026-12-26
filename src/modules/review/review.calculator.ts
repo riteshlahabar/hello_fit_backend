@@ -22,6 +22,7 @@ export {
   needsLowRatingAlert,
   trustBandFor,
   trustDeltaFor,
+  trustMoveFor,
   type AggregateInput,
   type AggregateResult,
   type TrustBandName,

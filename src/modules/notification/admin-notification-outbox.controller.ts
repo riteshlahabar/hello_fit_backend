@@ -79,14 +79,10 @@ export class AdminNotificationOutboxController {
       });
     }
 
-    // An admin token's subject is an AdminUser id, which has no devices and no
-    // User row, so `admin: true` fans out to the users holding the ADMIN role
-    // instead. Noted because it is not what the parameter name suggests.
-    void adminUserId;
-
+    // To the caller only: `admin: true` would send the test to every admin.
     const result = await this.notifications.emit(dto.eventKey, {
       data: dto.data ?? {},
-      admin: true,
+      admin: { adminUserId },
     });
 
     return {
